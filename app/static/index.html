@@ -1,0 +1,1907 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nifty Dashboard</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <h1>Nifty 50 Dashboard</h1>
+      <div id="kite-status" class="kite-status"></div>
+      <div id="stoxkart-status" class="kite-status"></div>
+      <div id="dhan-status" class="kite-status"></div>
+    </div>
+  </header>
+
+  <div class="order-bot-controls" id="order-bot-controls">
+    <div class="dry-run-banner" id="dry-run-banner"></div>
+    <div class="dry-run-banner" id="kill-switch-banner"></div>
+    <div class="dry-run-banner" id="risk-control-banner"></div>
+  </div>
+
+  <main class="viz-root">
+    <nav class="tab-bar" id="main-tab-bar">
+      <button type="button" class="tab-btn active" data-tab="overview">Overview</button>
+      <select class="strategy-tab-select" id="strategy-tab-select">
+        <option value="" selected>Strategy ▾</option>
+        <option value="vwap">VWAP</option>
+        <option value="orb">ORB</option>
+        <option value="smc">SMC</option>
+        <option value="straddle">Straddle</option>
+        <option value="credit">VWAP Credit</option>
+        <option value="future">Future (Paper)</option>
+        <option value="claude-strategy">Claude Strategy (Paper)</option>
+        <option value="vwap-slope">VWAP+Slope (Paper)</option>
+      </select>
+      <button type="button" class="tab-btn" data-tab="premarket-note">Premarket Note</button>
+      <button type="button" class="tab-btn" data-tab="eod-summary">EOD Summary</button>
+      <button type="button" class="tab-btn" data-tab="backtest">Backtest</button>
+      <button type="button" class="tab-btn" data-tab="signal-funnel">Signal Funnel</button>
+      <button type="button" class="tab-btn" data-tab="pnl">Activity &amp; P&amp;L</button>
+      <button type="button" class="tab-btn" data-tab="watchlist">Watchlist</button>
+      <button type="button" class="tab-btn" data-tab="value-swing" style="display:none" title="Hidden 2026-08-25 - entry prices going stale, see value_swing.py">Value Swing</button>
+      <button type="button" class="tab-btn" data-tab="stoxkart">Stoxkart</button>
+      <button type="button" class="tab-btn" data-tab="dhan">Dhan</button>
+    </nav>
+
+    <div class="tab-panel active" data-tab-panel="overview">
+      <section class="card">
+        <h2>Real Trades Today <span class="hint-text">(actual money — VWAP, ORB, SMC, Straddle/Iron Condor)</span></h2>
+        <section class="stat-row" id="trades-today-row">
+          <div class="stat-tile">
+            <div class="stat-label">VWAP trades today</div>
+            <div class="stat-value" id="trades-today-vwap" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">ORB trades today</div>
+            <div class="stat-value" id="trades-today-orb" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">SMC trades today</div>
+            <div class="stat-value" id="trades-today-smc" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Straddle trades today <span class="hint-text">(incl. rolls)</span></div>
+            <div class="stat-value" id="trades-today-straddle" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Today's net points <span class="hint-text">(running total — closed trades + live mark-to-market on anything still open)</span></div>
+            <div class="stat-value" id="today-net-points" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Today's net ₹</div>
+            <div class="stat-value" id="today-net-pnl-inr" style="font-size:18px">–</div>
+          </div>
+        </section>
+      </section>
+
+      <section class="card">
+        <h2>Paper Trades Today <span class="hint-text">(simulated — Future, Claude Strategy, VWAP+Slope — never real money)</span></h2>
+        <section class="stat-row" id="trades-today-paper-row">
+          <div class="stat-tile">
+            <div class="stat-label">Future trades today</div>
+            <div class="stat-value" id="trades-today-future" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Claude Strategy trades today</div>
+            <div class="stat-value" id="trades-today-claude-strategy" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">VWAP+Slope trades today</div>
+            <div class="stat-value" id="trades-today-vwap-slope" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Today's paper net ₹ <span class="hint-text">(closed + live mark-to-market on anything still open)</span></div>
+            <div class="stat-value" id="today-paper-net-pnl-inr" style="font-size:18px">–</div>
+          </div>
+        </section>
+      </section>
+
+      <section class="card">
+        <h2>Nifty 50 Overview <span class="hint-text">(live market snapshot)</span></h2>
+        <div class="strategy-warning">
+          Sensex and Gold/Crude need BSE/MCX segments active on your Zerodha account to show real
+          data (shown as "unavailable" otherwise, never a fabricated number). FII/DII net flows
+          aren't available through any broker API - that tile doesn't exist here on purpose, rather
+          than showing a fake figure. Advance/decline breadth and sector performance are covered in
+          their own sections further down this tab, not repeated here.
+        </div>
+
+        <div class="stat-row" id="snapshot-top-row">
+          <div class="stat-tile">
+            <div class="stat-label">NIFTY 50 Spot</div>
+            <div class="stat-value hero" id="snap-nifty-price">–</div>
+            <div class="stat-value" id="snap-nifty-change" style="font-size:14px">–</div>
+            <div class="hint-text" id="snap-nifty-range"></div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">BSE Sensex</div>
+            <div class="stat-value" id="snap-sensex-price">–</div>
+            <div class="stat-value" id="snap-sensex-change" style="font-size:13px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Bank Nifty</div>
+            <div class="stat-value" id="snap-banknifty-price">–</div>
+            <div class="stat-value" id="snap-banknifty-change" style="font-size:13px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Gold (MCX)</div>
+            <div class="stat-value" id="snap-gold-price">–</div>
+            <div class="stat-value" id="snap-gold-change" style="font-size:13px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Crude Oil (MCX)</div>
+            <div class="stat-value" id="snap-crude-price">–</div>
+            <div class="stat-value" id="snap-crude-change" style="font-size:13px">–</div>
+          </div>
+        </div>
+
+        <div class="stat-tile" style="margin-top:12px">
+          <div class="stat-label">Fear &amp; Greed <span class="hint-text">(from India VIX - a rough directional read, not a standardized index)</span></div>
+          <div class="gauge-bar"><div class="gauge-bar-pointer" id="snap-feargreed-pointer"></div></div>
+          <div class="proportional-bar-labels">
+            <span id="snap-feargreed-label"></span>
+            <span id="snap-feargreed-vix" class="hint-text"></span>
+          </div>
+        </div>
+
+        <div class="stat-tile" style="margin-top:12px">
+          <div class="stat-label">Market Forecast (AI) <span class="hint-text">(Claude's forward-looking read on VWAP/SMA20/volume/PCR/OI-change/max-pain/support-resistance - suggestion only, does not gate or place any real order)</span></div>
+          <div class="stat-value" id="snap-regime-ai-label" style="font-size:16px">–</div>
+          <div class="hint-text" id="snap-regime-ai-reasoning"></div>
+          <div class="hint-text" id="snap-regime-ai-suggestion" style="margin-top:4px"></div>
+        </div>
+
+        <h3>Market Forecast (AI) - signal history <span class="hint-text">(every past forecast this ran, newest first, with the reasoning behind each one)</span></h3>
+        <div id="regime-ai-events" class="criteria-table-wrap"></div>
+
+        <h3>Key Technical Levels <span class="hint-text">(classic floor pivots + CPR, both from the prior session's high/low/close)</span></h3>
+        <div class="pivot-grid" id="snap-prior-day-grid"></div>
+        <div class="pivot-grid" id="snap-pivot-grid"></div>
+        <div class="pivot-grid" id="snap-cpr-grid"></div>
+
+        <h3>Option Chain Snapshot <span class="hint-text">(nearest expiry, ATM ±15 strikes)</span></h3>
+        <div id="snap-option-chain-table" class="criteria-table-wrap"></div>
+
+        <div class="updated-at" id="snap-updated-at"></div>
+      </section>
+
+      <section class="card">
+        <h2>Market News <span class="hint-text">(general headlines + NSE corporate announcements, NIFTY 50 only)</span></h2>
+        <div class="strategy-warning">
+          Headlines refresh every few minutes, not live tick-by-tick. NSE's corporate announcements
+          come from the same feed its own site uses (not an official public API) - if NSE changes
+          how that's gated, this source may silently drop out while the general headlines keep working.
+        </div>
+        <div class="news-list" id="news-list">Loading news…</div>
+        <div class="updated-at" id="news-updated-at"></div>
+      </section>
+
+      <section class="card">
+        <h2>Intraday charts</h2>
+        <div class="strategy-warning">
+          The Advance/Decline, PCR, and max-OI charts below only accumulate live samples once a
+          minute from now on - there's nothing to show until the market's been open a while. Use
+          "Simulate a recent trading day" to preview them with a real recent trading day's actual
+          historical data instead (takes 30-50s to fetch). This is a preview only - it doesn't
+          change what's actually stored, and live sampling takes back over the moment you switch
+          back.
+        </div>
+        <div class="simulate-row">
+          <button type="button" id="intraday-simulate-btn">Simulate a recent trading day</button>
+          <span class="hint-text" id="intraday-simulate-status"></span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>NIFTY 50 — intraday</h2>
+        <div class="legend">
+          <span class="legend-item"><i class="dot good"></i>OR High (dashed)</span>
+          <span class="legend-item"><i class="dot critical"></i>OR Low (dashed)</span>
+          <span class="legend-item hint-text">OR = opening range, NSE's first 15 minutes (09:15-09:30)</span>
+        </div>
+        <div class="price-chart-wrap intraday-pane">
+          <div id="nifty-spot-intraday-chart"></div>
+        </div>
+        <div class="updated-at" id="nifty-spot-intraday-empty"></div>
+      </section>
+
+      <section class="card">
+        <h2>Market breadth</h2>
+        <div class="stat-row" style="margin-bottom:12px">
+          <div class="stat-tile">
+            <div class="stat-label">Advances</div>
+            <div class="stat-value good" id="tile-advances">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Declines</div>
+            <div class="stat-value critical" id="tile-declines">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Unchanged</div>
+            <div class="stat-value muted" id="tile-unchanged">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Advance / Decline ratio</div>
+            <div class="stat-value hero" id="tile-ratio">–</div>
+          </div>
+        </div>
+        <div class="timeframe-row" id="timeframe-row">
+          <button type="button" class="tf-btn active" data-tf="1d">1D</button>
+          <button type="button" class="tf-btn" data-tf="3m">3m</button>
+          <button type="button" class="tf-btn" data-tf="5m">5m</button>
+          <button type="button" class="tf-btn" data-tf="15m">15m</button>
+          <button type="button" class="tf-btn" data-tf="30m">30m</button>
+          <button type="button" class="tf-btn" data-tf="1h">1h</button>
+        </div>
+        <div class="tf-loading" id="tf-loading" style="display:none"></div>
+        <div class="breadth-bar" id="breadth-bar">
+          <div class="segment good" id="seg-advances"><span class="segment-label"></span></div>
+          <div class="segment muted-seg" id="seg-unchanged"><span class="segment-label"></span></div>
+          <div class="segment critical" id="seg-declines"><span class="segment-label"></span></div>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><i class="dot good"></i>Advances</span>
+          <span class="legend-item"><i class="dot muted-seg"></i>Unchanged</span>
+          <span class="legend-item"><i class="dot critical"></i>Declines</span>
+        </div>
+        <div class="updated-at" id="breadth-updated"></div>
+
+        <h3>Top contributors</h3>
+        <div class="contributors-cols">
+          <div>
+            <div class="contributors-heading good">Top gainers</div>
+            <div class="contributor-list" id="contributors-up"></div>
+          </div>
+          <div>
+            <div class="contributors-heading critical">Top laggards</div>
+            <div class="contributor-list" id="contributors-down"></div>
+          </div>
+        </div>
+
+        <h3>Intraday Advance / Decline <span class="hint-text">(sampled once a minute, from when this was enabled)</span></h3>
+        <div class="legend">
+          <span class="legend-item"><i class="dot good"></i>Advances</span>
+          <span class="legend-item"><i class="dot critical"></i>Declines</span>
+        </div>
+        <div class="price-chart-wrap intraday-pane">
+          <div id="breadth-intraday-chart"></div>
+        </div>
+        <div class="updated-at" id="breadth-intraday-empty"></div>
+      </section>
+
+      <section class="card">
+        <h2>NIFTY 500 — market breadth <span class="hint-text">(vs. previous close)</span></h2>
+        <div class="stat-row" style="margin-bottom:12px">
+          <div class="stat-tile">
+            <div class="stat-label">Advances</div>
+            <div class="stat-value good" id="n500-tile-advances">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Declines</div>
+            <div class="stat-value critical" id="n500-tile-declines">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Unchanged</div>
+            <div class="stat-value muted" id="n500-tile-unchanged">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Advance / Decline ratio</div>
+            <div class="stat-value hero" id="n500-tile-ratio">–</div>
+          </div>
+        </div>
+        <div class="breadth-bar" id="n500-breadth-bar">
+          <div class="segment good" id="n500-seg-advances"><span class="segment-label"></span></div>
+          <div class="segment muted-seg" id="n500-seg-unchanged"><span class="segment-label"></span></div>
+          <div class="segment critical" id="n500-seg-declines"><span class="segment-label"></span></div>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><i class="dot good"></i>Advances</span>
+          <span class="legend-item"><i class="dot muted-seg"></i>Unchanged</span>
+          <span class="legend-item"><i class="dot critical"></i>Declines</span>
+        </div>
+        <div class="updated-at" id="n500-breadth-updated"></div>
+
+        <h3>Intraday Advance / Decline <span class="hint-text">(sampled once a minute, from when this was enabled)</span></h3>
+        <div class="legend">
+          <span class="legend-item"><i class="dot good"></i>Advances</span>
+          <span class="legend-item"><i class="dot critical"></i>Declines</span>
+        </div>
+        <div class="price-chart-wrap intraday-pane">
+          <div id="n500-breadth-intraday-chart"></div>
+        </div>
+        <div class="updated-at" id="n500-breadth-intraday-empty"></div>
+      </section>
+
+      <section class="card">
+        <h2>Sectoral breadth <span class="hint-text">(vs. previous close, live snapshot - not a time series)</span></h2>
+        <div class="legend">
+          <span class="legend-item"><i class="dot good"></i>Advances</span>
+          <span class="legend-item"><i class="dot critical"></i>Declines</span>
+        </div>
+        <div class="sector-breadth-table" id="sector-breadth-table"></div>
+        <div class="updated-at" id="sector-breadth-updated"></div>
+      </section>
+
+      <section class="card">
+        <h2>PCR (Put-Call Ratio) — nearest expiry</h2>
+        <div class="timeframe-row" id="pcr-timeframe-row">
+          <button type="button" class="tf-btn active" data-tf="1d">1D</button>
+          <button type="button" class="tf-btn" data-tf="3m">3m</button>
+          <button type="button" class="tf-btn" data-tf="5m">5m</button>
+          <button type="button" class="tf-btn" data-tf="15m">15m</button>
+          <button type="button" class="tf-btn" data-tf="30m">30m</button>
+          <button type="button" class="tf-btn" data-tf="1h">1h</button>
+        </div>
+        <div class="tf-loading" id="pcr-tf-loading" style="display:none"></div>
+        <div class="pcr-row">
+          <div class="stat-value hero" id="tile-pcr">–</div>
+          <div class="pcr-label" id="pcr-label"></div>
+        </div>
+        <div class="pcr-detail" id="pcr-detail"></div>
+
+        <div class="stat-row" id="pcr-change-row" style="display:none">
+          <div class="stat-tile">
+            <div class="stat-label">PCR change</div>
+            <div class="stat-value" id="pcr-change" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Call OI change</div>
+            <div class="stat-value" id="pcr-call-oi-change" style="font-size:16px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Put OI change</div>
+            <div class="stat-value" id="pcr-put-oi-change" style="font-size:16px">–</div>
+          </div>
+        </div>
+
+        <div class="updated-at" id="pcr-updated"></div>
+
+        <h3>Intraday PCR <span class="hint-text">(sampled once a minute, from when this was enabled)</span></h3>
+        <div class="price-chart-wrap intraday-pane">
+          <div id="pcr-intraday-chart"></div>
+        </div>
+        <div class="updated-at" id="pcr-intraday-empty"></div>
+      </section>
+
+      <section class="card">
+        <h2>India VIX <span class="hint-text">(volatility index - the same reading behind the Fear &amp; Greed gauge above)</span></h2>
+        <div class="stat-tile">
+          <div class="stat-label">Current VIX</div>
+          <div class="stat-value hero" id="tile-vix">–</div>
+        </div>
+        <h3>Intraday <span class="hint-text">(sampled once a minute, from when this was enabled)</span></h3>
+        <div class="price-chart-wrap intraday-pane">
+          <div id="vix-intraday-chart"></div>
+        </div>
+        <div class="updated-at" id="vix-intraday-empty"></div>
+      </section>
+
+      <section class="card">
+        <h2>Open Interest change — nearest expiry <span class="hint-text">(summed across the whole chain)</span></h2>
+        <div class="timeframe-row" id="oi-change-timeframe-row">
+          <button type="button" class="tf-btn" data-tf="1">1m</button>
+          <button type="button" class="tf-btn active" data-tf="5">5m</button>
+          <button type="button" class="tf-btn" data-tf="15">15m</button>
+          <button type="button" class="tf-btn" data-tf="30">30m</button>
+          <button type="button" class="tf-btn" data-tf="60">1h</button>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><i class="dot critical"></i>Call OI Chg</span>
+          <span class="legend-item"><i class="dot good"></i>Put OI Chg</span>
+        </div>
+        <div class="price-chart-wrap intraday-pane">
+          <div id="oi-change-intraday-chart"></div>
+        </div>
+        <div class="updated-at" id="oi-change-intraday-empty"></div>
+      </section>
+
+      <section class="card">
+        <h2>Open Interest by strike — nearest expiry <span class="hint-text">(live snapshot, not a time series)</span></h2>
+        <div class="timeframe-row" id="oi-by-strike-timeframe-row">
+          <button type="button" class="tf-btn active" data-tf="1d">1D</button>
+          <button type="button" class="tf-btn" data-tf="3m">3m</button>
+          <button type="button" class="tf-btn" data-tf="5m">5m</button>
+          <button type="button" class="tf-btn" data-tf="15m">15m</button>
+          <button type="button" class="tf-btn" data-tf="30m">30m</button>
+          <button type="button" class="tf-btn" data-tf="1h">1h</button>
+        </div>
+        <div class="tf-loading" id="oi-by-strike-tf-loading" style="display:none"></div>
+        <div class="updated-at" id="oi-by-strike-expiry"></div>
+        <div class="strategy-warning" id="oi-by-strike-summary"></div>
+        <div class="legend" id="oi-by-strike-legend">
+          <span class="legend-item"><i class="dot good"></i>Put OI</span>
+          <span class="legend-item"><i class="dot critical"></i>Call OI</span>
+          <span class="legend-item hint-text">On a selected timeframe: hatched = built up, hollow = unwound since then</span>
+          <span class="legend-item hint-text">Hover a bar for Δ (delta) and IV (Black-Scholes, from the option's own live price)</span>
+        </div>
+        <div class="oi-strike-chart-wrap" id="oi-by-strike-chart-wrap">
+          <svg id="oi-by-strike-svg" viewBox="0 0 700 220" preserveAspectRatio="none"></svg>
+          <div class="equity-tooltip" id="oi-by-strike-tooltip" style="display:none"></div>
+        </div>
+        <div class="updated-at" id="oi-by-strike-empty"></div>
+      </section>
+
+      <section class="card">
+        <h2>PCR by time of day <span class="hint-text">(Call/Put OI and PCR as of each clock time today, vs. right now — a fresh short-term shift vs. a sustained one)</span></h2>
+        <div class="timeframe-row" id="pcr-by-timeframe-interval-row">
+          <button type="button" class="tf-btn" data-interval="5m">5m</button>
+          <button type="button" class="tf-btn" data-interval="15m">15m</button>
+          <button type="button" class="tf-btn active" data-interval="30m">30m</button>
+          <button type="button" class="tf-btn" data-interval="1h">1h</button>
+        </div>
+        <div id="pcr-by-timeframe-table" class="criteria-table-wrap"></div>
+        <div class="updated-at" id="pcr-by-timeframe-empty"></div>
+      </section>
+
+      <section class="card">
+        <h2>Most active options — NIFTY <span class="hint-text">(top 5 Calls/Puts by today's traded volume, not open interest)</span></h2>
+        <div id="most-active-options-table" class="criteria-table-wrap"></div>
+        <div class="updated-at" id="most-active-options-empty"></div>
+      </section>
+
+      <section class="card">
+        <h2>Activity feed <span class="hint-text">(every strategy event, most recent first — option/entry/exit/delta shown on closed trades)</span></h2>
+        <div class="legend">
+          <span class="legend-item"><i class="dot" style="background:var(--series-1)"></i>VWAP</span>
+          <span class="legend-item"><i class="dot" style="background:var(--warning)"></i>ORB</span>
+          <span class="legend-item"><i class="dot" style="background:var(--serious)"></i>SMC</span>
+          <span class="legend-item"><i class="dot" style="background:var(--series-2)"></i>Straddle / Iron Condor</span>
+        </div>
+        <div id="pnl-trades-table" class="criteria-table-wrap"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="vwap">
+      <section class="card">
+        <h2>VWAP Strategy — NIFTY Future</h2>
+        <div class="strategy-warning">
+          Auto-detects a confluence setup across two timeframes and fires real orders through the
+          order bot above when enabled: on the BIAS timeframe, price must close above BOTH VWAP and
+          SMA20 for a LONG bias, or below both for a SHORT bias — if they disagree, there's no bias
+          and nothing else matters (the live ADX trend-strength gate was removed 2026-07-17 after
+          three independent backtests all found it net-negative). On the ENTRY timeframe, once a
+          bias is active, a "rejection candle" is one whose range touches back into the VWAP/SMA20
+          zone but CLOSES back outside it in the bias direction on above-average volume — the
+          signal then fires the instant a later candle's close breaks that rejection candle's own
+          high (LONG) or low (SHORT). A pending rejection is abandoned if the bias flips before the
+          breakout confirms. Signal TIMING is detected on the underlying future, but everything
+          about a position's exit runs on the OPTION'S OWN premium instead - a bought option (CE or
+          PE) is always "long premium" once held, so there's one universal exit shape regardless of
+          direction: the stop is the rejection candle's own extreme, tightened to at most 15 points
+          below the entry premium if that's further away, the target 1.5x whatever that actual risk
+          works out to, and once profit reaches 1R the stop instead ratchets up to the option's own
+          most recent CONFIRMED swing low since entry (never moves down, closing the instant its
+          premium touches that level) - the fixed target stops applying once trailing engages, so a
+          trade that keeps running rides the trend instead of capping out. PCR/Advance-Decline is
+          computed and logged alongside every entry but doesn't gate it (advisory only). Orders are
+          simulated whenever EITHER the app-wide dry-run banner above is on, OR the "Paper Trading"
+          toggle below is on — the two are independent switches. Paper Mode only affects NEW entries
+          from that point on; an already-open position's close always keeps using whatever mode it
+          was actually entered under.
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Bias timeframe <span class="hint-text">(VWAP/SMA20 confluence)</span></div>
+            <div class="timeframe-row" id="strategy-bias-timeframe-row">
+              <button type="button" class="tf-btn" data-tf="3m">3m</button>
+              <button type="button" class="tf-btn active" data-tf="5m">5m</button>
+              <button type="button" class="tf-btn" data-tf="15m">15m</button>
+              <button type="button" class="tf-btn" data-tf="30m">30m</button>
+              <button type="button" class="tf-btn" data-tf="1h">1h</button>
+            </div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Entry timeframe <span class="hint-text">(rejection/breakout)</span></div>
+            <div class="timeframe-row" id="strategy-entry-timeframe-row">
+              <button type="button" class="tf-btn active" data-tf="1m">1m</button>
+              <button type="button" class="tf-btn" data-tf="3m">3m</button>
+              <button type="button" class="tf-btn" data-tf="5m">5m</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="strategy-enable-label" class="strategy-enable-label">Strategy: OFF</span>
+          <button type="button" id="strategy-enable-btn">Enable</button>
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="strategy-paper-mode-label" class="strategy-enable-label">Paper Trading: OFF (real orders)</span>
+          <button type="button" id="strategy-paper-mode-btn">Enable Paper Trading</button>
+        </div>
+
+        <div class="max-trades-row">
+          <label for="strategy-max-trades">Max trades/day</label>
+          <input type="number" id="strategy-max-trades" min="1" max="20">
+          <button type="button" id="strategy-max-trades-save-btn">Save</button>
+          <span class="hint-text" id="strategy-max-trades-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Open positions</div>
+            <div class="stat-value" id="strategy-open-positions-count">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Trades today</div>
+            <div class="stat-value" id="strategy-trades-today">–</div>
+          </div>
+        </div>
+
+        <h3>Open positions <span class="hint-text">(no longer capped at one at a time)</span></h3>
+        <div id="strategy-positions" class="criteria-table-wrap"></div>
+
+        <h3>Recent signals <span class="hint-text">(criteria checked when the signal fired)</span></h3>
+        <div id="strategy-signals" class="criteria-table-wrap"></div>
+
+        <div class="chart-panel" id="vwap-chart-panel">
+          <div class="chart-panel-toolbar">
+            <div class="chart-view-switch" id="vwap-chart-view-switch">
+              <button type="button" class="tf-btn active" data-chart-view-btn="future">Future</button>
+              <button type="button" class="tf-btn" data-chart-view-btn="option">Option</button>
+            </div>
+            <button type="button" class="chart-fullscreen-btn" id="vwap-chart-fullscreen-btn" title="Fullscreen">⛶ Fullscreen</button>
+          </div>
+
+          <div data-chart-view="future">
+            <h3>Today's chart <span class="hint-text">(NIFTY future - signal timing)</span></h3>
+            <div class="legend">
+              <span class="legend-item"><i class="dot" style="background:var(--series-2)"></i>VWAP</span>
+              <span class="legend-item"><i class="dot" style="background:var(--warning)"></i>SMA20</span>
+              <span class="legend-item"><i class="dot good"></i>LONG signal</span>
+              <span class="legend-item"><i class="dot critical"></i>SHORT signal</span>
+              <span class="legend-item"><i class="dot critical"></i>Stop-loss (dashed)</span>
+              <span class="legend-item"><i class="dot good"></i>Target (dashed)</span>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Chart view <span class="hint-text">(display only - does not change the live entry timeframe above, or what the strategy actually trades on)</span></div>
+              <div class="timeframe-row" id="strategy-chart-view-timeframe-row">
+                <button type="button" class="tf-btn" data-view-tf="1m">1m</button>
+                <button type="button" class="tf-btn" data-view-tf="3m">3m</button>
+                <button type="button" class="tf-btn active" data-view-tf="">Live (entry timeframe)</button>
+                <button type="button" class="tf-btn" data-view-tf="15m">15m</button>
+                <button type="button" class="tf-btn" data-view-tf="30m">30m</button>
+                <button type="button" class="tf-btn" data-view-tf="1h">1h</button>
+              </div>
+            </div>
+            <div class="indicator-toggle-row" id="strategy-indicator-toggles">
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="bollinger" /> Bollinger Bands</label>
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="rsi" /> RSI(14)</label>
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="macd" /> MACD</label>
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="adx" checked /> ADX(14)</label>
+            </div>
+            <div class="chart-toolbar-row">
+              <select class="chart-type-select" id="strategy-chart-type">
+                <option value="candlestick">Candlestick</option>
+                <option value="bar">Bar</option>
+                <option value="line">Line</option>
+                <option value="area">Area</option>
+              </select>
+              <div class="draw-tool-row" id="strategy-draw-tools">
+                <button type="button" class="tf-btn active" data-draw-tool="cursor">Cursor</button>
+                <button type="button" class="tf-btn" data-draw-tool="trendline">Trend Line</button>
+                <button type="button" class="tf-btn" data-draw-tool="hline">H-Line</button>
+                <button type="button" class="tf-btn" data-draw-tool="channel">Channel</button>
+                <button type="button" class="tf-btn" data-draw-tool="fib">Fib</button>
+                <button type="button" class="tf-btn" data-draw-tool="text">Text</button>
+                <button type="button" class="tf-btn" data-draw-tool="clear">Clear</button>
+              </div>
+            </div>
+            <div class="price-chart-wrap">
+              <div id="strategy-chart-container"></div>
+            </div>
+            <div class="price-chart-wrap oscillator-pane" id="strategy-rsi-pane" style="display:none"></div>
+            <div class="price-chart-wrap oscillator-pane" id="strategy-macd-pane" style="display:none"></div>
+            <div class="price-chart-wrap oscillator-pane" id="strategy-adx-pane" style="display:none"></div>
+            <div class="updated-at" id="strategy-chart-empty"></div>
+          </div>
+
+          <div data-chart-view="option">
+            <h3>Option chart <span class="hint-text">(oldest open position, if more than one - see the table above for all)</span></h3>
+            <div class="legend">
+              <span class="legend-item"><i class="dot good"></i>Buy entry</span>
+              <span class="legend-item"><i class="dot critical"></i>Sell exit</span>
+              <span class="legend-item"><i class="dot critical"></i>Swing low (dashed)</span>
+              <span class="legend-item"><i class="dot good"></i>Swing high (dashed)</span>
+            </div>
+            <div class="price-chart-wrap">
+              <div id="strategy-option-chart-container"></div>
+            </div>
+            <div class="updated-at" id="strategy-option-chart-empty"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="orb">
+      <section class="card">
+        <h2>ORB Strategy — NIFTY Future</h2>
+        <div class="strategy-warning">
+          Auto-detects an Opening Range Breakout (the future's own high/low over the first 30
+          minutes, 09:15–09:45) and fires real orders through the order bot above when enabled. A
+          breakout only confirms when a candle's WHOLE range clears the level (not just its close),
+          it closes in the breakout's own direction, its volume is at least 1.5x the rolling
+          average, and it falls inside the entry window (09:45–15:15) - deliberately lighter than
+          VWAP's filter stack (no EMA trend requirement), since the breakout itself is meant to be
+          the signal. Only the first breakout per direction fires - once price has already broken
+          out, it isn't a fresh break anymore. Exits work exactly like VWAP: a bought option (CE or
+          PE) is always "long premium", so the stop is the option's own swing low so far that day up
+          to entry (tightened to at most 15 points below entry), the target 1.5x that risk, and once
+          profit reaches 1R the stop ratchets up to the option's own most recent CONFIRMED swing low
+          since entry - the fixed target stops applying once trailing engages. Same PCR/Advance-
+          Decline bias gate as VWAP: LONG only when the wider market reads bullish, SHORT only when
+          it reads bearish. Orders are only simulated while the dry-run banner above is on - test
+          there first.
+        </div>
+
+        <div class="timeframe-row" id="orb-timeframe-row">
+          <button type="button" class="tf-btn" data-tf="3m">3m</button>
+          <button type="button" class="tf-btn active" data-tf="5m">5m</button>
+          <button type="button" class="tf-btn" data-tf="15m">15m</button>
+          <button type="button" class="tf-btn" data-tf="30m">30m</button>
+          <button type="button" class="tf-btn" data-tf="1h">1h</button>
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="orb-enable-label" class="strategy-enable-label">ORB: OFF</span>
+          <button type="button" id="orb-enable-btn">Enable</button>
+        </div>
+
+        <div class="max-trades-row">
+          <label for="orb-max-trades">Max trades/day</label>
+          <input type="number" id="orb-max-trades" min="1" max="20">
+          <button type="button" id="orb-max-trades-save-btn">Save</button>
+          <span class="hint-text" id="orb-max-trades-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Open positions</div>
+            <div class="stat-value" id="orb-open-positions-count">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Trades today</div>
+            <div class="stat-value" id="orb-trades-today">–</div>
+          </div>
+        </div>
+
+        <h3>Open positions <span class="hint-text">(no longer capped at one at a time)</span></h3>
+        <div id="orb-positions" class="criteria-table-wrap"></div>
+
+        <h3>Recent signals <span class="hint-text">(criteria checked when the signal fired)</span></h3>
+        <div id="orb-signals" class="criteria-table-wrap"></div>
+
+        <div class="chart-panel" id="orb-chart-panel">
+          <div class="chart-panel-toolbar">
+            <div class="chart-view-switch" id="orb-chart-view-switch">
+              <button type="button" class="tf-btn active" data-chart-view-btn="future">Future</button>
+              <button type="button" class="tf-btn" data-chart-view-btn="option">Option</button>
+            </div>
+            <button type="button" class="chart-fullscreen-btn" id="orb-chart-fullscreen-btn" title="Fullscreen">⛶ Fullscreen</button>
+          </div>
+
+          <div data-chart-view="future">
+            <h3>Today's chart <span class="hint-text">(NIFTY future - signal timing)</span></h3>
+            <div class="legend">
+              <span class="legend-item"><i class="dot" style="background:var(--series-2)"></i>Opening range high/low</span>
+              <span class="legend-item"><i class="dot good"></i>LONG signal</span>
+              <span class="legend-item"><i class="dot critical"></i>SHORT signal</span>
+              <span class="legend-item"><i class="dot critical"></i>Stop-loss (dashed)</span>
+              <span class="legend-item"><i class="dot good"></i>Target (dashed)</span>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Chart view <span class="hint-text">(display only - does not change the live timeframe above, or what the strategy actually trades on)</span></div>
+              <div class="timeframe-row" id="orb-chart-view-timeframe-row">
+                <button type="button" class="tf-btn active" data-view-tf="">Live</button>
+                <button type="button" class="tf-btn" data-view-tf="3m">3m</button>
+                <button type="button" class="tf-btn" data-view-tf="15m">15m</button>
+                <button type="button" class="tf-btn" data-view-tf="30m">30m</button>
+                <button type="button" class="tf-btn" data-view-tf="1h">1h</button>
+              </div>
+            </div>
+            <div class="indicator-toggle-row" id="orb-indicator-toggles">
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="bollinger" /> Bollinger Bands</label>
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="rsi" /> RSI(14)</label>
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="macd" /> MACD</label>
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="adx" checked /> ADX(14)</label>
+            </div>
+            <div class="chart-toolbar-row">
+              <select class="chart-type-select" id="orb-chart-type">
+                <option value="candlestick">Candlestick</option>
+                <option value="bar">Bar</option>
+                <option value="line">Line</option>
+                <option value="area">Area</option>
+              </select>
+              <div class="draw-tool-row" id="orb-draw-tools">
+                <button type="button" class="tf-btn active" data-draw-tool="cursor">Cursor</button>
+                <button type="button" class="tf-btn" data-draw-tool="trendline">Trend Line</button>
+                <button type="button" class="tf-btn" data-draw-tool="hline">H-Line</button>
+                <button type="button" class="tf-btn" data-draw-tool="channel">Channel</button>
+                <button type="button" class="tf-btn" data-draw-tool="fib">Fib</button>
+                <button type="button" class="tf-btn" data-draw-tool="text">Text</button>
+                <button type="button" class="tf-btn" data-draw-tool="clear">Clear</button>
+              </div>
+            </div>
+            <div class="price-chart-wrap">
+              <div id="orb-chart-container"></div>
+            </div>
+            <div class="price-chart-wrap oscillator-pane" id="orb-rsi-pane" style="display:none"></div>
+            <div class="price-chart-wrap oscillator-pane" id="orb-macd-pane" style="display:none"></div>
+            <div class="price-chart-wrap oscillator-pane" id="orb-adx-pane" style="display:none"></div>
+            <div class="updated-at" id="orb-chart-empty"></div>
+          </div>
+
+          <div data-chart-view="option">
+            <h3>Option chart <span class="hint-text">(oldest open position, if more than one - see the table above for all)</span></h3>
+            <div class="legend">
+              <span class="legend-item"><i class="dot good"></i>Buy entry</span>
+              <span class="legend-item"><i class="dot critical"></i>Sell exit</span>
+              <span class="legend-item"><i class="dot critical"></i>Swing low (dashed)</span>
+              <span class="legend-item"><i class="dot good"></i>Swing high (dashed)</span>
+            </div>
+            <div class="price-chart-wrap">
+              <div id="orb-option-chart-container"></div>
+            </div>
+            <div class="updated-at" id="orb-option-chart-empty"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="smc">
+      <section class="card">
+        <h2>SMC Strategy — NIFTY Future <span class="hint-text">(Smart Money Concepts / ICT)</span></h2>
+        <div class="strategy-warning">
+          Auto-detects a full ICT-style setup across two timeframes and fires real orders through
+          the order bot above when enabled: on the BIAS timeframe, a liquidity pool (the prior
+          day's high/low, or two-plus equal highs/lows) gets swept (price wicks through it, then
+          closes back on the other side within a few candles) and is immediately followed by a
+          CHoCH (Change of Character — the first break of market structure in the OPPOSITE
+          direction of what preceded the sweep). The resulting order block (the last opposite-
+          colored candle before the impulsive move) or fair value gap must sit in the DISCOUNT half
+          of the current dealing range for a LONG, or the PREMIUM half for a SHORT — entries taken
+          on the "expensive" side of the range are skipped. On the ENTRY timeframe, a LONG/SHORT
+          only fires once price actually retests that zone and a confirmation candle closes back
+          out of it in the setup's own direction. Exits work exactly like VWAP/ORB: a bought option
+          (CE or PE) is always "long premium", target 1.5x the initial risk, trailing to the
+          option's own most recent confirmed swing low once 1R profit is reached — the one real
+          difference is the INITIAL stop, which comes from the order block/FVG's own far edge (a
+          real underlying price level), converted into premium terms via the option's own entry
+          delta, rather than a swing low. Same PCR/Advance-Decline bias gate as VWAP/ORB. Orders
+          are only simulated while the dry-run banner above is on - test there first.
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Bias timeframe <span class="hint-text">(structure)</span></div>
+            <div class="timeframe-row" id="smc-bias-timeframe-row">
+              <button type="button" class="tf-btn" data-tf="5m">5m</button>
+              <button type="button" class="tf-btn active" data-tf="15m">15m</button>
+              <button type="button" class="tf-btn" data-tf="30m">30m</button>
+              <button type="button" class="tf-btn" data-tf="1h">1h</button>
+            </div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Entry timeframe <span class="hint-text">(retest/confirmation)</span></div>
+            <div class="timeframe-row" id="smc-entry-timeframe-row">
+              <button type="button" class="tf-btn" data-tf="3m">3m</button>
+              <button type="button" class="tf-btn active" data-tf="5m">5m</button>
+              <button type="button" class="tf-btn" data-tf="15m">15m</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="smc-enable-label" class="strategy-enable-label">SMC: OFF</span>
+          <button type="button" id="smc-enable-btn">Enable</button>
+        </div>
+
+        <div class="max-trades-row">
+          <label for="smc-max-trades">Max trades/day</label>
+          <input type="number" id="smc-max-trades" min="1" max="20">
+          <button type="button" id="smc-max-trades-save-btn">Save</button>
+          <span class="hint-text" id="smc-max-trades-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Open positions</div>
+            <div class="stat-value" id="smc-open-positions-count">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Trades today</div>
+            <div class="stat-value" id="smc-trades-today">–</div>
+          </div>
+        </div>
+
+        <h3>Open positions <span class="hint-text">(no longer capped at one at a time)</span></h3>
+        <div id="smc-positions" class="criteria-table-wrap"></div>
+
+        <h3>Recent signals <span class="hint-text">(criteria checked when the signal fired)</span></h3>
+        <div id="smc-signals" class="criteria-table-wrap"></div>
+
+        <div class="chart-panel" id="smc-chart-panel">
+          <div class="chart-panel-toolbar">
+            <div class="chart-view-switch" id="smc-chart-view-switch">
+              <button type="button" class="tf-btn active" data-chart-view-btn="future">Future</button>
+              <button type="button" class="tf-btn" data-chart-view-btn="option">Option</button>
+            </div>
+            <button type="button" class="chart-fullscreen-btn" id="smc-chart-fullscreen-btn" title="Fullscreen">⛶ Fullscreen</button>
+          </div>
+
+          <div data-chart-view="future">
+            <h3>Today's chart <span class="hint-text">(NIFTY future, entry timeframe - retest/confirmation timing)</span></h3>
+            <div class="legend">
+              <span class="legend-item"><i class="dot good"></i>LONG signal</span>
+              <span class="legend-item"><i class="dot critical"></i>SHORT signal</span>
+              <span class="legend-item"><i class="dot critical"></i>Stop-loss (dashed)</span>
+              <span class="legend-item"><i class="dot good"></i>Target (dashed)</span>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Chart view <span class="hint-text">(display only - does not change the live entry timeframe above, or what the strategy actually trades on)</span></div>
+              <div class="timeframe-row" id="smc-chart-view-timeframe-row">
+                <button type="button" class="tf-btn" data-view-tf="3m">3m</button>
+                <button type="button" class="tf-btn active" data-view-tf="">Live (entry timeframe)</button>
+                <button type="button" class="tf-btn" data-view-tf="15m">15m</button>
+                <button type="button" class="tf-btn" data-view-tf="30m">30m</button>
+                <button type="button" class="tf-btn" data-view-tf="1h">1h</button>
+              </div>
+            </div>
+            <div class="indicator-toggle-row" id="smc-indicator-toggles">
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="bollinger" /> Bollinger Bands</label>
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="rsi" /> RSI(14)</label>
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="macd" /> MACD</label>
+              <label class="checkbox-row inline"><input type="checkbox" data-indicator="adx" checked /> ADX(14)</label>
+            </div>
+            <div class="chart-toolbar-row">
+              <select class="chart-type-select" id="smc-chart-type">
+                <option value="candlestick">Candlestick</option>
+                <option value="bar">Bar</option>
+                <option value="line">Line</option>
+                <option value="area">Area</option>
+              </select>
+              <div class="draw-tool-row" id="smc-draw-tools">
+                <button type="button" class="tf-btn active" data-draw-tool="cursor">Cursor</button>
+                <button type="button" class="tf-btn" data-draw-tool="trendline">Trend Line</button>
+                <button type="button" class="tf-btn" data-draw-tool="hline">H-Line</button>
+                <button type="button" class="tf-btn" data-draw-tool="channel">Channel</button>
+                <button type="button" class="tf-btn" data-draw-tool="fib">Fib</button>
+                <button type="button" class="tf-btn" data-draw-tool="text">Text</button>
+                <button type="button" class="tf-btn" data-draw-tool="clear">Clear</button>
+              </div>
+            </div>
+            <div class="price-chart-wrap">
+              <div id="smc-chart-container"></div>
+            </div>
+            <div class="price-chart-wrap oscillator-pane" id="smc-rsi-pane" style="display:none"></div>
+            <div class="price-chart-wrap oscillator-pane" id="smc-macd-pane" style="display:none"></div>
+            <div class="price-chart-wrap oscillator-pane" id="smc-adx-pane" style="display:none"></div>
+            <div class="updated-at" id="smc-chart-empty"></div>
+          </div>
+
+          <div data-chart-view="option">
+            <h3>Option chart <span class="hint-text">(oldest open position, if more than one - see the table above for all)</span></h3>
+            <div class="legend">
+              <span class="legend-item"><i class="dot good"></i>Buy entry</span>
+              <span class="legend-item"><i class="dot critical"></i>Sell exit</span>
+              <span class="legend-item"><i class="dot critical"></i>Swing low (dashed)</span>
+              <span class="legend-item"><i class="dot good"></i>Swing high (dashed)</span>
+            </div>
+            <div class="price-chart-wrap">
+              <div id="smc-option-chart-container"></div>
+            </div>
+            <div class="updated-at" id="smc-option-chart-empty"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="straddle">
+      <section class="card">
+        <h2>Short Straddle / Iron Condor Strategy — NIFTY, regime-based (sells options)</h2>
+        <div class="strategy-warning">
+          <strong>High risk, different from every other strategy on this page:</strong> this WRITES
+          (sells) options instead of buying them. Each day, a market-regime filter (ADX for trend
+          strength, India VIX's percentile as an IV Rank proxy) decides what to do: trending -&gt; skip
+          the day; range-bound with decent premium -&gt; sell a straddle (CE+PE at the ATM strike, loss
+          on whichever side moves against it is large/undefined); range-bound with thin premium -&gt;
+          sell an Iron Condor instead (a further-OTM strangle protected by long wings, which bounds the
+          max loss structurally). Either structure rolls to a freshly re-centered position once the
+          cost to close rises 20% above the credit collected, and hard stops (closes outright, no
+          re-entry for the rest of the day) if that cost reaches 2x the credit collected. Orders are
+          only simulated while the dry-run banner above is on - test there, extensively, before ever
+          considering live.
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="straddle-enable-label" class="strategy-enable-label">Straddle: OFF</span>
+          <button type="button" id="straddle-enable-btn">Enable</button>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Current regime <span class="hint-text">(live preview)</span></div>
+            <div class="stat-value" id="straddle-current-regime" style="font-size:15px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">ADX / VIX / IV Rank</div>
+            <div class="stat-value" id="straddle-regime-detail" style="font-size:15px">–</div>
+          </div>
+        </div>
+
+        <div class="stat-row" id="straddle-preview-strikes-row" style="display:none">
+          <div class="stat-tile" style="grid-column: 1 / -1">
+            <div class="stat-label">Would fire <span class="hint-text">(live preview - not an order)</span></div>
+            <div class="stat-value" id="straddle-preview-strikes" style="font-size:15px">–</div>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Position</div>
+            <div class="stat-value" id="straddle-position-status">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Strike / Expiry</div>
+            <div class="stat-value" id="straddle-strike" style="font-size:15px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Credit collected / Current cost</div>
+            <div class="stat-value" id="straddle-credit-cost" style="font-size:16px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Rolls today</div>
+            <div class="stat-value" id="straddle-rolls-today">–</div>
+          </div>
+        </div>
+
+        <h3>Recent events</h3>
+        <div id="straddle-events" class="criteria-table-wrap"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="credit">
+      <section class="card">
+        <h2>VWAP Credit Spread — writes options, real orders</h2>
+        <div class="strategy-warning">
+          <strong>This strategy places REAL orders - it WRITES (sells) options, same risk class as
+          the Straddle/Iron Condor strategy.</strong> It reuses the exact same signal VWAP's strategy
+          trades (bias + pullback/rejection entry), but instead of buying an option, it sells a
+          defined-risk credit spread in the signal direction (LONG -&gt; bull put spread, SHORT -&gt;
+          bear call spread, protected by a further-OTM long wing, short leg sold at 0.20-0.30 delta,
+          picking the lowest-gamma strike within that band) on NEXT WEEK'S contract, not the current
+          week's - real runway for theta to actually work over a multi-day hold instead of squaring
+          off same-day. A fresh signal doesn't enter immediately - it waits until price resolves
+          against the option chain's own OI-derived resistance/support (highest Call OI / Put OI
+          strike): a break confirms the signal's own direction, a sweep-and-reject VETOES it and
+          flips to the opposite direction instead. Hard stop once the short leg's OWN current delta
+          (recomputed live) reaches ATM (0.50); profit target once 60% of the credit has been
+          captured; forced square-off only on the position's own expiry day otherwise - any other day
+          it's simply left open overnight. Position size is based on the spread's FULL theoretical max
+          loss (not the smaller risk-at-stop figure VWAP itself uses), since nothing can react to an
+          overnight gap the way the stop can react during market hours.
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="credit-enable-label" class="strategy-enable-label">VWAP Credit: OFF</span>
+          <button type="button" id="credit-enable-btn">Enable</button>
+        </div>
+
+        <div class="max-trades-row">
+          <label for="credit-max-trades">Max trades/day</label>
+          <input type="number" id="credit-max-trades" min="1" max="20">
+          <button type="button" id="credit-max-trades-save-btn">Save</button>
+          <span class="hint-text" id="credit-max-trades-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Position</div>
+            <div class="stat-value" id="credit-position-status">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Strikes / Expiry</div>
+            <div class="stat-value" id="credit-strikes" style="font-size:15px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Credit collected / Current cost</div>
+            <div class="stat-value" id="credit-credit-cost" style="font-size:16px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Entry delta / Current delta</div>
+            <div class="stat-value" id="credit-delta" style="font-size:16px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Trades today</div>
+            <div class="stat-value" id="credit-trades-today">–</div>
+          </div>
+        </div>
+
+        <h3>Recent events</h3>
+        <div id="credit-events" class="criteria-table-wrap"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="future">
+      <section class="card">
+        <h2>Future Strategy — paper trading only, no real orders</h2>
+        <div class="strategy-warning">
+          <strong>This strategy NEVER places a real order, regardless of the app-wide dry-run
+          setting.</strong> It trades the NIFTY FUTURE directly (BUY the future for a LONG signal,
+          SELL/short it for a SHORT signal) off the exact same signal VWAP itself uses, just with a
+          wider stop (25 points instead of VWAP-options' own 15-point chart-only cap) - a real backtest
+          found that wider stop flips this same signal set from a net loss to a net gain. Every
+          "order" here is simulated at a real live quote and recorded only in this strategy's own log -
+          it exists purely to validate that finding live before any real money is ever put behind it.
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="future-enable-label" class="strategy-enable-label">Future Strategy: OFF</span>
+          <button type="button" id="future-enable-btn">Enable</button>
+        </div>
+
+        <div class="max-trades-row">
+          <label for="future-max-trades">Max trades/day</label>
+          <input type="number" id="future-max-trades" min="1" max="20">
+          <button type="button" id="future-max-trades-save-btn">Save</button>
+          <span class="hint-text" id="future-max-trades-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Position (paper)</div>
+            <div class="stat-value" id="future-position-status">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Entry / Stop / Target</div>
+            <div class="stat-value" id="future-levels" style="font-size:15px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Trades today</div>
+            <div class="stat-value" id="future-trades-today">–</div>
+          </div>
+        </div>
+
+        <h3>Recent events</h3>
+        <div id="future-events" class="criteria-table-wrap"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="claude-strategy">
+      <section class="card">
+        <h2>Claude Strategy — paper trading only, Claude decides the trades</h2>
+        <div class="strategy-warning">
+          <strong>This strategy NEVER places a real order, regardless of the app-wide dry-run
+          setting.</strong> Unlike every other AI feature in this dashboard (Premarket Note, EOD
+          Summary, Market Forecast tile - all informational only), Claude itself DECIDES entries,
+          and is re-consulted roughly every 10 minutes while a position is open to decide
+          hold/adjust/exit, from the same real market data (spot, VWAP/SMA, PCR/OI, max pain,
+          Greeks) the rest of this dashboard already computes. Claude can choose a directional
+          option buy or a credit spread. A mechanical hard stop-loss always runs underneath as a
+          backstop, independent of Claude, checked every ~20 seconds - every "order" here is
+          simulated at a real live quote and recorded only in this strategy's own log.
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="claude-strategy-enable-label" class="strategy-enable-label">Claude Strategy: OFF</span>
+          <button type="button" id="claude-strategy-enable-btn">Enable</button>
+        </div>
+
+        <div class="max-trades-row">
+          <label for="claude-strategy-max-trades">Max trades/day</label>
+          <input type="number" id="claude-strategy-max-trades" min="1" max="20">
+          <button type="button" id="claude-strategy-max-trades-save-btn">Save</button>
+          <span class="hint-text" id="claude-strategy-max-trades-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Position (paper)</div>
+            <div class="stat-value" id="claude-strategy-position-status">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Structure</div>
+            <div class="stat-value" id="claude-strategy-structure" style="font-size:14px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Unrealized P&amp;L (paper) <span class="hint-text">(live mark-to-market)</span></div>
+            <div class="stat-value" id="claude-strategy-pnl">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Lots traded</div>
+            <div class="stat-value" id="claude-strategy-lots" style="font-size:16px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Trades today</div>
+            <div class="stat-value" id="claude-strategy-trades-today">–</div>
+          </div>
+        </div>
+
+        <h3>Claude's latest reasoning</h3>
+        <div class="strategy-warning" id="claude-strategy-latest-reasoning" style="white-space:pre-wrap">–</div>
+
+        <h3>Decision log (every entry, re-consultation, adjustment, and exit)</h3>
+        <div id="claude-strategy-events" class="criteria-table-wrap"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="vwap-slope">
+      <section class="card">
+        <h2>VWAP + Slope Strategy — paper trading only, no real orders</h2>
+        <div class="strategy-warning">
+          <strong>This strategy NEVER places a real order, regardless of the app-wide dry-run
+          setting.</strong> It's an A/B comparison sibling of the LIVE VWAP-options strategy - identical
+          option selection, stop/target/trailing, and dynamic lot sizing - except signal detection
+          additionally requires VWAP AND SMA20 to both be sloping in the bias direction, not just price
+          sitting above/below them. Every "order" here is simulated at a real live option quote and
+          recorded only in this strategy's own log - it exists to check, live and on the exact same real
+          signals, whether that extra confluence filter actually helps versus the real VWAP strategy
+          running alongside it.
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="vwap-slope-enable-label" class="strategy-enable-label">VWAP+Slope: OFF</span>
+          <button type="button" id="vwap-slope-enable-btn">Enable</button>
+        </div>
+
+        <div class="max-trades-row">
+          <label for="vwap-slope-max-trades">Max trades/day</label>
+          <input type="number" id="vwap-slope-max-trades" min="1" max="20">
+          <button type="button" id="vwap-slope-max-trades-save-btn">Save</button>
+          <span class="hint-text" id="vwap-slope-max-trades-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Open positions (paper)</div>
+            <div class="stat-value" id="vwap-slope-open-positions-count">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Trades today</div>
+            <div class="stat-value" id="vwap-slope-trades-today">–</div>
+          </div>
+        </div>
+
+        <h3>Open positions</h3>
+        <div id="vwap-slope-positions" class="criteria-table-wrap"></div>
+
+        <h3>Recent events</h3>
+        <div id="vwap-slope-events" class="criteria-table-wrap"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="premarket-note">
+      <section class="card">
+        <h2>Premarket Note <span class="hint-text">(AI-synthesized daily plan)</span></h2>
+        <div class="strategy-warning">
+          Informational only - does not gate or place any real order. GIFT NIFTY and US market
+          closes aren't available through Kite Connect at all (neither is an NSE/BSE/MCX
+          instrument), so both are scraped from public pages and show "Unavailable" if that source
+          is down or has changed its page layout, rather than a fabricated number. Auto-generates
+          once a day (well before the 09:15 open); use Regenerate to force a fresh read at any time.
+        </div>
+
+        <div class="stat-row" id="premarket-note-macro-row">
+          <div class="stat-tile">
+            <div class="stat-label">GIFT NIFTY</div>
+            <div class="stat-value" id="pmn-gift-nifty-price">–</div>
+            <div class="stat-value" id="pmn-gift-nifty-change" style="font-size:13px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Dow Jones</div>
+            <div class="stat-value" id="pmn-us-dow-price">–</div>
+            <div class="stat-value" id="pmn-us-dow-change" style="font-size:13px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">S&amp;P 500</div>
+            <div class="stat-value" id="pmn-us-sp500-price">–</div>
+            <div class="stat-value" id="pmn-us-sp500-change" style="font-size:13px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Nasdaq</div>
+            <div class="stat-value" id="pmn-us-nasdaq-price">–</div>
+            <div class="stat-value" id="pmn-us-nasdaq-change" style="font-size:13px">–</div>
+          </div>
+        </div>
+
+        <div class="stat-tile" style="margin-top:12px">
+          <div class="stat-label">Today's Bias (AI) <span class="hint-text">(bullish/bearish/neutral + confidence)</span></div>
+          <div class="stat-value" id="pmn-bias" style="font-size:20px">–</div>
+        </div>
+
+        <h3>Today's Plan</h3>
+        <ul id="pmn-plan" class="plain-list">Not generated yet.</ul>
+
+        <h3>Key Levels <span class="hint-text">(real numbers - prior day, pivots, CPR, from the live account)</span></h3>
+        <div class="pivot-grid" id="pmn-prior-day-grid"></div>
+        <div class="pivot-grid" id="pmn-pivot-grid"></div>
+        <div class="pivot-grid" id="pmn-cpr-grid"></div>
+
+        <h3>OI Positions <span class="hint-text">(PCR, max pain, OI-based support/resistance)</span></h3>
+        <div id="pmn-oi-summary" class="stat-row"></div>
+
+        <h3>Risks to This Plan</h3>
+        <ul id="pmn-risks" class="plain-list"></ul>
+
+        <div class="simulate-row" style="margin-top:12px">
+          <button type="button" id="pmn-regenerate-btn">Regenerate</button>
+          <span class="hint-text" id="pmn-regenerate-status"></span>
+        </div>
+        <div class="updated-at" id="pmn-updated-at"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="eod-summary">
+      <section class="card">
+        <h2>EOD Summary <span class="hint-text">(AI-synthesized end-of-day recap)</span></h2>
+        <div class="strategy-warning">
+          Informational only - does not gate or place any real order. Built entirely from real trade/
+          event logs already in the dashboard, not fabricated commentary. Auto-generates once a day
+          (after market close and after today's option candles are captured); use Regenerate to force
+          a fresh read at any time.
+        </div>
+
+        <div class="stat-row" id="eod-pnl-row">
+          <div class="stat-tile">
+            <div class="stat-label">Real trades today</div>
+            <div class="stat-value" id="eod-real-trade-count" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Real net ₹ today</div>
+            <div class="stat-value" id="eod-real-net-pnl" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Paper trades today</div>
+            <div class="stat-value" id="eod-paper-trade-count" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Paper net ₹ today</div>
+            <div class="stat-value" id="eod-paper-net-pnl" style="font-size:18px">–</div>
+          </div>
+        </div>
+
+        <h3>What Happened Today</h3>
+        <ul id="eod-summary-list" class="plain-list">Not generated yet.</ul>
+
+        <h3>Why Orders Fired (Or Didn't)</h3>
+        <ul id="eod-why-list" class="plain-list"></ul>
+
+        <h3>What To Improve</h3>
+        <ul id="eod-improvements-list" class="plain-list"></ul>
+
+        <div class="simulate-row" style="margin-top:12px">
+          <button type="button" id="eod-regenerate-btn">Regenerate</button>
+          <span class="hint-text" id="eod-regenerate-status"></span>
+        </div>
+        <div class="updated-at" id="eod-updated-at"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="backtest">
+      <section class="card">
+        <h2>Backtest</h2>
+        <nav class="subtab-bar" id="backtest-subtab-bar">
+          <button type="button" class="subtab-btn active" data-subtab-group="backtest" data-subtab="vwap">VWAP Strategy</button>
+          <button type="button" class="subtab-btn" data-subtab-group="backtest" data-subtab="orb">ORB</button>
+          <button type="button" class="subtab-btn" data-subtab-group="backtest" data-subtab="smc">SMC</button>
+          <button type="button" class="subtab-btn" data-subtab-group="backtest" data-subtab="straddle">Straddle / Iron Condor</button>
+        </nav>
+
+        <div class="subtab-panel active" data-subtab-group="backtest" data-subtab="vwap">
+          <h3>VWAP Strategy (Options by Delta)</h3>
+          <div class="strategy-warning">
+            Signal TIMING is detected on the current NIFTY future across two timeframes, matching live
+            exactly - a BIAS timeframe (VWAP/SMA20 confluence) and an ENTRY timeframe (rejection-candle/
+            breakout trigger), the 09:30–15:15 entry
+            window, and the PCR/Advance-Decline bias (reconstructed minute-by-minute from real
+            historical data for every day that has a signal - as heavy as the intraday-chart simulator,
+            so this adds noticeably to an already-multi-minute run; advisory only, doesn't gate). The
+            strike is re-selected fresh for every individual trade from that day's own historical option
+            chain (same delta-band-then-closest-to-0.35-delta logic as live) - not fixed once for the
+            whole run, so entry premiums stay realistic even as the underlying moves across the window.
+            Everything about the EXIT then runs on that option's own premium, same as live: a stop at the
+            rejection candle's own extreme (capped at 15 points below entry), a 1.5x target off whatever
+            that actual risk works out to, and after 1R profit a trailing stop that ratchets up to the
+            option's own most recent confirmed swing low since entry, which also disables the fixed
+            target from then on. Kite only has historical data for the currently-listed week, so the
+            window may be much shorter than requested - check "trading days with data" below after running.
+          </div>
+
+          <div class="stat-row">
+            <div class="stat-tile">
+              <div class="stat-label">Bias timeframe <span class="hint-text">(VWAP/SMA20 confluence)</span></div>
+              <div class="timeframe-row" id="backtest-bias-timeframe-row">
+                <button type="button" class="tf-btn" data-tf="3m">3m</button>
+                <button type="button" class="tf-btn active" data-tf="5m">5m</button>
+                <button type="button" class="tf-btn" data-tf="15m">15m</button>
+                <button type="button" class="tf-btn" data-tf="30m">30m</button>
+                <button type="button" class="tf-btn" data-tf="1h">1h</button>
+              </div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Entry timeframe <span class="hint-text">(rejection/breakout)</span></div>
+              <div class="timeframe-row" id="backtest-entry-timeframe-row">
+                <button type="button" class="tf-btn active" data-tf="1m">1m</button>
+                <button type="button" class="tf-btn" data-tf="3m">3m</button>
+                <button type="button" class="tf-btn" data-tf="5m">5m</button>
+              </div>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="backtest-skip-volume-filter" />
+            Ignore volume-surge filter (test only - live strategy is unaffected)
+          </label>
+
+          <div class="backtest-param-row">
+            <label>
+              Stop-loss buffer (pts)
+              <input type="number" id="backtest-stoploss-buffer" value="6" step="0.5" min="0.5" />
+            </label>
+            <label>
+              Target risk:reward
+              <input type="number" id="backtest-target-rr" value="1.5" step="0.1" min="0.5" />
+            </label>
+            <span class="hint-text">(test only - live strategy uses its own configured values unless changed there)</span>
+          </div>
+
+          <button type="button" id="backtest-run-btn">Run backtest (last 7 days)</button>
+          <div class="tf-loading" id="backtest-loading" style="display:none"></div>
+
+          <div class="stat-row" id="backtest-summary" style="display:none">
+            <div class="stat-tile">
+              <div class="stat-label">Total trades</div>
+              <div class="stat-value" id="bt-total-trades">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Win rate</div>
+              <div class="stat-value" id="bt-win-rate">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Total points</div>
+              <div class="stat-value" id="bt-total-points">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Avg win / loss</div>
+              <div class="stat-value" id="bt-avg-win-loss" style="font-size:16px">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Trading days with data</div>
+              <div class="stat-value" id="bt-days-with-data" style="font-size:16px">–</div>
+            </div>
+          </div>
+
+          <div class="updated-at" id="bt-options-used"></div>
+
+          <h3>Equity curve</h3>
+          <div class="equity-chart-wrap" id="equity-chart-wrap" style="display:none">
+            <div id="equity-chart"></div>
+          </div>
+
+          <h3>Trades <span class="hint-text">(click a trade to see that day's chart)</span></h3>
+          <div id="backtest-trades" class="criteria-table-wrap"></div>
+
+          <h3>Day chart <span class="hint-text">(NIFTY future - signal timing)</span></h3>
+          <div class="legend">
+            <span class="legend-item"><i class="dot" style="background:var(--series-2)"></i>VWAP</span>
+            <span class="legend-item"><i class="dot good"></i>LONG signal</span>
+            <span class="legend-item"><i class="dot critical"></i>SHORT signal</span>
+            <span class="legend-item"><i class="dot critical"></i>Stop-loss (dashed)</span>
+            <span class="legend-item"><i class="dot good"></i>Target (dashed)</span>
+          </div>
+          <div class="indicator-toggle-row" id="backtest-indicator-toggles">
+            <label class="checkbox-row inline"><input type="checkbox" data-indicator="bollinger" /> Bollinger Bands</label>
+            <label class="checkbox-row inline"><input type="checkbox" data-indicator="rsi" /> RSI(14)</label>
+            <label class="checkbox-row inline"><input type="checkbox" data-indicator="macd" /> MACD</label>
+          </div>
+          <div class="price-chart-wrap">
+            <div id="backtest-day-chart-container"></div>
+          </div>
+          <div class="price-chart-wrap oscillator-pane" id="backtest-rsi-pane" style="display:none"></div>
+          <div class="price-chart-wrap oscillator-pane" id="backtest-macd-pane" style="display:none"></div>
+          <div class="updated-at" id="backtest-day-chart-status"></div>
+
+          <h3>Option chart <span class="hint-text">(the CE/PE actually traded that day)</span></h3>
+          <div class="legend">
+            <span class="legend-item"><i class="dot good"></i>Buy entry</span>
+            <span class="legend-item"><i class="dot critical"></i>Sell exit</span>
+            <span class="legend-item"><i class="dot critical"></i>Swing low (dashed)</span>
+            <span class="legend-item"><i class="dot good"></i>Swing high (dashed)</span>
+          </div>
+          <div class="price-chart-wrap">
+            <div id="backtest-option-chart-container"></div>
+          </div>
+          <div class="updated-at" id="backtest-option-chart-status"></div>
+        </div>
+
+        <div class="subtab-panel" data-subtab-group="backtest" data-subtab="orb">
+          <h3>ORB - Opening Range Breakout <span class="hint-text">(real data, current week only)</span></h3>
+          <div class="strategy-warning">
+            Same execution model as the VWAP backtest above (strike re-selected per signal, exit
+            walked on the option's own premium) - only the signal itself differs: a confirmed
+            breakout of the future's first-30-minute opening range instead of a VWAP pullback-
+            reclaim. Same PCR/Advance-Decline bias gate, reconstructed minute-by-minute for every
+            day with a signal.
+          </div>
+
+          <div class="timeframe-row" id="orb-backtest-timeframe-row">
+            <button type="button" class="tf-btn" data-tf="3m">3m</button>
+            <button type="button" class="tf-btn active" data-tf="5m">5m</button>
+            <button type="button" class="tf-btn" data-tf="15m">15m</button>
+            <button type="button" class="tf-btn" data-tf="30m">30m</button>
+            <button type="button" class="tf-btn" data-tf="1h">1h</button>
+          </div>
+          <button type="button" id="orb-backtest-run-btn">Run backtest (last 7 days)</button>
+          <div class="tf-loading" id="orb-backtest-loading" style="display:none"></div>
+
+          <div class="stat-row" id="orb-backtest-summary" style="display:none">
+            <div class="stat-tile">
+              <div class="stat-label">Total trades</div>
+              <div class="stat-value" id="orb-bt-total-trades">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Win rate</div>
+              <div class="stat-value" id="orb-bt-win-rate">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Total points</div>
+              <div class="stat-value" id="orb-bt-total-points">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Avg win / loss</div>
+              <div class="stat-value" id="orb-bt-avg-win-loss" style="font-size:16px">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Trading days with data</div>
+              <div class="stat-value" id="orb-bt-days-with-data" style="font-size:16px">–</div>
+            </div>
+          </div>
+          <div class="updated-at" id="orb-bt-expiry-used"></div>
+
+          <h3>Equity curve</h3>
+          <div class="equity-chart-wrap" id="orb-equity-chart-wrap" style="display:none">
+            <div id="orb-equity-chart"></div>
+          </div>
+
+          <h3>Trades</h3>
+          <div id="orb-backtest-trades" class="criteria-table-wrap"></div>
+        </div>
+
+        <div class="subtab-panel" data-subtab-group="backtest" data-subtab="smc">
+          <h3>SMC - Smart Money Concepts <span class="hint-text">(real data, current week only)</span></h3>
+          <div class="strategy-warning">
+            Same execution model as the VWAP/ORB backtests above - only the signal differs: a full
+            ICT setup (liquidity sweep, CHoCH, order block/FVG in the correct half of the dealing
+            range, entry-TF retest confirmation) across two timeframes. The initial stop comes from
+            the order block/FVG's own far edge, converted to premium terms via the option's own
+            entry delta - not a swing-low/flat cap.
+          </div>
+
+          <div class="stat-row">
+            <div class="stat-tile">
+              <div class="stat-label">Bias timeframe</div>
+              <div class="timeframe-row" id="smc-backtest-bias-timeframe-row">
+                <button type="button" class="tf-btn" data-tf="5m">5m</button>
+                <button type="button" class="tf-btn active" data-tf="15m">15m</button>
+                <button type="button" class="tf-btn" data-tf="30m">30m</button>
+                <button type="button" class="tf-btn" data-tf="1h">1h</button>
+              </div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Entry timeframe</div>
+              <div class="timeframe-row" id="smc-backtest-entry-timeframe-row">
+                <button type="button" class="tf-btn" data-tf="3m">3m</button>
+                <button type="button" class="tf-btn active" data-tf="5m">5m</button>
+                <button type="button" class="tf-btn" data-tf="15m">15m</button>
+              </div>
+            </div>
+          </div>
+          <button type="button" id="smc-backtest-run-btn">Run backtest (last 7 days)</button>
+          <div class="tf-loading" id="smc-backtest-loading" style="display:none"></div>
+
+          <div class="stat-row" id="smc-backtest-summary" style="display:none">
+            <div class="stat-tile">
+              <div class="stat-label">Total trades</div>
+              <div class="stat-value" id="smc-bt-total-trades">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Win rate</div>
+              <div class="stat-value" id="smc-bt-win-rate">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Total points</div>
+              <div class="stat-value" id="smc-bt-total-points">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Avg win / loss</div>
+              <div class="stat-value" id="smc-bt-avg-win-loss" style="font-size:16px">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Trading days with data</div>
+              <div class="stat-value" id="smc-bt-days-with-data" style="font-size:16px">–</div>
+            </div>
+          </div>
+          <div class="updated-at" id="smc-bt-expiry-used"></div>
+
+          <h3>Equity curve</h3>
+          <div class="equity-chart-wrap" id="smc-equity-chart-wrap" style="display:none">
+            <div id="smc-equity-chart"></div>
+          </div>
+
+          <h3>Trades</h3>
+          <div id="smc-backtest-trades" class="criteria-table-wrap"></div>
+        </div>
+
+        <div class="subtab-panel" data-subtab-group="backtest" data-subtab="straddle">
+          <h3>Straddle / Iron Condor <span class="hint-text">(real data, current week only)</span></h3>
+          <div class="timeframe-row" id="straddle-backtest-timeframe-row">
+            <button type="button" class="tf-btn" data-tf="3m">3m</button>
+            <button type="button" class="tf-btn active" data-tf="5m">5m</button>
+            <button type="button" class="tf-btn" data-tf="15m">15m</button>
+            <button type="button" class="tf-btn" data-tf="30m">30m</button>
+            <button type="button" class="tf-btn" data-tf="1h">1h</button>
+          </div>
+          <button type="button" id="straddle-backtest-run-btn">Run backtest (last 7 days)</button>
+          <div class="tf-loading" id="straddle-backtest-loading" style="display:none"></div>
+
+          <div class="stat-row" id="straddle-backtest-summary" style="display:none">
+            <div class="stat-tile">
+              <div class="stat-label">Total trades (incl. rolls)</div>
+              <div class="stat-value" id="straddle-bt-total-trades">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Win rate</div>
+              <div class="stat-value" id="straddle-bt-win-rate">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Total points</div>
+              <div class="stat-value" id="straddle-bt-total-points">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Avg win / loss</div>
+              <div class="stat-value" id="straddle-bt-avg-win-loss" style="font-size:16px">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Trading days with data</div>
+              <div class="stat-value" id="straddle-bt-days-with-data" style="font-size:16px">–</div>
+            </div>
+          </div>
+          <div class="updated-at" id="straddle-bt-expiry-used"></div>
+
+          <h3>Equity curve</h3>
+          <div class="equity-chart-wrap" id="straddle-equity-chart-wrap" style="display:none">
+            <div id="straddle-equity-chart"></div>
+          </div>
+
+          <h3>Trades <span class="hint-text">(each roll is its own row)</span></h3>
+          <div id="straddle-backtest-trades" class="criteria-table-wrap"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="signal-funnel">
+      <section class="card">
+        <h2>VWAP Signal Funnel <span class="hint-text">(per day: how many setups formed, and at which stage the rest died - not just a bare 0-signals count)</span></h2>
+        <div class="strategy-warning">
+          Real Kite historical data, no option-chain fetching - just the underlying future's own two
+          candle series per day, replayed through the exact same rules the live strategy uses
+          (app.services.vwap_strategy.compute_signal_funnel). Touches → Rejects → Volume fails is the
+          most common place setups die; Pending formed → Dropped (bias flip / too far from VWAP) →
+          Confirmed shows what happened to the ones that got close.
+        </div>
+        <div class="timeframe-row" id="signal-funnel-days-row">
+          <button type="button" class="tf-btn" data-days="7">7d</button>
+          <button type="button" class="tf-btn active" data-days="14">14d</button>
+          <button type="button" class="tf-btn" data-days="30">30d</button>
+        </div>
+        <div id="signal-funnel-table" class="criteria-table-wrap"></div>
+        <div class="updated-at" id="signal-funnel-empty"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="pnl">
+      <section class="card">
+        <h2>Activity &amp; P&amp;L <span class="hint-text">(realized P&amp;L on closed trades — see the Overview tab for the raw event-by-event activity feed)</span></h2>
+
+        <div class="timeframe-row" id="pnl-period-row">
+          <button type="button" class="tf-btn active" data-period="daily">Daily</button>
+          <button type="button" class="tf-btn" data-period="weekly">Weekly</button>
+          <button type="button" class="tf-btn" data-period="monthly">Monthly</button>
+          <button type="button" class="tf-btn" data-period="yearly">Yearly</button>
+        </div>
+        <div id="pnl-rollup-table" class="criteria-table-wrap"></div>
+        <div class="updated-at" id="pnl-rollup-empty"></div>
+
+        <h3>By strategy <span class="hint-text">(every closed trade, grouped by which strategy made it)</span></h3>
+        <div id="pnl-strategy-table" class="criteria-table-wrap"></div>
+
+        <h3>By strategy + exit reason <span class="hint-text">(which exit reason drives each strategy's own P&amp;L)</span></h3>
+        <div id="pnl-strategy-reason-table" class="criteria-table-wrap"></div>
+
+        <h3>Why we win/lose <span class="hint-text">(every closed trade, across all strategies, grouped by exit reason)</span></h3>
+        <div id="pnl-reason-table" class="criteria-table-wrap"></div>
+      </section>
+
+      <section class="card">
+        <h2>Paper Trading Performance <span class="hint-text">(Future + VWAP+Slope - never real money)</span></h2>
+        <div class="strategy-warning">
+          Neither of these strategies ever places a real order, regardless of the app-wide dry-run
+          setting - kept in a completely separate section here so their simulated results can never
+          dilute or inflate the real P&amp;L above. This exists to track the "run it dry, compare
+          against the live strategy, then decide" comparison both were built for.
+        </div>
+
+        <div class="timeframe-row" id="pnl-paper-period-row">
+          <button type="button" class="tf-btn active" data-period="daily">Daily</button>
+          <button type="button" class="tf-btn" data-period="weekly">Weekly</button>
+          <button type="button" class="tf-btn" data-period="monthly">Monthly</button>
+          <button type="button" class="tf-btn" data-period="yearly">Yearly</button>
+        </div>
+        <div id="pnl-paper-rollup-table" class="criteria-table-wrap"></div>
+        <div class="updated-at" id="pnl-paper-rollup-empty"></div>
+
+        <h3>By strategy (paper)</h3>
+        <div id="pnl-paper-strategy-table" class="criteria-table-wrap"></div>
+
+        <h3>By strategy + exit reason (paper)</h3>
+        <div id="pnl-paper-strategy-reason-table" class="criteria-table-wrap"></div>
+
+        <h3>Why (paper) we win/lose</h3>
+        <div id="pnl-paper-reason-table" class="criteria-table-wrap"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="watchlist">
+      <section class="card">
+        <h2>Stock Watchlist <span class="hint-text">(signal-only - Golden Cross/Death Cross (50/200 SMA) + near-52-week-low reversal across NIFTY 500 + sectors, does NOT place any real orders)</span></h2>
+        <div class="strategy-warning">
+          Auto-scans the full NIFTY 500 + sectors universe once a day - no manual stock picking, no
+          strike selection, no order placement, no position tracking. Golden Cross = 50-SMA crosses
+          above 200-SMA (LONG); Death Cross = crosses below (SHORT) - each only fires when RSI, MACD,
+          and volume all confirm the same direction too (a real gate: a raw crossover with no
+          momentum/volume behind it is never logged). Near-low reversal = price within 5% of its own
+          trailing 52-week low, closing green on a volume surge (LONG only - a bare 52-week-low level
+          alone is a well-known unreliable signal, so this requires an actual bounce, not just
+          proximity). P/E and P/B are shown on each signal for context only - unlike
+          <strong>Value Swing</strong> (its own tab), they are NOT a gate here: every symbol in the
+          wide universe is still scanned and signaled on regardless of how it screens.
+        </div>
+
+        <div class="stat-row" id="watchlist-summary-row">
+          <div class="stat-tile">
+            <div class="stat-label">Signals detected</div>
+            <div class="stat-value" id="watchlist-total-signals" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Resolved <span class="hint-text">(target/SL hit)</span></div>
+            <div class="stat-value" id="watchlist-resolved-count" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Win rate <span class="hint-text">(of resolved)</span></div>
+            <div class="stat-value" id="watchlist-win-rate" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Net points <span class="hint-text">(sum, resolved only)</span></div>
+            <div class="stat-value" id="watchlist-net-points" style="font-size:18px">–</div>
+          </div>
+        </div>
+
+        <h3>Detected signals <span class="hint-text">(most recent first)</span></h3>
+        <div id="watchlist-signals-table" class="criteria-table-wrap"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="value-swing">
+      <section class="card">
+        <h2>Value Swing <span class="hint-text">(signal-only - fundamentals + technical swing scan, does NOT place any real orders)</span></h2>
+        <div class="strategy-warning">
+          A daily-bar scan across the full NIFTY 500 + sectors universe - a stock passes only if its
+          P/E AND P/B both sit at or below the median of the scanned universe (fundamentals come
+          from Yahoo Finance - neither Kite nor NSE expose this data), then technically needs price
+          above a rising 50-day average, pulling back to touch it, and bouncing on a volume surge.
+          Runs once per day, not every minute, since daily candles can't change more often than that.
+        </div>
+
+        <div class="stat-row" id="value-swing-summary-row">
+          <div class="stat-tile">
+            <div class="stat-label">Signals detected</div>
+            <div class="stat-value" id="value-swing-total-signals" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Resolved <span class="hint-text">(target/SL hit)</span></div>
+            <div class="stat-value" id="value-swing-resolved-count" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Win rate <span class="hint-text">(of resolved)</span></div>
+            <div class="stat-value" id="value-swing-win-rate" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Net points <span class="hint-text">(sum, resolved only)</span></div>
+            <div class="stat-value" id="value-swing-net-points" style="font-size:18px">–</div>
+          </div>
+        </div>
+
+        <h3>Detected signals <span class="hint-text">(most recent first)</span></h3>
+        <div id="value-swing-signals-table" class="criteria-table-wrap"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="stoxkart">
+      <section class="card">
+        <h2>Stoxkart <span class="hint-text">(real account view + a mirrored strategy)</span></h2>
+        <div class="strategy-warning">
+          A second, separate real broker account (SMC Group) alongside Zerodha. Login and a real
+          read-only view of positions/holdings/funds, plus its own real order-placement path (own
+          dry-run flag, own risk limits - see below) and an independent Credit Spread strategy instance.
+          Log in via the link in the top bar if not connected.
+        </div>
+
+        <h3>Funds</h3>
+        <div class="stat-row" id="stoxkart-funds-row">
+          <div class="stat-tile">
+            <div class="stat-label">Available limit</div>
+            <div class="stat-value" id="stoxkart-available-limit" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Utilized limit</div>
+            <div class="stat-value" id="stoxkart-utilized-limit" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Net</div>
+            <div class="stat-value" id="stoxkart-net" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Realised profit</div>
+            <div class="stat-value" id="stoxkart-realised-profit" style="font-size:18px">–</div>
+          </div>
+        </div>
+
+        <h3>Positions</h3>
+        <div id="stoxkart-positions-table" class="criteria-table-wrap"></div>
+
+        <h3>Holdings</h3>
+        <div id="stoxkart-holdings-table" class="criteria-table-wrap"></div>
+
+        <div class="updated-at" id="stoxkart-updated-at"></div>
+      </section>
+
+      <section class="card">
+        <h2>Stoxkart Credit Spread <span class="hint-text">— independent instance, writes options, real orders</span></h2>
+        <div class="strategy-warning">
+          <strong>This places REAL orders through the Stoxkart account (gated by its own dry-run flag,
+          separate from Zerodha's).</strong> An INDEPENDENT instance of the Credit Spread idea: same
+          NIFTY signal (VWAP's own bias + pullback/rejection entry, off Zerodha's candles - the
+          underlying market is the same regardless of broker), but its own Stoxkart-side strike
+          selection, pricing, position sizing, and order placement - a wholly separate position from
+          Zerodha's own Credit Spread, not a copy of the same trade. Fixed lot size
+          (STOXKART_MAX_LOTS_PER_TRADE caps it) rather than risk-based sizing, since Stoxkart has no
+          confirmed real-margin-check API to size against yet.
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="stoxkart-credit-enable-label" class="strategy-enable-label">Stoxkart Credit: OFF</span>
+          <button type="button" id="stoxkart-credit-enable-btn">Enable</button>
+        </div>
+
+        <div class="max-trades-row">
+          <label for="stoxkart-credit-max-trades">Max trades/day</label>
+          <input type="number" id="stoxkart-credit-max-trades" min="1" max="20">
+          <button type="button" id="stoxkart-credit-max-trades-save-btn">Save</button>
+          <span class="hint-text" id="stoxkart-credit-max-trades-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Position</div>
+            <div class="stat-value" id="stoxkart-credit-position-status">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Strikes / Expiry</div>
+            <div class="stat-value" id="stoxkart-credit-strikes" style="font-size:15px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Credit collected / Current cost</div>
+            <div class="stat-value" id="stoxkart-credit-credit-cost" style="font-size:16px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Entry delta / Current delta</div>
+            <div class="stat-value" id="stoxkart-credit-delta" style="font-size:16px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Trades today</div>
+            <div class="stat-value" id="stoxkart-credit-trades-today">–</div>
+          </div>
+        </div>
+
+        <h3>Recent events</h3>
+        <div id="stoxkart-credit-events" class="criteria-table-wrap"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="dhan">
+      <section class="card">
+        <h2>Dhan <span class="hint-text">(Phase 1 - real account view only, no orders placed)</span></h2>
+        <div class="strategy-warning">
+          A third, separate real broker account alongside Zerodha and Stoxkart. This is Phase 1 only -
+          login and a real, read-only view of positions/holdings/funds. No strategy places any order
+          through Dhan yet - that's a deliberate, separate later step. Dhan doesn't use a redirect login
+          like Zerodha/Stoxkart - generate an access token from Dhan's own web console and paste it below.
+        </div>
+
+        <h3>Connect</h3>
+        <form id="dhan-login-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:16px">
+          <div>
+            <label class="stat-label" for="dhan-access-token-input">Access token</label><br>
+            <input type="password" id="dhan-access-token-input" style="width:360px;padding:6px" autocomplete="off">
+          </div>
+          <div>
+            <label class="stat-label" for="dhan-client-id-input">Client ID</label><br>
+            <input type="text" id="dhan-client-id-input" style="width:140px;padding:6px" autocomplete="off">
+          </div>
+          <button type="submit" style="padding:6px 14px">Connect</button>
+          <span id="dhan-login-status" class="hint-text"></span>
+        </form>
+
+        <h3>Funds</h3>
+        <div class="stat-row" id="dhan-funds-row">
+          <div class="stat-tile">
+            <div class="stat-label">Available balance</div>
+            <div class="stat-value" id="dhan-available-balance" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Utilized margin</div>
+            <div class="stat-value" id="dhan-utilized-margin" style="font-size:18px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">SOD limit</div>
+            <div class="stat-value" id="dhan-sod-limit" style="font-size:18px">–</div>
+          </div>
+        </div>
+
+        <h3>Positions</h3>
+        <div id="dhan-positions-table" class="criteria-table-wrap"></div>
+
+        <h3>Holdings</h3>
+        <div id="dhan-holdings-table" class="criteria-table-wrap"></div>
+
+        <div class="updated-at" id="dhan-updated-at"></div>
+      </section>
+    </div>
+
+  </main>
+
+  <script src="/js/vendor/lightweight-charts.standalone.production.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/tabs.js"></script>
+  <script src="/js/price-chart.js"></script>
+  <script src="/js/chart-fullscreen.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <script src="/js/orders.js"></script>
+  <script src="/js/strategy.js"></script>
+  <script src="/js/orb.js"></script>
+  <script src="/js/smc.js"></script>
+  <script src="/js/backtest.js"></script>
+  <script src="/js/signal-funnel.js"></script>
+  <script src="/js/straddle.js"></script>
+  <script src="/js/credit.js"></script>
+  <script src="/js/future-strategy.js"></script>
+  <script src="/js/claude-strategy.js"></script>
+  <script src="/js/vwap-slope-strategy.js"></script>
+  <script src="/js/pnl.js"></script>
+  <script src="/js/intraday-charts.js"></script>
+  <script src="/js/stock-watchlist.js"></script>
+  <script src="/js/value-swing.js"></script>
+  <script src="/js/market-snapshot.js"></script>
+  <script src="/js/news.js"></script>
+  <script src="/js/premarket-note.js"></script>
+  <script src="/js/eod-summary.js"></script>
+  <script src="/js/stoxkart.js"></script>
+  <script src="/js/stoxkart-credit.js"></script>
+  <script src="/js/dhan.js"></script>
+</body>
+</html>

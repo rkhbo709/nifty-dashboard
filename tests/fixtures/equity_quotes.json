@@ -1,0 +1,5 @@
+{
+  "NSE:RELIANCE": {"instrument_token": 1, "last_price": 2510.0, "ohlc": {"open": 2480.0, "high": 2520.0, "low": 2470.0, "close": 2490.0}},
+  "NSE:TCS": {"instrument_token": 2, "last_price": 3400.0, "ohlc": {"open": 3420.0, "high": 3430.0, "low": 3390.0, "close": 3450.0}},
+  "NSE:INFY": {"instrument_token": 3, "last_price": 1500.0, "ohlc": {"open": 1495.0, "high": 1505.0, "low": 1490.0, "close": 1500.0}}
+}

@@ -1,0 +1,14 @@
+{
+  "option_meta": {
+    "expiry": "2026-07-10",
+    "keys": ["NFO:NIFTY26710CE24000", "NFO:NIFTY26710PE24000"],
+    "by_type": {
+      "CE": ["NFO:NIFTY26710CE24000"],
+      "PE": ["NFO:NIFTY26710PE24000"]
+    }
+  },
+  "option_quotes": {
+    "NFO:NIFTY26710CE24000": {"instrument_token": 10, "last_price": 120.0, "oi": 500000},
+    "NFO:NIFTY26710PE24000": {"instrument_token": 11, "last_price": 95.0, "oi": 650000}
+  }
+}
