@@ -671,8 +671,8 @@ CREDIT_LOTS_PER_TRADE = int(os.environ.get("CREDIT_LOTS_PER_TRADE", "1"))
 # per trade at full max loss) - both of those figures will drift day to day
 # with spot/strikes/IV, so this percentage should be revisited if margin or
 # typical spread width changes materially, not treated as permanently tuned.
-CREDIT_RISK_PCT = float(os.environ.get("CREDIT_RISK_PCT", "0.09"))
-CREDIT_BIAS_TIMEFRAME = os.environ.get("CREDIT_BIAS_TIMEFRAME", "15m")
+CREDIT_RISK_PCT = float(os.environ.get("CREDIT_RISK_PCT", "0.02"))
+CREDIT_BIAS_TIMEFRAME = os.environ.get("CREDIT_BIAS_TIMEFRAME", "5m")
 CREDIT_ENTRY_TIMEFRAME = os.environ.get("CREDIT_ENTRY_TIMEFRAME", "1m")
 CREDIT_MAX_TRADES_PER_DAY = int(os.environ.get("CREDIT_MAX_TRADES_PER_DAY", "5"))
 # Rolls the contract this strategy trades forward past the CURRENT week,
@@ -688,7 +688,7 @@ CREDIT_MAX_TRADES_PER_DAY = int(os.environ.get("CREDIT_MAX_TRADES_PER_DAY", "5")
 # favor) - see vwap_credit_strategy.py's module docstring for the full
 # redesign this enables (multi-day hold, OI-level entry gate, gamma tie-
 # break, max-loss-based sizing).
-CREDIT_MIN_DAYS_TO_EXPIRY = int(os.environ.get("CREDIT_MIN_DAYS_TO_EXPIRY", "6"))
+CREDIT_MIN_DAYS_TO_EXPIRY = int(os.environ.get("CREDIT_MIN_DAYS_TO_EXPIRY", "1"))
 # Short strike targets this delta (magnitude). Lowered 2026-07-26 from
 # 0.30-0.40 (target 0.35, tuned for the same-day-only version above) to
 # 0.20-0.30 (target 0.25) for the multi-day hold this contract now uses -
@@ -791,7 +791,7 @@ CREDIT_PROFIT_TARGET_PCT = float(os.environ.get("CREDIT_PROFIT_TARGET_PCT", "0.6
 # position is simply left open overnight - this is what actually lets the
 # multi-day hold happen; squaring off unconditionally every day (the
 # original behavior here) is exactly what left theta no room to work.
-CREDIT_EOD_SQUAREOFF_TIME = os.environ.get("CREDIT_EOD_SQUAREOFF_TIME", "15:15")
+CREDIT_EOD_SQUAREOFF_TIME = os.environ.get("CREDIT_EOD_SQUAREOFF_TIME", "15:10")
 CREDIT_LOOP_SECONDS = 20
 # A close attempt (stop_loss/profit_target/eod_squareoff) places real orders
 # but does NOT immediately assume they filled - "placed" only means Kite
