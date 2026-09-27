@@ -1059,6 +1059,17 @@ VWAP_SLOPE_STRATEGY_SLOPE_MIN_POINTS = float(os.environ.get("VWAP_SLOPE_STRATEGY
 VWAP_SLOPE_STRATEGY_MAX_TRADES_PER_DAY = int(os.environ.get("VWAP_SLOPE_STRATEGY_MAX_TRADES_PER_DAY", "2"))
 VWAP_SLOPE_STRATEGY_LOOP_SECONDS = 20
 
+# --- RSI Slope Filter (additional confirmation for strategies) ---
+# RSI slope indicates momentum direction: rising RSI = bullish momentum,
+# falling RSI = bearish momentum. Can be used as a confluence filter
+# alongside existing signals (VWAP, ORB, SMC) to avoid counter-trend entries.
+RSI_PERIOD = int(os.environ.get("RSI_PERIOD", "14"))
+RSI_SLOPE_LOOKBACK_CANDLES = int(os.environ.get("RSI_SLOPE_LOOKBACK_CANDLES", "3"))
+RSI_SLOPE_MIN_POINTS = float(os.environ.get("RSI_SLOPE_MIN_POINTS", "2.0"))
+# RSI levels: <30 oversold, >70 overbought, 30-70 neutral
+RSI_OVERBOUGHT = float(os.environ.get("RSI_OVERBOUGHT", "70"))
+RSI_OVERSOLD = float(os.environ.get("RSI_OVERSOLD", "30"))
+
 # --- Signal explainer (app.services.signal_explainer) ---
 # Plain-English, one-sentence explanations for the VWAP strategy's own event
 # log (state_store.strategy_signals) - built to answer, straight from the
