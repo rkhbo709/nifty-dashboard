@@ -577,16 +577,11 @@ RISK_CONTROL_CONSECUTIVE_LOSS_LIMIT = int(os.environ.get("RISK_CONTROL_CONSECUTI
 # manual override.
 RISK_CONTROL_PAUSE_SECONDS = int(os.environ.get("RISK_CONTROL_PAUSE_SECONDS", str(24 * 60 * 60)))
 
-# Combined daily loss limit - once TODAY's realized P&L across all four
-# strategies (VWAP/ORB/SMC/Straddle combined, same "one shared risk budget"
-# principle as the consecutive-loss pause above) drops below -this fraction
-# of available margin, new entries pause for the rest of the day (still
-# never blocks closing an already-open position - same reasoning as every
-# other risk control here). 4.5% sits between the standard 3-6% daily-loss
-# guideline and roughly 2-3x this app's own per-trade risk (STRATEGY_RISK_PCT
-# = 2%), consistent with the classic "daily limit ~= a few max-risk trades'
-# worth" rule of thumb.
-RISK_CONTROL_DAILY_LOSS_LIMIT_PCT = float(os.environ.get("RISK_CONTROL_DAILY_LOSS_LIMIT_PCT", "0.045"))
+# Combined daily loss limit - KILL SWITCH at ₹5,000 loss per day
+# Once today's realized P&L across all strategies drops below -₹5,000,
+# new entries pause for the rest of the day (still never blocks closing
+# an already-open position). With ₹3,00,000 margin: 5,000/3,00,000 = 1.67%
+RISK_CONTROL_DAILY_LOSS_LIMIT_PCT = float(os.environ.get("RISK_CONTROL_DAILY_LOSS_LIMIT_PCT", "0.0167"))
 
 # --- Signal staleness: refuse to act on a detected signal once it's this
 # old (see vwap_strategy.is_signal_stale, shared by VWAP/ORB/SMC) ---
@@ -671,7 +666,10 @@ CREDIT_LOTS_PER_TRADE = int(os.environ.get("CREDIT_LOTS_PER_TRADE", "1"))
 # per trade at full max loss) - both of those figures will drift day to day
 # with spot/strikes/IV, so this percentage should be revisited if margin or
 # typical spread width changes materially, not treated as permanently tuned.
-CREDIT_RISK_PCT = float(os.environ.get("CREDIT_RISK_PCT", "0.02"))
+# Max loss per trade: ₹3,750 (not per lot, per trade)
+# ₹3,750 / ₹950 per lot = ~4 lots max
+# With ₹3,00,000 margin: 3,750 / 3,00,000 = 1.25% per trade
+CREDIT_RISK_PCT = float(os.environ.get("CREDIT_RISK_PCT", "0.0125"))
 CREDIT_BIAS_TIMEFRAME = os.environ.get("CREDIT_BIAS_TIMEFRAME", "5m")
 CREDIT_ENTRY_TIMEFRAME = os.environ.get("CREDIT_ENTRY_TIMEFRAME", "1m")
 CREDIT_MAX_TRADES_PER_DAY = int(os.environ.get("CREDIT_MAX_TRADES_PER_DAY", "5"))
