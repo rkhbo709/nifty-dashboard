@@ -671,7 +671,7 @@ CREDIT_LOTS_PER_TRADE = int(os.environ.get("CREDIT_LOTS_PER_TRADE", "1"))
 # per trade at full max loss) - both of those figures will drift day to day
 # with spot/strikes/IV, so this percentage should be revisited if margin or
 # typical spread width changes materially, not treated as permanently tuned.
-CREDIT_RISK_PCT = float(os.environ.get("CREDIT_RISK_PCT", "0.02"))
+CREDIT_RISK_PCT = float(os.environ.get("CREDIT_RISK_PCT", "0.04"))
 CREDIT_BIAS_TIMEFRAME = os.environ.get("CREDIT_BIAS_TIMEFRAME", "5m")
 CREDIT_ENTRY_TIMEFRAME = os.environ.get("CREDIT_ENTRY_TIMEFRAME", "1m")
 CREDIT_MAX_TRADES_PER_DAY = int(os.environ.get("CREDIT_MAX_TRADES_PER_DAY", "5"))

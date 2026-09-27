@@ -23,15 +23,38 @@ def get_status():
     current_cost = vwap_credit_strategy.current_credit_spread_cost(position) if position else None
     current_delta = vwap_credit_strategy.current_short_leg_delta(position) if position else None
 
+    # Calculate live risk metrics for display
+    risk_display = {}
+    if position and current_cost is not None:
+        entry_credit = position.get("entry_credit", 0)
+        current_pnl_points = entry_credit - current_cost
+        max_loss_points = position.get("spread_width", 0) - entry_credit
+
+        risk_display = {
+            "entry_credit": entry_credit,
+            "current_cost": current_cost,
+            "current_pnl_points": current_pnl_points,
+            "current_pnl_percentage": (current_pnl_points / entry_credit * 100) if entry_credit > 0 else 0,
+            "max_loss_points": max_loss_points,
+            "max_loss_percentage": (max_loss_points / entry_credit * 100) if entry_credit > 0 else 0,
+            "quantity": position.get("quantity", 0),
+            "current_pnl_rupees": current_pnl_points * position.get("quantity", 0),
+            "max_loss_rupees": max_loss_points * position.get("quantity", 0),
+            "stop_loss_points": CREDIT_MAX_LOSS_POINTS,
+            "profit_target_points": entry_credit * CREDIT_PROFIT_TARGET_PCT,
+        }
+
     return {
         "enabled": settings["enabled"],
         "position": position,
         "current_cost": current_cost,
         "current_delta": current_delta,
+        "risk_metrics": risk_display,
         "trades_today": state_store.get_credit_trades_today(),
         "max_trades_per_day": settings["max_trades_per_day"],
         "stop_atm_delta": CREDIT_STOP_ATM_DELTA,
         "profit_target_pct": CREDIT_PROFIT_TARGET_PCT,
+        "max_loss_points": CREDIT_MAX_LOSS_POINTS,
     }
 
 
