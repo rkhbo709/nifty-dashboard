@@ -73,3 +73,10 @@ def set_max_trades_per_day(req: MaxTradesPerDayRequest):
 @router.get("/api/credit/events")
 def get_events(limit: int = 50):
     return state_store.get_credit_events(limit=limit)
+
+
+@router.post("/api/credit/clear-position")
+def clear_position():
+    """Clear stale credit position from Firestore when it's already been closed at the broker."""
+    state_store.set_credit_position(None)
+    return {"message": "Credit position cleared. Strategy can now enter new trades."}

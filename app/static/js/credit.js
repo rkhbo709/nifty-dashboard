@@ -105,5 +105,17 @@ document.getElementById("credit-max-trades-save-btn").addEventListener("click", 
   }
 });
 
+document.getElementById("credit-clear-position-btn").addEventListener("click", async () => {
+  const status = document.getElementById("credit-clear-position-status");
+  if (!confirm("Clear the stale position? This is only for positions already closed at the broker.")) return;
+  try {
+    await apiPost("/api/credit/clear-position", {});
+    status.textContent = "Position cleared. Refreshing...";
+    setTimeout(refreshCreditStatus, 500);
+  } catch (e) {
+    status.textContent = "Error: " + e.message;
+  }
+});
+
 pollWhileVisible("credit", refreshCreditStatus, CREDIT_REFRESH_MS);
 pollWhileVisible("credit", refreshCreditEvents, CREDIT_REFRESH_MS * 2);

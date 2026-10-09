@@ -327,11 +327,10 @@ def _enter_position(direction: str, signal: dict) -> None:
         state_store.log_stoxkart_credit_event({"event": "entry_skipped", "reason": "no_option_chain"})
         return
 
-    index_quote = market_data.get_cache()["equity_quotes"].get(NIFTY_INDEX_KEY)
-    if not index_quote:
-        state_store.log_stoxkart_credit_event({"event": "entry_skipped", "reason": "no_index_quote"})
+    spot = stoxkart_market_data.get_cache().get("future_last_price")
+    if spot is None:
+        state_store.log_stoxkart_credit_event({"event": "entry_skipped", "reason": "no_spot_price"})
         return
-    spot = index_quote["last_price"]
     T = options_selector._years_to_expiry(option_meta["expiry"])
 
     option_quotes = stoxkart_market_data.get_cache().get("credit_option_quotes", {})
@@ -442,19 +441,14 @@ def _check_for_entry_signal(bias_candles: list[dict], entry_candles: list[dict],
 
 
 def _tick() -> None:
-    # Both brokers must be authenticated - Kite for the signal (candles),
-    # Stoxkart for everything execution-side.
-    if not kite_client.is_authenticated() or not stoxkart_client.is_authenticated():
-        return
-
-    kite = kite_client.get_kite()
-    future = instruments.current_nifty_future(kite)
-    if not future:
+    # Only Stoxkart needs to be authenticated - signal detection is 100%
+    # Stoxkart-sourced as of 2026-09-06 (candles built from live quotes).
+    if not stoxkart_client.is_authenticated():
         return
 
     settings = state_store.get_stoxkart_credit_settings()
-    bias_candles = vwap_strategy.fetch_today_candles(kite, future, CREDIT_BIAS_TIMEFRAME)
-    entry_candles = vwap_strategy.fetch_today_candles(kite, future, CREDIT_ENTRY_TIMEFRAME)
+    bias_candles = stoxkart_candles.get_candles(CREDIT_BIAS_TIMEFRAME)
+    entry_candles = stoxkart_candles.get_candles(CREDIT_ENTRY_TIMEFRAME)
 
     # Position monitoring runs regardless of the enabled flag, same
     # principle as every other strategy - disabling new entries must never
