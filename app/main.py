@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import sd_notify
 from app.auth_gate import PasswordGateMiddleware
-from app.routers import backtest, breadth, claude_strategy as claude_strategy_router, credit, dhan, eod_summary as eod_summary_router, future_strategy as future_strategy_router, intraday, login, market_overview, market_regime_ai as market_regime_ai_router, news, orb, orders, pcr, pnl, premarket_note as premarket_note_router, smc, stock_watchlist, stoxkart, stoxkart_credit, straddle, strategy, vwap_slope_strategy as vwap_slope_strategy_router
+from app.routers import backtest, breadth, claude_strategy as claude_strategy_router, credit, dhan, eod_summary as eod_summary_router, future_strategy as future_strategy_router, intraday, login, market_overview, market_regime_ai as market_regime_ai_router, news, orb, orb_credit, orders, pcr, pnl, premarket_note as premarket_note_router, smc, stock_watchlist, stoxkart, stoxkart_credit, straddle, strategy, vwap_slope_strategy as vwap_slope_strategy_router
 from app.services import (
     claude_strategy,
     eod_summary,
@@ -17,6 +17,7 @@ from app.services import (
     news_feed,
     option_history_capture,
     orb_strategy,
+    orb_credit_strategy,
     premarket_note,
     signal_explainer,
     smc_strategy,
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI):
     _background_tasks.append(asyncio.create_task(market_data.refresh_loop()))
     _background_tasks.append(asyncio.create_task(vwap_strategy.strategy_loop()))
     _background_tasks.append(asyncio.create_task(orb_strategy.strategy_loop()))
+    _background_tasks.append(asyncio.create_task(orb_credit_strategy.strategy_loop()))
     _background_tasks.append(asyncio.create_task(smc_strategy.strategy_loop()))
     _background_tasks.append(asyncio.create_task(straddle_strategy.straddle_loop()))
     _background_tasks.append(asyncio.create_task(vwap_credit_strategy.strategy_loop()))
@@ -93,6 +95,7 @@ app.include_router(orders.router)
 app.include_router(strategy.router)
 app.include_router(backtest.router)
 app.include_router(orb.router)
+app.include_router(orb_credit.router)
 app.include_router(smc.router)
 app.include_router(straddle.router)
 app.include_router(credit.router)
