@@ -366,6 +366,7 @@ def _check_for_entry_signal(kite, candles: list[dict], timeframe: str) -> None:
 async def strategy_loop() -> None:
     """Main strategy loop: detect signals and manage positions."""
     if not ORB_CREDIT_MODE:
+        await asyncio.sleep(3600)  # Sleep indefinitely if disabled
         return
 
     while True:
@@ -383,3 +384,4 @@ async def strategy_loop() -> None:
 
         except Exception as e:
             logger.exception("orb_credit strategy loop error: %s", e)
+            await asyncio.sleep(10)
