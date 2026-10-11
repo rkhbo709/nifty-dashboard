@@ -976,11 +976,8 @@ MARKET_REGIME_AI_OI_CHANGE_TIMEFRAME = os.environ.get("MARKET_REGIME_AI_OI_CHANG
 # independent of Claude (every real incident this session involving an
 # unmanaged position came from exactly the opposite of that).
 #
-# Opus 5, not Haiku - this makes real judgment calls (even if paper), unlike
-# market_regime_ai's simple structured classification above; matches the
-# claude-api skill's own default guidance ("ALWAYS use claude-opus-5 unless
-# the user explicitly names a different model... never downgrade for cost").
-CLAUDE_STRATEGY_MODEL = os.environ.get("CLAUDE_STRATEGY_MODEL", "claude-opus-5")
+# Haiku - cheapest option for cost efficiency
+CLAUDE_STRATEGY_MODEL = os.environ.get("CLAUDE_STRATEGY_MODEL", "claude-haiku-4-5-20251001")
 # The fast mechanical tick - checks the hard-stop backstop and decides
 # whether it's time to re-consult/re-scan yet. Matches every other
 # strategy's own loop cadence; this is NOT how often Claude itself gets
@@ -1079,7 +1076,7 @@ RSI_OVERSOLD = float(os.environ.get("RSI_OVERSOLD", "30"))
 # same posture as market_regime_ai - never gates or changes any real
 # strategy behavior, just annotates events already logged.
 SIGNAL_EXPLAINER_MODEL = os.environ.get("SIGNAL_EXPLAINER_MODEL", "claude-haiku-4-5")
-SIGNAL_EXPLAINER_LOOP_SECONDS = int(os.environ.get("SIGNAL_EXPLAINER_LOOP_SECONDS", "60"))
+SIGNAL_EXPLAINER_LOOP_SECONDS = int(os.environ.get("SIGNAL_EXPLAINER_LOOP_SECONDS", "600"))
 # How many unexplained events to annotate per sweep - deliberately small so a
 # sudden backlog (e.g. after enabling this for the first time, or a burst of
 # real signals) doesn't fire a large batch of Claude calls in one tick.
