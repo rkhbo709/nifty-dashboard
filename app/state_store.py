@@ -429,6 +429,110 @@ def get_orb_signals(limit: int = 50) -> list[dict]:
     return result
 
 
+# --- ORB Credit Spread strategy state (own settings/positions/day-counter/event log) ---
+
+def get_orb_credit_settings() -> dict:
+    doc = _db().collection("state").document("orb_credit_settings").get()
+    defaults = {"enabled": False, "max_trades_per_day": 3}
+    return {**defaults, **doc.to_dict()} if doc.exists else defaults
+
+
+def set_orb_credit_enabled(enabled: bool) -> None:
+    _db().collection("state").document("orb_credit_settings").set(
+        {"enabled": enabled}, merge=True
+    )
+
+
+def set_orb_credit_max_trades_per_day(value: int) -> None:
+    _db().collection("state").document("orb_credit_settings").set(
+        {"max_trades_per_day": value}, merge=True
+    )
+
+
+def get_orb_credit_position() -> dict | None:
+    doc = _db().collection("state").document("orb_credit_position").get()
+    return doc.to_dict() if doc.exists else None
+
+
+def add_orb_credit_position(position: dict) -> str:
+    position = {**position, "logged_at": ist_time.now_ist().isoformat()}
+    ref = _db().collection("state").document("orb_credit_position")
+    ref.set(position)
+    return "orb_credit_position"
+
+
+def close_orb_credit_position(position_id: str) -> None:
+    _db().collection("state").document("orb_credit_position").delete()
+
+
+def update_orb_credit_position(position_id: str, updates: dict) -> None:
+    ref = _db().collection("state").document("orb_credit_position")
+    resolved = {k: (firestore.DELETE_FIELD if v is None else v) for k, v in updates.items()}
+    ref.set(resolved, merge=True)
+
+
+def get_orb_credit_positions() -> list[dict]:
+    doc = _db().collection("state").document("orb_credit_position").get()
+    if doc.exists:
+        d = doc.to_dict()
+        d["id"] = "orb_credit_position"
+        return [d]
+    return []
+
+
+def get_orb_credit_trades_today() -> int:
+    doc = _db().collection("state").document("orb_credit_day_counter").get()
+    data = doc.to_dict() if doc.exists else None
+    if not data or data.get("date") != _today_str():
+        return 0
+    return data.get("trades_count", 0)
+
+
+def increment_orb_credit_trades_today() -> int:
+    ref = _db().collection("state").document("orb_credit_day_counter")
+    doc = ref.get()
+    data = doc.to_dict() if doc.exists else None
+    if not data or data.get("date") != _today_str():
+        new_count = 1
+    else:
+        new_count = data.get("trades_count", 0) + 1
+    ref.set({"date": _today_str(), "trades_count": new_count})
+    return new_count
+
+
+def get_orb_credit_last_processed_signal_at() -> str | None:
+    doc = _db().collection("state").document("orb_credit_runtime").get()
+    return doc.to_dict().get("last_processed_signal_at") if doc.exists else None
+
+
+def set_orb_credit_last_processed_signal_at(value: str) -> None:
+    _db().collection("state").document("orb_credit_runtime").set(
+        {"last_processed_signal_at": value}, merge=True
+    )
+
+
+def log_orb_credit_event(event: dict) -> str:
+    event = {**event, "logged_at": ist_time.now_ist().isoformat()}
+    _, doc_ref = _db().collection("orb_credit_events").add(event)
+    return doc_ref.id
+
+
+def get_orb_credit_events(limit: int = 50) -> list[dict]:
+    docs = (
+        _db()
+        .collection("orb_credit_events")
+        .order_by("logged_at", direction=firestore.Query.DESCENDING)
+        .limit(limit)
+        .stream()
+    )
+    result = []
+    for doc in docs:
+        d = doc.to_dict()
+        d["id"] = doc.id
+        result.append(d)
+    return result
+
+
 # --- Future strategy state (mirrors ORB's exact shape - own settings/
 # position/day-state/event log, fully separate from every option-buying
 # strategy above). Positions here are PAPER only - see

@@ -348,6 +348,19 @@ ORB_LOOP_SECONDS = 20
 ORB_CLOSE_GRACE_PERIOD_SECONDS = int(os.environ.get("ORB_CLOSE_GRACE_PERIOD_SECONDS", "45"))
 ORB_MAX_CLOSE_ATTEMPTS = int(os.environ.get("ORB_MAX_CLOSE_ATTEMPTS", "3"))
 
+# --- ORB Credit Spread Mode (optional) ---
+# Toggle between buy-to-open (default, current ORB behavior) and sell-to-open
+# (credit spreads). When enabled:
+# - LONG signal: Sell PUT + Buy protective CALL (put spread)
+# - SHORT signal: Sell CALL + Buy protective PUT (call spread)
+ORB_CREDIT_MODE = os.environ.get("ORB_CREDIT_MODE", "false").lower() == "true"
+# Spread width in points (distance between sold leg and protective hedge)
+ORB_CREDIT_SPREAD_WIDTH = float(os.environ.get("ORB_CREDIT_SPREAD_WIDTH", "100"))
+# Profit target as percentage of collected credit (e.g., 0.6 = 60% of entry credit)
+ORB_CREDIT_PROFIT_TARGET_PCT = float(os.environ.get("ORB_CREDIT_PROFIT_TARGET_PCT", "0.6"))
+# Max loss per spread in points (absolute max loss when protective hedge is breached)
+ORB_CREDIT_MAX_LOSS_POINTS = float(os.environ.get("ORB_CREDIT_MAX_LOSS_POINTS", "19"))
+
 # --- SMC (Smart Money Concepts / ICT) strategy (NIFTY current-month future) ---
 # Off by default - must be explicitly enabled from the UI, independent of the
 # dry_run flag - same safety posture as VWAP/ORB above.
