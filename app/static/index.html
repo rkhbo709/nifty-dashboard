@@ -29,6 +29,7 @@
         <option value="" selected>Strategy ▾</option>
         <option value="vwap">VWAP</option>
         <option value="orb">ORB</option>
+        <option value="orb-credit">ORB Credit</option>
         <option value="smc">SMC</option>
         <option value="straddle">Straddle</option>
         <option value="credit">VWAP Credit</option>
@@ -750,6 +751,78 @@
             <div class="updated-at" id="orb-option-chart-empty"></div>
           </div>
         </div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="orb-credit">
+      <section class="card">
+        <h2>ORB Credit Spread — NIFTY Options</h2>
+        <div class="strategy-warning">
+          Uses Opening Range Breakout signals (same range detection as ORB) but executes as credit spreads instead of buying options.
+          Entry: Buy protective hedge first (PUT for LONG, CALL for SHORT), then sell income leg at wider strike.
+          Spread width: 100 points. Target: 60% of entry credit. Max loss: spread width - entry credit.
+          One position at a time, max 3 trades/day. EOD square-off at 15:15 IST.
+          Orders are only simulated while dry-run is on.
+        </div>
+
+        <div class="strategy-enable-row">
+          <span id="orb-credit-enable-label" class="strategy-enable-label">ORB Credit: OFF</span>
+          <button type="button" id="orb-credit-enable-btn">Enable</button>
+        </div>
+
+        <div class="max-trades-row">
+          <label for="orb-credit-max-trades">Max trades/day</label>
+          <input type="number" id="orb-credit-max-trades" min="1" max="10" value="3">
+          <button type="button" id="orb-credit-max-trades-save-btn">Save</button>
+          <span class="hint-text" id="orb-credit-max-trades-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Position status</div>
+            <div class="stat-value" id="orb-credit-position-status">None</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Trades today</div>
+            <div class="stat-value" id="orb-credit-trades-today">0 / 3</div>
+          </div>
+        </div>
+
+        <h3>Open position</h3>
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Entry credit</div>
+            <div class="stat-value" id="orb-credit-entry-credit">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Current cost</div>
+            <div class="stat-value" id="orb-credit-current-cost">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">P&L</div>
+            <div class="stat-value" id="orb-credit-pnl">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Max loss</div>
+            <div class="stat-value" id="orb-credit-max-loss">–</div>
+          </div>
+        </div>
+
+        <div id="orb-credit-position-details" style="display:none">
+          <div class="stat-row">
+            <div class="stat-tile">
+              <div class="stat-label">Buy leg (protective)</div>
+              <div class="stat-value" id="orb-credit-buy-leg">–</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Sell leg (income)</div>
+              <div class="stat-value" id="orb-credit-sell-leg">–</div>
+            </div>
+          </div>
+        </div>
+
+        <h3>Recent events</h3>
+        <div id="orb-credit-events" class="criteria-table-wrap"></div>
       </section>
     </div>
 
@@ -1889,6 +1962,7 @@
   <script src="/js/orders.js"></script>
   <script src="/js/strategy.js"></script>
   <script src="/js/orb.js"></script>
+  <script src="/js/orb-credit.js"></script>
   <script src="/js/smc.js"></script>
   <script src="/js/backtest.js"></script>
   <script src="/js/signal-funnel.js"></script>
