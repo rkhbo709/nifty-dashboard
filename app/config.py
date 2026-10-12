@@ -349,11 +349,12 @@ ORB_CLOSE_GRACE_PERIOD_SECONDS = int(os.environ.get("ORB_CLOSE_GRACE_PERIOD_SECO
 ORB_MAX_CLOSE_ATTEMPTS = int(os.environ.get("ORB_MAX_CLOSE_ATTEMPTS", "3"))
 
 # --- ORB Credit Spread Mode (optional) ---
+# DISABLED - causing app hang on startup. Re-enable after fixing strategy loop.
 # Toggle between buy-to-open (default, current ORB behavior) and sell-to-open
 # (credit spreads). When enabled:
 # - LONG signal: Sell PUT + Buy protective CALL (put spread)
 # - SHORT signal: Sell CALL + Buy protective PUT (call spread)
-ORB_CREDIT_MODE = os.environ.get("ORB_CREDIT_MODE", "false").lower() == "true"
+ORB_CREDIT_MODE = False  # os.environ.get("ORB_CREDIT_MODE", "false").lower() == "true"
 # Spread width in points (distance between sold leg and protective hedge)
 ORB_CREDIT_SPREAD_WIDTH = float(os.environ.get("ORB_CREDIT_SPREAD_WIDTH", "100"))
 # Profit target as percentage of collected credit (e.g., 0.6 = 60% of entry credit)
