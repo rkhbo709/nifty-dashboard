@@ -25,14 +25,47 @@ class MaxTradesPerDayRequest(BaseModel):
 
 @router.get("/api/strategy/status")
 def get_status():
-    settings = state_store.get_strategy_settings()
+    from threading import Thread
+    import queue
+
+    result_queue = queue.Queue()
+
+    def fetch_status():
+        try:
+            settings = state_store.get_strategy_settings()
+            positions = state_store.get_strategy_positions()
+            trades = state_store.get_trades_today()
+            result_queue.put({"settings": settings, "positions": positions, "trades": trades, "error": None})
+        except Exception as e:
+            result_queue.put({"error": str(e)})
+
+    thread = Thread(target=fetch_status, daemon=True)
+    thread.start()
+    thread.join(timeout=5)
+
+    if thread.is_alive():
+        return {
+            "enabled": False, "paper_mode": False, "bias_timeframe": "5m",
+            "entry_timeframe": "1m", "positions": [], "trades_today": 0,
+            "max_trades_per_day": 5, "error": "Database timeout"
+        }
+
+    try:
+        data = result_queue.get_nowait()
+    except:
+        return {"enabled": False, "error": "Unknown error"}
+
+    if data.get("error"):
+        return {"enabled": False, "error": data["error"]}
+
+    settings = data["settings"]
     return {
         "enabled": settings["enabled"],
         "paper_mode": settings["paper_mode"],
         "bias_timeframe": settings["bias_timeframe"],
         "entry_timeframe": settings["entry_timeframe"],
-        "positions": state_store.get_strategy_positions(),
-        "trades_today": state_store.get_trades_today(),
+        "positions": data["positions"],
+        "trades_today": data["trades"],
         "max_trades_per_day": settings["max_trades_per_day"],
     }
 
@@ -75,7 +108,34 @@ def set_max_trades_per_day(req: MaxTradesPerDayRequest):
 
 @router.get("/api/strategy/signals")
 def get_signals(limit: int = 50):
-    return state_store.get_strategy_signals(limit=limit)
+    from threading import Thread
+    import queue
+
+    result_queue = queue.Queue()
+
+    def fetch_signals():
+        try:
+            signals = state_store.get_strategy_signals(limit=limit)
+            result_queue.put({"signals": signals, "error": None})
+        except Exception as e:
+            result_queue.put({"error": str(e)})
+
+    thread = Thread(target=fetch_signals, daemon=True)
+    thread.start()
+    thread.join(timeout=5)
+
+    if thread.is_alive():
+        return []
+
+    try:
+        data = result_queue.get_nowait()
+    except:
+        return []
+
+    if data.get("error"):
+        return []
+
+    return data.get("signals", [])
 
 
 @router.get("/api/strategy/chart")
