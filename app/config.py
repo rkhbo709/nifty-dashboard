@@ -700,7 +700,7 @@ CREDIT_MAX_TRADES_PER_DAY = int(os.environ.get("CREDIT_MAX_TRADES_PER_DAY", "5")
 # favor) - see vwap_credit_strategy.py's module docstring for the full
 # redesign this enables (multi-day hold, OI-level entry gate, gamma tie-
 # break, max-loss-based sizing).
-CREDIT_MIN_DAYS_TO_EXPIRY = int(os.environ.get("CREDIT_MIN_DAYS_TO_EXPIRY", "1"))
+CREDIT_MIN_DAYS_TO_EXPIRY = int(os.environ.get("CREDIT_MIN_DAYS_TO_EXPIRY", "0"))
 # Short strike targets this delta (magnitude). Lowered 2026-07-26 from
 # 0.30-0.40 (target 0.35, tuned for the same-day-only version above) to
 # 0.20-0.30 (target 0.25) for the multi-day hold this contract now uses -
@@ -795,7 +795,7 @@ CREDIT_MAX_LOSS_POINTS = float(os.environ.get("CREDIT_MAX_LOSS_POINTS", "19"))
 # professional credit-spread rule of thumb is to close at 50-70% of max
 # profit rather than hold for the last few points into expiry, where gamma
 # risk near the money rises sharply for little remaining reward.
-CREDIT_PROFIT_TARGET_PCT = float(os.environ.get("CREDIT_PROFIT_TARGET_PCT", "0.6"))
+CREDIT_PROFIT_TARGET_PCT = float(os.environ.get("CREDIT_PROFIT_TARGET_PCT", "0.30"))
 # IST, "HH:MM" - a still-open position is squared off at this time ONLY on
 # its own expiry day (see vwap_credit_strategy._manage_open_position), even
 # if neither the stop nor the profit target has been hit - a real, deliberate
