@@ -610,7 +610,7 @@ RISK_CONTROL_DAILY_LOSS_LIMIT_PCT = float(os.environ.get("RISK_CONTROL_DAILY_LOS
 # in-flight check) delayed it well past its own relevance, not that it's
 # about to be caught on the next tick - safer to drop it than trade a setup
 # that's no longer the current market.
-SIGNAL_MAX_STALENESS_MINUTES = float(os.environ.get("SIGNAL_MAX_STALENESS_MINUTES", "10"))
+SIGNAL_MAX_STALENESS_MINUTES = float(os.environ.get("SIGNAL_MAX_STALENESS_MINUTES", "3"))
 
 # Credit Spread's own staleness allowance, separate from the shared
 # SIGNAL_MAX_STALENESS_MINUTES above. The 10-minute default built for the
@@ -628,7 +628,7 @@ SIGNAL_MAX_STALENESS_MINUTES = float(os.environ.get("SIGNAL_MAX_STALENESS_MINUTE
 # of 30 while still rejecting the >1hr-stale tail this check exists to
 # catch. This still applies post-OI-removal: an open position can hold for
 # days, during which any signal that fires goes unseen until it closes.
-CREDIT_SIGNAL_MAX_STALENESS_MINUTES = float(os.environ.get("CREDIT_SIGNAL_MAX_STALENESS_MINUTES", "45"))
+CREDIT_SIGNAL_MAX_STALENESS_MINUTES = float(os.environ.get("CREDIT_SIGNAL_MAX_STALENESS_MINUTES", "5"))
 
 # --- Iron Condor (the market-regime filter's "thin premium" alternative to
 # the naked straddle above) ---
