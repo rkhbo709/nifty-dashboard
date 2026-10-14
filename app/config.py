@@ -685,7 +685,7 @@ CREDIT_LOTS_PER_TRADE = int(os.environ.get("CREDIT_LOTS_PER_TRADE", "1"))
 # With ₹3,00,000 margin: 3,750 / 3,00,000 = 1.25% per trade
 CREDIT_RISK_PCT = float(os.environ.get("CREDIT_RISK_PCT", "0.0125"))
 CREDIT_BIAS_TIMEFRAME = os.environ.get("CREDIT_BIAS_TIMEFRAME", "5m")
-CREDIT_ENTRY_TIMEFRAME = os.environ.get("CREDIT_ENTRY_TIMEFRAME", "1m")
+CREDIT_ENTRY_TIMEFRAME = os.environ.get("CREDIT_ENTRY_TIMEFRAME", "5m")
 CREDIT_MAX_TRADES_PER_DAY = int(os.environ.get("CREDIT_MAX_TRADES_PER_DAY", "5"))
 # Rolls the contract this strategy trades forward past the CURRENT week,
 # onto next week's - much higher than the shared OPTIONS_MIN_DAYS_TO_EXPIRY
