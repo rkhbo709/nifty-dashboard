@@ -233,7 +233,7 @@ STRATEGY_MAX_VWAP_DISTANCE_POINTS = float(os.environ.get("STRATEGY_MAX_VWAP_DIST
 # Checked directly against the 3 real "far from VWAP" trades so far: the one
 # loser sat at ADX 23.2 (barely trending), the two winners at 44.8 and 51.6
 # (clearly strong trends) - 35 sits in the middle of that gap.
-STRATEGY_STRONG_TREND_ADX = float(os.environ.get("STRATEGY_STRONG_TREND_ADX", "35"))
+STRATEGY_STRONG_TREND_ADX = float(os.environ.get("STRATEGY_STRONG_TREND_ADX", "0"))
 # Bias timeframe (VWAP/SMA20 alignment) and entry timeframe (pullback/
 # rejection-candle/breakout timing) - see detect_signals' docstring for the
 # full pattern. Deliberately two different granularities, same split SMC
