@@ -6,10 +6,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app import sd_notify
 from app.auth_gate import PasswordGateMiddleware
-from app.routers import backtest, breadth, claude_strategy as claude_strategy_router, credit, dhan, eod_summary as eod_summary_router, future_strategy as future_strategy_router, intraday, login, market_overview, market_regime_ai as market_regime_ai_router, news, orb, orb_credit, orders, pcr, pnl, premarket_note as premarket_note_router, smc, stock_watchlist, stoxkart, stoxkart_credit, straddle, strategy, vwap_slope_strategy as vwap_slope_strategy_router
+from app.routers import backtest, breadth, credit, dhan, future_strategy as future_strategy_router, intraday, login, market_overview, market_regime_ai as market_regime_ai_router, news, orb, orb_credit, orders, pcr, pnl, smc, stock_watchlist, stoxkart, stoxkart_credit, straddle, strategy, vwap_slope_strategy as vwap_slope_strategy_router
 from app.services import (
-    claude_strategy,
-    eod_summary,
     future_strategy,
     intraday_history,
     market_data,
@@ -18,8 +16,6 @@ from app.services import (
     option_history_capture,
     orb_strategy,
     orb_credit_strategy,
-    premarket_note,
-    signal_explainer,
     smc_strategy,
     stock_watchlist as stock_watchlist_service,
     stoxkart_credit_strategy,
@@ -51,10 +47,6 @@ async def lifespan(app: FastAPI):
     _background_tasks.append(asyncio.create_task(market_regime_ai.refresh_loop()))
     _background_tasks.append(asyncio.create_task(future_strategy.strategy_loop()))
     _background_tasks.append(asyncio.create_task(vwap_slope_strategy.strategy_loop()))
-    _background_tasks.append(asyncio.create_task(signal_explainer.refresh_loop()))
-    _background_tasks.append(asyncio.create_task(premarket_note.refresh_loop()))
-    _background_tasks.append(asyncio.create_task(eod_summary.refresh_loop()))
-    _background_tasks.append(asyncio.create_task(claude_strategy.strategy_loop()))
     _background_tasks.append(asyncio.create_task(stoxkart_market_data.refresh_loop()))
     _background_tasks.append(asyncio.create_task(stoxkart_credit_strategy.strategy_loop()))
     _background_tasks.append(asyncio.create_task(sd_notify.watchdog_ping_loop()))
@@ -104,14 +96,11 @@ app.include_router(pnl.router)
 app.include_router(stock_watchlist.router)
 app.include_router(market_overview.router)
 app.include_router(market_regime_ai_router.router)
-app.include_router(premarket_note_router.router)
-app.include_router(eod_summary_router.router)
 app.include_router(future_strategy_router.router)
 app.include_router(vwap_slope_strategy_router.router)
 app.include_router(stoxkart.router)
 app.include_router(stoxkart_credit.router)
 app.include_router(dhan.router)
-app.include_router(claude_strategy_router.router)
 app.include_router(news.router)
 
 
