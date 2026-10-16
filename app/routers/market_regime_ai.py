@@ -12,5 +12,5 @@ def get_market_regime_ai():
 
 
 @router.get("/api/market-regime-ai/events")
-def get_market_regime_ai_events(limit: int = 100):
+def get_market_regime_ai_events(limit: int = 5):
     return state_store.get_market_regime_ai_events(limit=limit)
