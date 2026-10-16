@@ -194,7 +194,7 @@ async function refreshMarketRegimeAi() {
 async function refreshMarketRegimeAiEvents() {
   const el = document.getElementById("regime-ai-events");
   try {
-    const events = await apiGet("/api/market-regime-ai/events?limit=50");
+    const events = await apiGet("/api/market-regime-ai/events?limit=5");
     if (!events.length) {
       el.textContent = "No forecasts logged yet.";
       return;

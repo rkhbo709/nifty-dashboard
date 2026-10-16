@@ -25,7 +25,7 @@ function _newsTimeAgo(publishedAt) {
 async function refreshNews() {
   const el = document.getElementById("news-list");
   try {
-    const data = await apiGet("/api/news");
+    const data = await apiGet("/api/news?limit=5");
     const items = data.items || [];
     if (!items.length) {
       el.textContent = "No news available right now.";
