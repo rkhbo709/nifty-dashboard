@@ -680,7 +680,7 @@ IRON_CONDOR_LOTS_PER_TRADE = int(os.environ.get("IRON_CONDOR_LOTS_PER_TRADE", "1
 # live margin data (see vwap_strategy.compute_dynamic_lots and
 # vwap_credit_strategy._enter_position) - real sizing is risk-based off the
 # spread's own defined max loss, same as VWAP, not a flat lot count.
-CREDIT_LOTS_PER_TRADE = int(os.environ.get("CREDIT_LOTS_PER_TRADE", "1"))
+CREDIT_LOTS_PER_TRADE = int(os.environ.get("CREDIT_LOTS_PER_TRADE", "0"))
 # Its own risk-pct, deliberately separate from STRATEGY_RISK_PCT (VWAP's own,
 # lowered to 0.01 on 2026-07-27) - Credit spread's risk-based lot count was
 # already rounding down to close to 1 lot at 2%, so sharing VWAP's lower
