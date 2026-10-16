@@ -1,10 +1,28 @@
 import os
+import subprocess
 
-KITE_API_KEY = os.environ["KITE_API_KEY"]
-KITE_API_SECRET = os.environ["KITE_API_SECRET"]
-KITE_REDIRECT_URL = os.environ["KITE_REDIRECT_URL"]
+def _get_secret(secret_name: str) -> str:
+    """Fetch secret from GCP Secret Manager. Falls back to environment variable
+    if gcloud command fails (e.g., local dev without gcloud auth)."""
+    try:
+        result = subprocess.run(
+            ["gcloud", "secrets", "versions", "access", "latest", f"--secret={secret_name}",
+             f"--project={os.environ.get('GCP_PROJECT_ID', 'nifty-dashboard-kg2026')}"],
+            capture_output=True, text=True, timeout=5
+        )
+        if result.returncode == 0:
+            return result.stdout.strip()
+    except Exception:
+        pass
+    # Fallback to environment variable
+    return os.environ[secret_name.upper().replace("-", "_")]
 
-GCP_PROJECT_ID = os.environ["GCP_PROJECT_ID"]
+GCP_PROJECT_ID = os.environ.get("GCP_PROJECT_ID", "nifty-dashboard-kg2026")
+KITE_API_KEY = _get_secret("kite-api-key")
+KITE_API_SECRET = _get_secret("kite-api-secret")
+KITE_REDIRECT_URL = _get_secret("kite-redirect-url")
+DASHBOARD_PASSWORD = _get_secret("dashboard-password")
+SESSION_SECRET = _get_secret("session-secret")
 
 # Optional (os.environ.get, not os.environ[...]) - unlike the required Kite/GCP
 # credentials above, a missing key here degrades gracefully (see
