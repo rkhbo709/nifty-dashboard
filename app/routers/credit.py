@@ -240,3 +240,57 @@ def clear_position():
         return {"error": data["error"]}
 
     return {"message": "Credit position cleared. Strategy can now enter new trades."}
+
+
+class TestSignalRequest(BaseModel):
+    direction: str = Field(description="LONG or SHORT")
+
+
+@router.post("/api/credit/test-signal")
+def test_signal(req: TestSignalRequest):
+    """Test endpoint: injects a dummy VWAP signal and simulates entry.
+    Safe to call - respects dry_run mode. Returns what would happen."""
+    from threading import Thread
+    import queue
+    from datetime import datetime
+    from app import ist_time, kite_client
+
+    if req.direction not in ["LONG", "SHORT"]:
+        return {"error": "direction must be LONG or SHORT"}
+
+    result_queue = queue.Queue()
+
+    def test_entry():
+        try:
+            # Create dummy signal
+            dummy_signal = {
+                "date": ist_time.now_ist(),
+                "direction": req.direction,
+            }
+
+            # Check if Kite is authenticated
+            if not kite_client.is_authenticated():
+                result_queue.put({"error": "Kite not authenticated", "status": "blocked"})
+                return
+
+            kite = kite_client.get_kite()
+
+            # Try entry with actual logic
+            vwap_credit_strategy._enter_position(kite, req.direction, dummy_signal, bias=None)
+            result_queue.put({"status": "entry_attempted", "direction": req.direction})
+        except Exception as e:
+            result_queue.put({"error": str(e), "status": "entry_failed"})
+
+    thread = Thread(target=test_entry, daemon=True)
+    thread.start()
+    thread.join(timeout=10)
+
+    if thread.is_alive():
+        return {"error": "Timeout during entry test", "status": "timeout"}
+
+    try:
+        data = result_queue.get_nowait()
+    except:
+        data = {"error": "Unknown error", "status": "unknown"}
+
+    return data
