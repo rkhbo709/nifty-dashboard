@@ -210,8 +210,9 @@
         <div class="updated-at" id="nifty-spot-intraday-empty"></div>
       </section>
 
+
       <section class="card">
-        <h2>Market breadth</h2>
+        <h2>Market breadth <span class="hint-text">(live snapshot)</span></h2>
         <div class="stat-row" style="margin-bottom:12px">
           <div class="stat-tile">
             <div class="stat-label">Advances</div>
@@ -226,105 +227,11 @@
             <div class="stat-value muted" id="tile-unchanged">–</div>
           </div>
           <div class="stat-tile">
-            <div class="stat-label">Advance / Decline ratio</div>
+            <div class="stat-label">A/D Ratio</div>
             <div class="stat-value hero" id="tile-ratio">–</div>
           </div>
         </div>
-        <div class="timeframe-row" id="timeframe-row">
-          <button type="button" class="tf-btn active" data-tf="1d">1D</button>
-          <button type="button" class="tf-btn" data-tf="3m">3m</button>
-          <button type="button" class="tf-btn" data-tf="5m">5m</button>
-          <button type="button" class="tf-btn" data-tf="15m">15m</button>
-          <button type="button" class="tf-btn" data-tf="30m">30m</button>
-          <button type="button" class="tf-btn" data-tf="1h">1h</button>
-        </div>
-        <div class="tf-loading" id="tf-loading" style="display:none"></div>
-        <div class="breadth-bar" id="breadth-bar">
-          <div class="segment good" id="seg-advances"><span class="segment-label"></span></div>
-          <div class="segment muted-seg" id="seg-unchanged"><span class="segment-label"></span></div>
-          <div class="segment critical" id="seg-declines"><span class="segment-label"></span></div>
-        </div>
-        <div class="legend">
-          <span class="legend-item"><i class="dot good"></i>Advances</span>
-          <span class="legend-item"><i class="dot muted-seg"></i>Unchanged</span>
-          <span class="legend-item"><i class="dot critical"></i>Declines</span>
-        </div>
         <div class="updated-at" id="breadth-updated"></div>
-
-        <h3>Top contributors</h3>
-        <div class="contributors-cols">
-          <div>
-            <div class="contributors-heading good">Top gainers</div>
-            <div class="contributor-list" id="contributors-up"></div>
-          </div>
-          <div>
-            <div class="contributors-heading critical">Top laggards</div>
-            <div class="contributor-list" id="contributors-down"></div>
-          </div>
-        </div>
-
-        <h3>Intraday Advance / Decline <span class="hint-text">(sampled once a minute, from when this was enabled)</span></h3>
-        <div class="legend">
-          <span class="legend-item"><i class="dot good"></i>Advances</span>
-          <span class="legend-item"><i class="dot critical"></i>Declines</span>
-        </div>
-        <div class="price-chart-wrap intraday-pane">
-          <div id="breadth-intraday-chart"></div>
-        </div>
-        <div class="updated-at" id="breadth-intraday-empty"></div>
-      </section>
-
-      <section class="card">
-        <h2>NIFTY 500 — market breadth <span class="hint-text">(vs. previous close)</span></h2>
-        <div class="stat-row" style="margin-bottom:12px">
-          <div class="stat-tile">
-            <div class="stat-label">Advances</div>
-            <div class="stat-value good" id="n500-tile-advances">–</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-label">Declines</div>
-            <div class="stat-value critical" id="n500-tile-declines">–</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-label">Unchanged</div>
-            <div class="stat-value muted" id="n500-tile-unchanged">–</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-label">Advance / Decline ratio</div>
-            <div class="stat-value hero" id="n500-tile-ratio">–</div>
-          </div>
-        </div>
-        <div class="breadth-bar" id="n500-breadth-bar">
-          <div class="segment good" id="n500-seg-advances"><span class="segment-label"></span></div>
-          <div class="segment muted-seg" id="n500-seg-unchanged"><span class="segment-label"></span></div>
-          <div class="segment critical" id="n500-seg-declines"><span class="segment-label"></span></div>
-        </div>
-        <div class="legend">
-          <span class="legend-item"><i class="dot good"></i>Advances</span>
-          <span class="legend-item"><i class="dot muted-seg"></i>Unchanged</span>
-          <span class="legend-item"><i class="dot critical"></i>Declines</span>
-        </div>
-        <div class="updated-at" id="n500-breadth-updated"></div>
-
-        <h3>Intraday Advance / Decline <span class="hint-text">(sampled once a minute, from when this was enabled)</span></h3>
-        <div class="legend">
-          <span class="legend-item"><i class="dot good"></i>Advances</span>
-          <span class="legend-item"><i class="dot critical"></i>Declines</span>
-        </div>
-        <div class="price-chart-wrap intraday-pane">
-          <div id="n500-breadth-intraday-chart"></div>
-        </div>
-        <div class="updated-at" id="n500-breadth-intraday-empty"></div>
-      </section>
-
-      <section class="card">
-        <h2>Sectoral breadth <span class="hint-text">(vs. previous close, live snapshot - not a time series)</span></h2>
-        <div class="legend">
-          <span class="legend-item"><i class="dot good"></i>Advances</span>
-          <span class="legend-item"><i class="dot critical"></i>Declines</span>
-        </div>
-        <div class="sector-breadth-table" id="sector-breadth-table"></div>
-        <div class="updated-at" id="sector-breadth-updated"></div>
       </section>
 
       <section class="card">
