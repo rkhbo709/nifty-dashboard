@@ -32,11 +32,13 @@ _background_tasks: list[asyncio.Task] = []
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Core essential tasks - disable problematic ones that crash
-    _background_tasks.append(asyncio.create_task(market_data.refresh_loop()))
-    _background_tasks.append(asyncio.create_task(vwap_credit_strategy.strategy_loop()))
-    _background_tasks.append(asyncio.create_task(market_regime_ai.refresh_loop()))
+    # Minimal tasks - only watchdog to stabilize service
     _background_tasks.append(asyncio.create_task(sd_notify.watchdog_ping_loop()))
+
+    # Try adding back one at a time for testing
+    # _background_tasks.append(asyncio.create_task(market_data.refresh_loop()))
+    # _background_tasks.append(asyncio.create_task(vwap_credit_strategy.strategy_loop()))
+    # _background_tasks.append(asyncio.create_task(market_regime_ai.refresh_loop()))
 
     # Temporarily disabled to stabilize service (causing crashes):
     # _background_tasks.append(asyncio.create_task(vwap_strategy.strategy_loop()))
