@@ -73,62 +73,69 @@ def _refresh_once() -> None:
         _cache["equity_quotes"] = kite.quote(equity_keys)
     except Exception as e:
         logger.error(f"Failed to refresh equity quotes: {e}")
+        _cache["equity_quotes"] = {}
         return
 
-        # Gold/Crude (MCX) - unlike VIX/Sensex these need resolving to an actual
-        # expiry-coded tradingsymbol first (see instruments.current_mcx_future),
-        # so they're a separate small quote call rather than a plain key.
-        try:
-            commodity_keys = []
-            for name in MCX_COMMODITY_NAMES:
-                try:
-                    future = instruments.current_mcx_future(kite, name)
-                    if future:
-                        commodity_keys.append(f"MCX:{future['tradingsymbol']}")
-                except Exception:
-                    pass
-            _cache["commodity_quotes"] = kite.quote(commodity_keys) if commodity_keys else {}
-        except Exception as e:
-            logger.error(f"Failed to refresh commodity quotes: {e}")
-            _cache["commodity_quotes"] = {}
+    # Gold/Crude (MCX) - unlike VIX/Sensex these need resolving to an actual
+    # expiry-coded tradingsymbol first (see instruments.current_mcx_future),
+    # so they're a separate small quote call rather than a plain key.
+    try:
+        commodity_keys = []
+        for name in MCX_COMMODITY_NAMES:
+            try:
+                future = instruments.current_mcx_future(kite, name)
+                if future:
+                    commodity_keys.append(f"MCX:{future['tradingsymbol']}")
+            except Exception:
+                pass
+        _cache["commodity_quotes"] = kite.quote(commodity_keys) if commodity_keys else {}
+    except Exception as e:
+        logger.error(f"Failed to refresh commodity quotes: {e}")
+        _cache["commodity_quotes"] = {}
 
-        # NIFTY 500 + sectoral breadth's wider universe (507 symbols) - over
-        # Kite's ~500-per-call quote limit, so batched into 2 calls and merged.
-        try:
-            wide_equity_quotes = {}
-            for batch in instruments.wide_universe_instrument_key_batches():
-                wide_equity_quotes.update(kite.quote(batch))
-            _cache["wide_equity_quotes"] = wide_equity_quotes
-        except Exception as e:
-            logger.error(f"Failed to refresh wide equity quotes: {e}")
-            _cache["wide_equity_quotes"] = {}
+    # NIFTY 500 + sectoral breadth's wider universe (507 symbols) - over
+    # Kite's ~500-per-call quote limit, so batched into 2 calls and merged.
+    try:
+        wide_equity_quotes = {}
+        for batch in instruments.wide_universe_instrument_key_batches():
+            wide_equity_quotes.update(kite.quote(batch))
+        _cache["wide_equity_quotes"] = wide_equity_quotes
+    except Exception as e:
+        logger.error(f"Failed to refresh wide equity quotes: {e}")
+        _cache["wide_equity_quotes"] = {}
 
-        try:
-            option_meta = instruments.nearest_expiry_nifty_options(kite)
-            _cache["option_meta"] = option_meta
-            if option_meta["keys"]:
-                # kite.quote() accepts up to ~500 instruments per call; a single
-                # expiry's CE+PE contracts (~40-100) fit comfortably in one call.
-                _cache["option_quotes"] = kite.quote(option_meta["keys"])
-            else:
-                _cache["option_quotes"] = {}
-        except Exception as e:
-            logger.error(f"Failed to refresh option quotes: {e}")
-            _cache["option_meta"] = {}
+    try:
+        option_meta = instruments.nearest_expiry_nifty_options(kite)
+        _cache["option_meta"] = option_meta
+        if option_meta["keys"]:
+            # kite.quote() accepts up to ~500 instruments per call; a single
+            # expiry's CE+PE contracts (~40-100) fit comfortably in one call.
+            _cache["option_quotes"] = kite.quote(option_meta["keys"])
+        else:
             _cache["option_quotes"] = {}
+    except Exception as e:
+        logger.error(f"Failed to refresh option quotes: {e}")
+        _cache["option_meta"] = {}
+        _cache["option_quotes"] = {}
+        return
 
     # The max Call/Put OI chart wants the nearest *weekly* contract
     # specifically, which is usually (but not always - expiry week itself,
     # or a stretch with no weekly listed) the same contract as "nearest
     # expiry" above. Skip the second kite.quote() call when they're the same
     # expiry - reuse what was just fetched instead of doubling the request.
-    weekly_option_meta = instruments.nearest_weekly_expiry_nifty_options(kite)
-    _cache["weekly_option_meta"] = weekly_option_meta
-    if weekly_option_meta["expiry"] == option_meta["expiry"]:
-        _cache["weekly_option_quotes"] = _cache["option_quotes"]
-    elif weekly_option_meta["keys"]:
-        _cache["weekly_option_quotes"] = kite.quote(weekly_option_meta["keys"])
-    else:
+    try:
+        weekly_option_meta = instruments.nearest_weekly_expiry_nifty_options(kite)
+        _cache["weekly_option_meta"] = weekly_option_meta
+        if weekly_option_meta["expiry"] == option_meta["expiry"]:
+            _cache["weekly_option_quotes"] = _cache["option_quotes"]
+        elif weekly_option_meta["keys"]:
+            _cache["weekly_option_quotes"] = kite.quote(weekly_option_meta["keys"])
+        else:
+            _cache["weekly_option_quotes"] = {}
+    except Exception as e:
+        logger.error(f"Failed to refresh weekly option quotes: {e}")
+        _cache["weekly_option_meta"] = {}
         _cache["weekly_option_quotes"] = {}
 
     # Every strategy that opens a NEW options position (VWAP, ORB, SMC,
@@ -139,13 +146,18 @@ def _refresh_once() -> None:
     # quote source for monitoring an already-open position that was itself
     # opened on a rolled-forward contract (see each strategy's
     # _current_option_price).
-    rolled_forward_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=OPTIONS_MIN_DAYS_TO_EXPIRY)
-    _cache["rolled_forward_option_meta"] = rolled_forward_option_meta
-    if rolled_forward_option_meta["expiry"] == option_meta["expiry"]:
-        _cache["rolled_forward_option_quotes"] = _cache["option_quotes"]
-    elif rolled_forward_option_meta["keys"]:
-        _cache["rolled_forward_option_quotes"] = kite.quote(rolled_forward_option_meta["keys"])
-    else:
+    try:
+        rolled_forward_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=OPTIONS_MIN_DAYS_TO_EXPIRY)
+        _cache["rolled_forward_option_meta"] = rolled_forward_option_meta
+        if rolled_forward_option_meta["expiry"] == option_meta["expiry"]:
+            _cache["rolled_forward_option_quotes"] = _cache["option_quotes"]
+        elif rolled_forward_option_meta["keys"]:
+            _cache["rolled_forward_option_quotes"] = kite.quote(rolled_forward_option_meta["keys"])
+        else:
+            _cache["rolled_forward_option_quotes"] = {}
+    except Exception as e:
+        logger.error(f"Failed to refresh rolled forward option quotes: {e}")
+        _cache["rolled_forward_option_meta"] = {}
         _cache["rolled_forward_option_quotes"] = {}
 
     # The credit spread strategy deliberately trades NEXT week's contract
@@ -158,15 +170,20 @@ def _refresh_once() -> None:
     # OI-level snapshot, and ongoing position monitoring - so it stays
     # consistent across a multi-day hold regardless of what the other two
     # caches above are doing.
-    credit_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=CREDIT_MIN_DAYS_TO_EXPIRY)
-    _cache["credit_option_meta"] = credit_option_meta
-    if credit_option_meta["expiry"] == option_meta["expiry"]:
-        _cache["credit_option_quotes"] = _cache["option_quotes"]
-    elif credit_option_meta["expiry"] == rolled_forward_option_meta["expiry"]:
-        _cache["credit_option_quotes"] = _cache["rolled_forward_option_quotes"]
-    elif credit_option_meta["keys"]:
-        _cache["credit_option_quotes"] = kite.quote(credit_option_meta["keys"])
-    else:
+    try:
+        credit_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=CREDIT_MIN_DAYS_TO_EXPIRY)
+        _cache["credit_option_meta"] = credit_option_meta
+        if credit_option_meta["expiry"] == option_meta["expiry"]:
+            _cache["credit_option_quotes"] = _cache["option_quotes"]
+        elif credit_option_meta["expiry"] == rolled_forward_option_meta["expiry"]:
+            _cache["credit_option_quotes"] = _cache["rolled_forward_option_quotes"]
+        elif credit_option_meta["keys"]:
+            _cache["credit_option_quotes"] = kite.quote(credit_option_meta["keys"])
+        else:
+            _cache["credit_option_quotes"] = {}
+    except Exception as e:
+        logger.error(f"Failed to refresh credit option quotes: {e}")
+        _cache["credit_option_meta"] = {}
         _cache["credit_option_quotes"] = {}
 
     # Iron Condor also deliberately trades a further-dated contract
@@ -175,17 +192,22 @@ def _refresh_once() -> None:
     # rather than literally sharing credit's, so the two strategies' expiry
     # choice stays independently tunable even though they usually resolve to
     # the same contract in practice.
-    straddle_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=STRADDLE_MIN_DAYS_TO_EXPIRY)
-    _cache["straddle_option_meta"] = straddle_option_meta
-    if straddle_option_meta["expiry"] == option_meta["expiry"]:
-        _cache["straddle_option_quotes"] = _cache["option_quotes"]
-    elif straddle_option_meta["expiry"] == rolled_forward_option_meta["expiry"]:
-        _cache["straddle_option_quotes"] = _cache["rolled_forward_option_quotes"]
-    elif straddle_option_meta["expiry"] == credit_option_meta["expiry"]:
-        _cache["straddle_option_quotes"] = _cache["credit_option_quotes"]
-    elif straddle_option_meta["keys"]:
-        _cache["straddle_option_quotes"] = kite.quote(straddle_option_meta["keys"])
-    else:
+    try:
+        straddle_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=STRADDLE_MIN_DAYS_TO_EXPIRY)
+        _cache["straddle_option_meta"] = straddle_option_meta
+        if straddle_option_meta["expiry"] == option_meta["expiry"]:
+            _cache["straddle_option_quotes"] = _cache["option_quotes"]
+        elif straddle_option_meta["expiry"] == rolled_forward_option_meta["expiry"]:
+            _cache["straddle_option_quotes"] = _cache["rolled_forward_option_quotes"]
+        elif straddle_option_meta["expiry"] == credit_option_meta["expiry"]:
+            _cache["straddle_option_quotes"] = _cache["credit_option_quotes"]
+        elif straddle_option_meta["keys"]:
+            _cache["straddle_option_quotes"] = kite.quote(straddle_option_meta["keys"])
+        else:
+            _cache["straddle_option_quotes"] = {}
+    except Exception as e:
+        logger.error(f"Failed to refresh straddle option quotes: {e}")
+        _cache["straddle_option_meta"] = {}
         _cache["straddle_option_quotes"] = {}
 
     _cache["updated_at"] = time.time()
