@@ -44,6 +44,13 @@ def get_cache() -> dict:
 
 
 def _refresh_once() -> None:
+    # Initialize all option_meta variables upfront to avoid UnboundLocalError
+    option_meta = {}
+    weekly_option_meta = {}
+    rolled_forward_option_meta = {}
+    credit_option_meta = {}
+    straddle_option_meta = {}
+
     try:
         kite = kite_client.get_kite()
         if not kite_client.is_authenticated():
