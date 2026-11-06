@@ -124,17 +124,21 @@ def _refresh_once() -> None:
     # or a stretch with no weekly listed) the same contract as "nearest
     # expiry" above. Skip the second kite.quote() call when they're the same
     # expiry - reuse what was just fetched instead of doubling the request.
-    try:
-        weekly_option_meta = instruments.nearest_weekly_expiry_nifty_options(kite)
-        _cache["weekly_option_meta"] = weekly_option_meta
-        if weekly_option_meta["expiry"] == option_meta["expiry"]:
-            _cache["weekly_option_quotes"] = _cache["option_quotes"]
-        elif weekly_option_meta["keys"]:
-            _cache["weekly_option_quotes"] = kite.quote(weekly_option_meta["keys"])
-        else:
+    if option_meta.get("expiry"):  # Only proceed if we have a valid option_meta
+        try:
+            weekly_option_meta = instruments.nearest_weekly_expiry_nifty_options(kite)
+            _cache["weekly_option_meta"] = weekly_option_meta
+            if weekly_option_meta["expiry"] == option_meta["expiry"]:
+                _cache["weekly_option_quotes"] = _cache["option_quotes"]
+            elif weekly_option_meta["keys"]:
+                _cache["weekly_option_quotes"] = kite.quote(weekly_option_meta["keys"])
+            else:
+                _cache["weekly_option_quotes"] = {}
+        except Exception as e:
+            logger.error(f"Failed to refresh weekly option quotes: {e}")
+            _cache["weekly_option_meta"] = {}
             _cache["weekly_option_quotes"] = {}
-    except Exception as e:
-        logger.error(f"Failed to refresh weekly option quotes: {e}")
+    else:
         _cache["weekly_option_meta"] = {}
         _cache["weekly_option_quotes"] = {}
 
@@ -146,17 +150,21 @@ def _refresh_once() -> None:
     # quote source for monitoring an already-open position that was itself
     # opened on a rolled-forward contract (see each strategy's
     # _current_option_price).
-    try:
-        rolled_forward_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=OPTIONS_MIN_DAYS_TO_EXPIRY)
-        _cache["rolled_forward_option_meta"] = rolled_forward_option_meta
-        if rolled_forward_option_meta["expiry"] == option_meta["expiry"]:
-            _cache["rolled_forward_option_quotes"] = _cache["option_quotes"]
-        elif rolled_forward_option_meta["keys"]:
-            _cache["rolled_forward_option_quotes"] = kite.quote(rolled_forward_option_meta["keys"])
-        else:
+    if option_meta.get("expiry"):  # Only proceed if we have a valid option_meta
+        try:
+            rolled_forward_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=OPTIONS_MIN_DAYS_TO_EXPIRY)
+            _cache["rolled_forward_option_meta"] = rolled_forward_option_meta
+            if rolled_forward_option_meta["expiry"] == option_meta["expiry"]:
+                _cache["rolled_forward_option_quotes"] = _cache["option_quotes"]
+            elif rolled_forward_option_meta["keys"]:
+                _cache["rolled_forward_option_quotes"] = kite.quote(rolled_forward_option_meta["keys"])
+            else:
+                _cache["rolled_forward_option_quotes"] = {}
+        except Exception as e:
+            logger.error(f"Failed to refresh rolled forward option quotes: {e}")
+            _cache["rolled_forward_option_meta"] = {}
             _cache["rolled_forward_option_quotes"] = {}
-    except Exception as e:
-        logger.error(f"Failed to refresh rolled forward option quotes: {e}")
+    else:
         _cache["rolled_forward_option_meta"] = {}
         _cache["rolled_forward_option_quotes"] = {}
 
@@ -170,19 +178,23 @@ def _refresh_once() -> None:
     # OI-level snapshot, and ongoing position monitoring - so it stays
     # consistent across a multi-day hold regardless of what the other two
     # caches above are doing.
-    try:
-        credit_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=CREDIT_MIN_DAYS_TO_EXPIRY)
-        _cache["credit_option_meta"] = credit_option_meta
-        if credit_option_meta["expiry"] == option_meta["expiry"]:
-            _cache["credit_option_quotes"] = _cache["option_quotes"]
-        elif credit_option_meta["expiry"] == rolled_forward_option_meta["expiry"]:
-            _cache["credit_option_quotes"] = _cache["rolled_forward_option_quotes"]
-        elif credit_option_meta["keys"]:
-            _cache["credit_option_quotes"] = kite.quote(credit_option_meta["keys"])
-        else:
+    if option_meta.get("expiry"):  # Only proceed if we have a valid option_meta
+        try:
+            credit_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=CREDIT_MIN_DAYS_TO_EXPIRY)
+            _cache["credit_option_meta"] = credit_option_meta
+            if credit_option_meta["expiry"] == option_meta["expiry"]:
+                _cache["credit_option_quotes"] = _cache["option_quotes"]
+            elif credit_option_meta["expiry"] == rolled_forward_option_meta.get("expiry"):
+                _cache["credit_option_quotes"] = _cache["rolled_forward_option_quotes"]
+            elif credit_option_meta["keys"]:
+                _cache["credit_option_quotes"] = kite.quote(credit_option_meta["keys"])
+            else:
+                _cache["credit_option_quotes"] = {}
+        except Exception as e:
+            logger.error(f"Failed to refresh credit option quotes: {e}")
+            _cache["credit_option_meta"] = {}
             _cache["credit_option_quotes"] = {}
-    except Exception as e:
-        logger.error(f"Failed to refresh credit option quotes: {e}")
+    else:
         _cache["credit_option_meta"] = {}
         _cache["credit_option_quotes"] = {}
 
@@ -192,21 +204,25 @@ def _refresh_once() -> None:
     # rather than literally sharing credit's, so the two strategies' expiry
     # choice stays independently tunable even though they usually resolve to
     # the same contract in practice.
-    try:
-        straddle_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=STRADDLE_MIN_DAYS_TO_EXPIRY)
-        _cache["straddle_option_meta"] = straddle_option_meta
-        if straddle_option_meta["expiry"] == option_meta["expiry"]:
-            _cache["straddle_option_quotes"] = _cache["option_quotes"]
-        elif straddle_option_meta["expiry"] == rolled_forward_option_meta["expiry"]:
-            _cache["straddle_option_quotes"] = _cache["rolled_forward_option_quotes"]
-        elif straddle_option_meta["expiry"] == credit_option_meta["expiry"]:
-            _cache["straddle_option_quotes"] = _cache["credit_option_quotes"]
-        elif straddle_option_meta["keys"]:
-            _cache["straddle_option_quotes"] = kite.quote(straddle_option_meta["keys"])
-        else:
+    if option_meta.get("expiry"):  # Only proceed if we have a valid option_meta
+        try:
+            straddle_option_meta = instruments.nearest_expiry_nifty_options(kite, min_days_to_expiry=STRADDLE_MIN_DAYS_TO_EXPIRY)
+            _cache["straddle_option_meta"] = straddle_option_meta
+            if straddle_option_meta["expiry"] == option_meta["expiry"]:
+                _cache["straddle_option_quotes"] = _cache["option_quotes"]
+            elif straddle_option_meta["expiry"] == rolled_forward_option_meta.get("expiry"):
+                _cache["straddle_option_quotes"] = _cache["rolled_forward_option_quotes"]
+            elif straddle_option_meta["expiry"] == credit_option_meta.get("expiry"):
+                _cache["straddle_option_quotes"] = _cache["credit_option_quotes"]
+            elif straddle_option_meta["keys"]:
+                _cache["straddle_option_quotes"] = kite.quote(straddle_option_meta["keys"])
+            else:
+                _cache["straddle_option_quotes"] = {}
+        except Exception as e:
+            logger.error(f"Failed to refresh straddle option quotes: {e}")
+            _cache["straddle_option_meta"] = {}
             _cache["straddle_option_quotes"] = {}
-    except Exception as e:
-        logger.error(f"Failed to refresh straddle option quotes: {e}")
+    else:
         _cache["straddle_option_meta"] = {}
         _cache["straddle_option_quotes"] = {}
 
