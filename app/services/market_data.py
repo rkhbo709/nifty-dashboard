@@ -222,7 +222,10 @@ async def refresh_loop() -> None:
             # strategies' HTTP endpoints) while it's in flight. Real,
             # measured impact: this refresh alone was seen blocking the
             # whole app for multiple seconds at a time before this fix.
-            await asyncio.to_thread(_refresh_once)
+            # Add a timeout to prevent Kite API hangs from blocking indefinitely.
+            await asyncio.wait_for(asyncio.to_thread(_refresh_once), timeout=30)
+        except asyncio.TimeoutError:
+            logger.error("market data refresh timed out after 30 seconds")
         except Exception:
             logger.exception("market data refresh failed")
         await asyncio.sleep(MARKET_DATA_REFRESH_SECONDS)
