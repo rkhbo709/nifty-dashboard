@@ -227,15 +227,10 @@ async function refreshPnlReport() {
 
 async function refreshActivityFeed() {
   try {
-    // Only fetch from enabled strategies to avoid clutter from disabled ones
-    const [creditEvents, vwapSignals] = await Promise.all([
-      apiGet("/api/credit/events?limit=50").catch(() => []),
-      apiGet("/api/strategy/signals?limit=50").catch(() => []),
-    ]);
-    const rows = [
-      ...creditEvents.map((e) => _activityRow(e, "Credit Spread", "tag-credit")),
-      ...vwapSignals.map((e) => _activityRow(e, "VWAP", "tag-vwap")),
-    ].sort((a, b) => (a.logged_at < b.logged_at ? 1 : a.logged_at > b.logged_at ? -1 : 0));
+    // Only fetch from ENABLED strategies: currently only VWAP Credit Strategy is trading
+    const creditEvents = await apiGet("/api/credit/events?limit=50").catch(() => []);
+    const rows = creditEvents.map((e) => _activityRow(e, "Credit Spread", "tag-credit"))
+      .sort((a, b) => (a.logged_at < b.logged_at ? 1 : a.logged_at > b.logged_at ? -1 : 0));
     renderActivityFeed(rows);
   } catch (e) {
     document.getElementById("pnl-trades-table").textContent = "Activity feed unavailable: " + e.message;
