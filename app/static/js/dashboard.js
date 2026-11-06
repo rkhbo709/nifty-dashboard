@@ -762,8 +762,8 @@ async function refreshMostActiveOptions() {
 
 function refreshAll() {
   refreshBreadth();
-  refreshNifty500Breadth();
-  refreshSectorBreadth();
+  // refreshNifty500Breadth();  // Disabled - removed from Overview
+  // refreshSectorBreadth();     // Disabled - removed from Overview
   refreshPcr();
   refreshMostActiveOptions();
   refreshOiByStrike();
