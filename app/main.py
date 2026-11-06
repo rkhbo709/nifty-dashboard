@@ -36,6 +36,7 @@ async def lifespan(app: FastAPI):
     _background_tasks.append(asyncio.create_task(sd_notify.watchdog_ping_loop()))
     _background_tasks.append(asyncio.create_task(market_data.refresh_loop()))
     _background_tasks.append(asyncio.create_task(market_regime_ai.refresh_loop()))
+    _background_tasks.append(asyncio.create_task(intraday_history.sample_loop()))
     # _background_tasks.append(asyncio.create_task(vwap_credit_strategy.strategy_loop()))
 
     # Temporarily disabled to stabilize service (causing crashes):
@@ -44,7 +45,6 @@ async def lifespan(app: FastAPI):
     # _background_tasks.append(asyncio.create_task(orb_credit_strategy.strategy_loop()))
     # _background_tasks.append(asyncio.create_task(smc_strategy.strategy_loop()))
     # _background_tasks.append(asyncio.create_task(straddle_strategy.straddle_loop()))
-    # _background_tasks.append(asyncio.create_task(intraday_history.sample_loop()))
     # _background_tasks.append(asyncio.create_task(stock_watchlist_service.strategy_loop()))
     # _background_tasks.append(asyncio.create_task(news_feed.refresh_loop()))
     # _background_tasks.append(asyncio.create_task(value_swing.scan_loop()))
