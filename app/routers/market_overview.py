@@ -10,4 +10,7 @@ router = APIRouter()
 def get_market_overview():
     if not kite_client.is_authenticated():
         raise HTTPException(status_code=409, detail="Kite not authenticated yet")
-    return market_overview.build_overview(kite_client.get_kite())
+    try:
+        return market_overview.build_overview(kite_client.get_kite())
+    except Exception as e:
+        return {"error": str(e), "tiles": []}

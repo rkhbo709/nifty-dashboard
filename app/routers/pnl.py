@@ -119,6 +119,13 @@ def _paper_unrealized_summary() -> dict:
 
 @router.get("/api/pnl/summary")
 def get_pnl_summary():
+    try:
+        return _get_pnl_summary_impl()
+    except Exception as e:
+        return {"error": str(e), "today": {"trade_count": 0, "net_points": 0, "net_pnl_inr": 0}, "daily": [], "paper": {"daily": []}}
+
+
+def _get_pnl_summary_impl():
     # VWAP's own log mixes real trades with its own paper-mode trades (see
     # vwap_strategy._enter_position's paper_mode stamp) - split here so a
     # paper trade never counts toward the REAL numbers below, and routes

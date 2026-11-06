@@ -8,8 +8,12 @@ router = APIRouter()
 
 @router.get("/api/intraday-history")
 def get_intraday_history():
-    ist_date = ist_time.now_ist().date().isoformat()
-    return {"date": ist_date, "samples": state_store.get_intraday_samples(ist_date)}
+    try:
+        ist_date = ist_time.now_ist().date().isoformat()
+        return {"date": ist_date, "samples": state_store.get_intraday_samples(ist_date)}
+    except Exception as e:
+        ist_date = ist_time.now_ist().date().isoformat()
+        return {"date": ist_date, "samples": [], "error": str(e)}
 
 
 @router.get("/api/intraday-history/simulate")

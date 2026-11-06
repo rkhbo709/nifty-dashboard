@@ -86,21 +86,25 @@ def get_pcr_by_timeframe(interval: str = "30m"):
     if interval not in TIMEFRAMES:
         raise HTTPException(status_code=400, detail=f"unknown interval {interval!r}")
 
-    cache = market_data.get_cache()
-    option_meta = cache["option_meta"]
+    try:
+        cache = market_data.get_cache()
+        option_meta = cache["option_meta"]
 
-    current = pcr_calc.compute(cache["option_quotes"], option_meta)
-    today_str = ist_time.now_ist().date().isoformat()
-    samples = state_store.get_intraday_samples(today_str)
-    target_times = pcr_calc.generate_time_slots(TIMEFRAMES[interval])
+        current = pcr_calc.compute(cache["option_quotes"], option_meta)
+        today_str = ist_time.now_ist().date().isoformat()
+        samples = state_store.get_intraday_samples(today_str)
+        target_times = pcr_calc.generate_time_slots(TIMEFRAMES[interval])
 
-    rows = pcr_calc.pcr_at_times(
-        samples, target_times,
-        current_pcr=current["pcr"], current_call_oi=current["call_oi"], current_put_oi=current["put_oi"],
-    )
-    rows.sort(key=lambda r: r["time"], reverse=True)  # most recent time first
+        rows = pcr_calc.pcr_at_times(
+            samples, target_times,
+            current_pcr=current["pcr"], current_call_oi=current["call_oi"], current_put_oi=current["put_oi"],
+        )
+        rows.sort(key=lambda r: r["time"], reverse=True)  # most recent time first
 
-    return {"expiry": option_meta.get("expiry"), "interval": interval, "rows": rows, "updated_at": cache["updated_at"]}
+        return {"expiry": option_meta.get("expiry"), "interval": interval, "rows": rows, "updated_at": cache["updated_at"]}
+    except Exception as e:
+        cache = market_data.get_cache()
+        return {"expiry": cache.get("option_meta", {}).get("expiry"), "interval": interval, "rows": [], "error": str(e), "updated_at": cache.get("updated_at")}
 
 
 @router.get("/api/most-active-options")
