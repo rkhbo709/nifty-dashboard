@@ -227,17 +227,14 @@ async function refreshPnlReport() {
 
 async function refreshActivityFeed() {
   try {
-    const [vwapSignals, orbSignals, smcSignals, straddleEvents] = await Promise.all([
-      apiGet("/api/strategy/signals?limit=50"),
-      apiGet("/api/orb/signals?limit=50"),
-      apiGet("/api/smc/signals?limit=50"),
-      apiGet("/api/straddle/events?limit=50"),
+    // Only fetch from enabled strategies to avoid clutter from disabled ones
+    const [creditEvents, vwapSignals] = await Promise.all([
+      apiGet("/api/credit/events?limit=50").catch(() => []),
+      apiGet("/api/strategy/signals?limit=50").catch(() => []),
     ]);
     const rows = [
+      ...creditEvents.map((e) => _activityRow(e, "Credit Spread", "tag-credit")),
       ...vwapSignals.map((e) => _activityRow(e, "VWAP", "tag-vwap")),
-      ...orbSignals.map((e) => _activityRow(e, "ORB", "tag-orb")),
-      ...smcSignals.map((e) => _activityRow(e, "SMC", "tag-smc")),
-      ...straddleEvents.map((e) => _activityRow(e, "Straddle", "tag-straddle")),
     ].sort((a, b) => (a.logged_at < b.logged_at ? 1 : a.logged_at > b.logged_at ? -1 : 0));
     renderActivityFeed(rows);
   } catch (e) {
