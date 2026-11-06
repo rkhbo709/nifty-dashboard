@@ -47,14 +47,11 @@ def kite_login():
 
 @router.get("/kite/callback")
 def kite_callback(request_token: str, request: Request):
-    import logging
-    logging.error(f"DEBUG: Received request_token='{request_token}' (len={len(request_token)})")
-    logging.error(f"DEBUG: Full URL: {request.url}")
-    logging.error(f"DEBUG: Query params: {dict(request.query_params)}")
     try:
         kite_client.complete_login(request_token)
     except Exception as e:
-        logging.error(f"Kite login failed: {e}")
+        import logging
+        logging.error(f"Kite login failed - TOKEN:{request_token} ERROR:{e}")
         return RedirectResponse(url="/?login_error=1")
     return RedirectResponse(url="/")
 
