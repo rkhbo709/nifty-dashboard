@@ -61,6 +61,12 @@ def stoxkart_login():
     return RedirectResponse(url=stoxkart_client.login_url())
 
 
+@router.get("/kite/postback")
+def kite_postback():
+    """Zerodha postback for order updates (webhook). Just acknowledge."""
+    return {"status": "ok"}
+
+
 @router.get("/stoxkart/callback")
 def stoxkart_callback(request_token: str, client_id: str):
     # 2026-09-01: the official docs' "auth_token" query param name was wrong -
