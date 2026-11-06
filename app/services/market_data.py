@@ -44,55 +44,78 @@ def get_cache() -> dict:
 
 
 def _refresh_once() -> None:
-    kite = kite_client.get_kite()
-    if not kite_client.is_authenticated():
+    try:
+        kite = kite_client.get_kite()
+        if not kite_client.is_authenticated():
+            return
+
+        # Batch the index quote in with the 50 constituents - one extra key in a
+        # call that already fetches 50, so contribution math gets the current
+        # index level for free.
+        equity_keys = instruments.nifty50_instrument_keys() + [NIFTY_INDEX_KEY]
+
+        # Also batch in the current NIFTY future's quote (used for the VWAP
+        # strategy's stop-loss/EOD position monitoring) - same trick, one more
+        # key in a call that already fetches 51.
+        try:
+            future = instruments.current_nifty_future(kite)
+            if future:
+                equity_keys = equity_keys + [f"NFO:{future['tradingsymbol']}"]
+        except Exception:
+            pass
+
+        # India VIX (market overview's Fear/Greed gauge), BSE Sensex, and Bank
+        # Nifty (its own tile + the header ticker) - all plain live quotes, no
+        # expiry resolution needed, so just three more keys in the same batched
+        # call.
+        equity_keys = equity_keys + [VIX_KEY, SENSEX_KEY, BANKNIFTY_KEY]
+
+        _cache["equity_quotes"] = kite.quote(equity_keys)
+    except Exception as e:
+        logger.error(f"Failed to refresh equity quotes: {e}")
         return
 
-    # Batch the index quote in with the 50 constituents - one extra key in a
-    # call that already fetches 50, so contribution math gets the current
-    # index level for free.
-    equity_keys = instruments.nifty50_instrument_keys() + [NIFTY_INDEX_KEY]
+        # Gold/Crude (MCX) - unlike VIX/Sensex these need resolving to an actual
+        # expiry-coded tradingsymbol first (see instruments.current_mcx_future),
+        # so they're a separate small quote call rather than a plain key.
+        try:
+            commodity_keys = []
+            for name in MCX_COMMODITY_NAMES:
+                try:
+                    future = instruments.current_mcx_future(kite, name)
+                    if future:
+                        commodity_keys.append(f"MCX:{future['tradingsymbol']}")
+                except Exception:
+                    pass
+            _cache["commodity_quotes"] = kite.quote(commodity_keys) if commodity_keys else {}
+        except Exception as e:
+            logger.error(f"Failed to refresh commodity quotes: {e}")
+            _cache["commodity_quotes"] = {}
 
-    # Also batch in the current NIFTY future's quote (used for the VWAP
-    # strategy's stop-loss/EOD position monitoring) - same trick, one more
-    # key in a call that already fetches 51.
-    future = instruments.current_nifty_future(kite)
-    if future:
-        equity_keys = equity_keys + [f"NFO:{future['tradingsymbol']}"]
+        # NIFTY 500 + sectoral breadth's wider universe (507 symbols) - over
+        # Kite's ~500-per-call quote limit, so batched into 2 calls and merged.
+        try:
+            wide_equity_quotes = {}
+            for batch in instruments.wide_universe_instrument_key_batches():
+                wide_equity_quotes.update(kite.quote(batch))
+            _cache["wide_equity_quotes"] = wide_equity_quotes
+        except Exception as e:
+            logger.error(f"Failed to refresh wide equity quotes: {e}")
+            _cache["wide_equity_quotes"] = {}
 
-    # India VIX (market overview's Fear/Greed gauge), BSE Sensex, and Bank
-    # Nifty (its own tile + the header ticker) - all plain live quotes, no
-    # expiry resolution needed, so just three more keys in the same batched
-    # call.
-    equity_keys = equity_keys + [VIX_KEY, SENSEX_KEY, BANKNIFTY_KEY]
-
-    _cache["equity_quotes"] = kite.quote(equity_keys)
-
-    # Gold/Crude (MCX) - unlike VIX/Sensex these need resolving to an actual
-    # expiry-coded tradingsymbol first (see instruments.current_mcx_future),
-    # so they're a separate small quote call rather than a plain key.
-    commodity_keys = []
-    for name in MCX_COMMODITY_NAMES:
-        future = instruments.current_mcx_future(kite, name)
-        if future:
-            commodity_keys.append(f"MCX:{future['tradingsymbol']}")
-    _cache["commodity_quotes"] = kite.quote(commodity_keys) if commodity_keys else {}
-
-    # NIFTY 500 + sectoral breadth's wider universe (507 symbols) - over
-    # Kite's ~500-per-call quote limit, so batched into 2 calls and merged.
-    wide_equity_quotes = {}
-    for batch in instruments.wide_universe_instrument_key_batches():
-        wide_equity_quotes.update(kite.quote(batch))
-    _cache["wide_equity_quotes"] = wide_equity_quotes
-
-    option_meta = instruments.nearest_expiry_nifty_options(kite)
-    _cache["option_meta"] = option_meta
-    if option_meta["keys"]:
-        # kite.quote() accepts up to ~500 instruments per call; a single
-        # expiry's CE+PE contracts (~40-100) fit comfortably in one call.
-        _cache["option_quotes"] = kite.quote(option_meta["keys"])
-    else:
-        _cache["option_quotes"] = {}
+        try:
+            option_meta = instruments.nearest_expiry_nifty_options(kite)
+            _cache["option_meta"] = option_meta
+            if option_meta["keys"]:
+                # kite.quote() accepts up to ~500 instruments per call; a single
+                # expiry's CE+PE contracts (~40-100) fit comfortably in one call.
+                _cache["option_quotes"] = kite.quote(option_meta["keys"])
+            else:
+                _cache["option_quotes"] = {}
+        except Exception as e:
+            logger.error(f"Failed to refresh option quotes: {e}")
+            _cache["option_meta"] = {}
+            _cache["option_quotes"] = {}
 
     # The max Call/Put OI chart wants the nearest *weekly* contract
     # specifically, which is usually (but not always - expiry week itself,
