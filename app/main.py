@@ -35,6 +35,7 @@ async def lifespan(app: FastAPI):
     # Essential tasks for trading
     _background_tasks.append(asyncio.create_task(sd_notify.watchdog_ping_loop()))
     _background_tasks.append(asyncio.create_task(market_data.refresh_loop()))
+    _background_tasks.append(asyncio.create_task(market_regime_ai.refresh_loop()))
     # _background_tasks.append(asyncio.create_task(vwap_credit_strategy.strategy_loop()))
 
     # Temporarily disabled to stabilize service (causing crashes):
