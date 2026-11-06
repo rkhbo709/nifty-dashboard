@@ -2,8 +2,14 @@ import os
 import subprocess
 
 def _get_secret(secret_name: str) -> str:
-    """Fetch secret from GCP Secret Manager. Falls back to environment variable
-    if gcloud command fails (e.g., local dev without gcloud auth)."""
+    """Fetch secret from environment variable (Cloud Run mounts secrets as env vars).
+    Falls back to gcloud for local dev if env var not found."""
+    # Cloud Run mounts secrets as environment variables
+    env_var = secret_name.upper().replace("-", "_")
+    if env_var in os.environ:
+        return os.environ[env_var]
+
+    # Fallback to gcloud for local dev
     try:
         result = subprocess.run(
             ["gcloud", "secrets", "versions", "access", "latest", f"--secret={secret_name}",
@@ -14,8 +20,9 @@ def _get_secret(secret_name: str) -> str:
             return result.stdout.strip()
     except Exception:
         pass
-    # Fallback to environment variable
-    return os.environ[secret_name.upper().replace("-", "_")]
+
+    # If all else fails, raise error
+    raise ValueError(f"Secret not found: {secret_name} (env var: {env_var})")
 
 GCP_PROJECT_ID = os.environ.get("GCP_PROJECT_ID", "nifty-dashboard-kg2026")
 KITE_API_KEY = _get_secret("kite-api-key")
