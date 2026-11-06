@@ -74,7 +74,7 @@ def _refresh_once() -> None:
     except Exception as e:
         logger.error(f"Failed to refresh equity quotes: {e}")
         _cache["equity_quotes"] = {}
-        return
+        return  # Stop early if we can't even get equity quotes
 
     # Gold/Crude (MCX) - unlike VIX/Sensex these need resolving to an actual
     # expiry-coded tradingsymbol first (see instruments.current_mcx_future),
@@ -115,9 +115,9 @@ def _refresh_once() -> None:
             _cache["option_quotes"] = {}
     except Exception as e:
         logger.error(f"Failed to refresh option quotes: {e}")
+        option_meta = {}
         _cache["option_meta"] = {}
         _cache["option_quotes"] = {}
-        return
 
     # The max Call/Put OI chart wants the nearest *weekly* contract
     # specifically, which is usually (but not always - expiry week itself,
