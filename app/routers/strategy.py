@@ -196,14 +196,10 @@ def get_option_chain_debug():
     }
 
 
-@router.get("/api/debug/cache-status")
-def get_cache_status():
-    """Shows what data is currently cached and whether kite is authenticated."""
-    cache = market_data.get_cache()
+@router.get("/api/debug/auth")
+def get_auth_status():
+    """Check if Kite is authenticated."""
     return {
-        "kite_authenticated": kite_client.is_authenticated(),
-        "equity_quotes_count": len(cache.get("equity_quotes", {})),
-        "option_meta_available": bool(cache.get("option_meta", {}).get("expiry")),
-        "option_quotes_count": len(cache.get("option_quotes", {})),
-        "cache_updated_at": cache.get("updated_at"),
+        "authenticated": kite_client.is_authenticated(),
+        "help": "If false, click 'Login with Zerodha' on the dashboard to authenticate"
     }
