@@ -28,6 +28,7 @@ _cache: dict = {
     "straddle_option_meta": {},
     "commodity_quotes": {},
     "updated_at": None,
+    "option_cache_time": 0,
 }
 
 VIX_KEY = "NSE:INDIA VIX"
@@ -41,6 +42,20 @@ MCX_COMMODITY_NAMES = ["GOLD", "CRUDEOIL"]
 
 def get_cache() -> dict:
     return _cache
+
+
+def refresh_option_data_once(kite) -> None:
+    """Fetch option data on-demand (called by market_overview when cache is empty)."""
+    try:
+        option_meta = instruments.nearest_expiry_nifty_options(kite)
+        _cache["option_meta"] = option_meta
+        if option_meta.get("keys"):
+            _cache["option_quotes"] = kite.quote(option_meta["keys"])
+        else:
+            _cache["option_quotes"] = {}
+        _cache["option_cache_time"] = time.time()
+    except Exception as e:
+        logger.error(f"Failed to refresh option data on-demand: {e}")
 
 
 def _refresh_once() -> None:

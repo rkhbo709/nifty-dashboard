@@ -139,6 +139,16 @@ def build_overview(kite) -> dict:
     option_chain = None
     option_meta = cache.get("option_meta", {})
     option_quotes = cache.get("option_quotes", {})
+
+    # If cache is empty, try fetching option data on-demand
+    if not option_meta.get("strikes_by_key"):
+        try:
+            market_data.refresh_option_data_once(kite)
+            option_meta = cache.get("option_meta", {})
+            option_quotes = cache.get("option_quotes", {})
+        except Exception as e:
+            logger.warning(f"Failed to fetch option data on-demand: {e}")
+
     if option_meta.get("strikes_by_key") and spot is not None:
         T = options_selector._years_to_expiry(option_meta["expiry"]) if option_meta.get("expiry") else None
         rows = pcr_calc.compute_oi_by_strike(option_quotes, option_meta, spot=spot, num_strikes=15, T=T)
