@@ -664,9 +664,12 @@ async function refreshTradesToday() {
       paperPnlEl.className = "stat-value";
     }
   } catch (e) {
-    document.getElementById("today-net-points").textContent = "unavailable";
-    document.getElementById("today-net-pnl-inr").textContent = "unavailable";
-    document.getElementById("today-paper-net-pnl-inr").textContent = "unavailable";
+    const pointsEl = document.getElementById("today-net-points");
+    const pnlEl = document.getElementById("today-net-pnl-inr");
+    const paperPnlEl = document.getElementById("today-paper-net-pnl-inr");
+    if (pointsEl) pointsEl.textContent = "unavailable";
+    if (pnlEl) pnlEl.textContent = "unavailable";
+    if (paperPnlEl) paperPnlEl.textContent = "unavailable";
   }
 }
 

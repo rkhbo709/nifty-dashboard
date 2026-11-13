@@ -213,25 +213,29 @@ def test_option_api():
 
     try:
         kite = kite_client.get_kite()
-        # Try to fetch NFO (options) instruments from Zerodha
-        instruments_list = kite.instruments("NFO")
 
-        # Filter for NIFTY options only
-        nifty_options = [i for i in instruments_list if i["name"] == "NIFTY" and i["instrument_type"] in ("CE", "PE")]
+        # Try to fetch fresh option data using the same method as market_overview
+        market_data.refresh_option_data_once(kite)
 
-        # Get unique expiries
-        expiries = sorted(set(i["expiry"] for i in nifty_options if i.get("expiry")))
+        cache = market_data.get_cache()
+        option_meta = cache.get("option_meta", {})
+        option_quotes = cache.get("option_quotes", {})
 
         return {
             "authenticated": True,
-            "total_nfo_instruments": len(instruments_list),
-            "nifty_option_contracts": len(nifty_options),
-            "available_expiries": [str(e) for e in expiries[:5]],  # Show first 5 expiries
-            "status": "✅ Zerodha is pulling option data"
+            "option_meta": {
+                "expiry": option_meta.get("expiry"),
+                "expiry_type": option_meta.get("expiry_type"),
+                "num_strikes": len(option_meta.get("strikes_by_key", {}))
+            },
+            "option_quotes_count": len(option_quotes),
+            "status": f"✅ Fetched {len(option_quotes)} option quotes"
         }
     except Exception as e:
+        import traceback
         return {
             "authenticated": True,
-            "error": f"Failed to fetch from Zerodha: {str(e)}",
-            "status": "❌ Zerodha API call failed"
+            "error": f"Failed to fetch option data: {str(e)}",
+            "traceback": traceback.format_exc(),
+            "status": "❌ Option fetch failed"
         }
