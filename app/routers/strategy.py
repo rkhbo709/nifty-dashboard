@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from app import kite_client, state_store
 from app.config import TREND_STRATEGY_MIN_ADX
-from app.services import instruments, vwap_strategy
+from app.services import instruments, vwap_strategy, market_data
 
 router = APIRouter()
 
@@ -193,4 +193,17 @@ def get_option_chain_debug():
         "selected_expiry": option_meta["expiry"],
         "selected_expiry_type": option_meta["expiry_type"],
         "all_upcoming_expiries": option_meta["all_expiries"],
+    }
+
+
+@router.get("/api/debug/cache-status")
+def get_cache_status():
+    """Shows what data is currently cached and whether kite is authenticated."""
+    cache = market_data.get_cache()
+    return {
+        "kite_authenticated": kite_client.is_authenticated(),
+        "equity_quotes_count": len(cache.get("equity_quotes", {})),
+        "option_meta_available": bool(cache.get("option_meta", {}).get("expiry")),
+        "option_quotes_count": len(cache.get("option_quotes", {})),
+        "cache_updated_at": cache.get("updated_at"),
     }
