@@ -196,6 +196,12 @@ def get_option_chain_debug():
     }
 
 
+@router.get("/api/test/simple")
+def test_simple():
+    """Simplest possible test endpoint."""
+    return {"status": "ok"}
+
+
 @router.get("/api/test/auth")
 def get_auth_status():
     """Check if Kite is authenticated."""
