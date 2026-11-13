@@ -252,6 +252,10 @@ def _refresh_once() -> None:
 
 
 async def refresh_loop() -> None:
+    # Wait for service to fully initialize before starting market data refresh
+    await asyncio.sleep(5)
+
+    consecutive_failures = 0
     while True:
         try:
             # _refresh_once() makes several blocking kite.quote()/
@@ -262,8 +266,16 @@ async def refresh_loop() -> None:
             # whole app for multiple seconds at a time before this fix.
             # Add a timeout to prevent Kite API hangs from blocking indefinitely.
             await asyncio.wait_for(asyncio.to_thread(_refresh_once), timeout=45)
+            consecutive_failures = 0  # Reset on success
         except asyncio.TimeoutError:
-            logger.error("market data refresh timed out after 30 seconds")
-        except Exception:
-            logger.exception("market data refresh failed")
-        await asyncio.sleep(MARKET_DATA_REFRESH_SECONDS)
+            logger.error("market data refresh timed out after 45 seconds")
+            consecutive_failures += 1
+        except Exception as e:
+            logger.exception(f"market data refresh failed: {e}")
+            consecutive_failures += 1
+
+        # If 3 consecutive failures, back off to avoid spamming logs
+        if consecutive_failures >= 3:
+            await asyncio.sleep(MARKET_DATA_REFRESH_SECONDS * 3)
+        else:
+            await asyncio.sleep(MARKET_DATA_REFRESH_SECONDS)
