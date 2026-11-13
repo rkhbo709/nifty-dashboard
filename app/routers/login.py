@@ -8,11 +8,16 @@ router = APIRouter()
 
 
 @router.get("/login-gate", response_class=HTMLResponse)
-def login_gate_form():
-    return """
+def login_gate_form(request: Request):
+    error_msg = ""
+    if request.query_params.get("error"):
+        error_msg = '<p style="color:red;font-weight:bold">Wrong password. Try again.</p>'
+
+    return f"""
     <html><body style="font-family:sans-serif;max-width:320px;margin:80px auto">
       <form method="post" action="/login-gate">
         <h3>Nifty Dashboard</h3>
+        {error_msg}
         <input type="password" name="password" placeholder="Password"
                style="width:100%;padding:8px;font-size:16px" autofocus>
         <button type="submit" style="width:100%;padding:8px;margin-top:8px">Enter</button>
