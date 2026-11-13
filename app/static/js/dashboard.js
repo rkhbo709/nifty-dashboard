@@ -106,6 +106,7 @@ async function refreshBreadth() {
     setSegment("seg-unchanged", data.unchanged, data.total);
     setSegment("seg-declines", data.declines, data.total);
 
+    renderBreadthChart(data.advances, data.declines, data.unchanged);
     renderContributors(data.contributions);
 
     document.getElementById("breadth-updated").textContent = fmtTime(data.updated_at);

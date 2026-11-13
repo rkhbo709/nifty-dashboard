@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nifty Dashboard</title>
 <link rel="stylesheet" href="/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 </head>
 <body>
   <header class="topbar">
@@ -212,6 +213,9 @@
 
       <section class="card">
         <h2>Market breadth <span class="hint-text">(live snapshot)</span></h2>
+        <div style="max-width: 400px; margin-bottom: 12px;">
+          <canvas id="breadth-chart"></canvas>
+        </div>
         <div class="stat-row" style="margin-bottom:12px">
           <div class="stat-tile">
             <div class="stat-label">Advances</div>
@@ -1865,6 +1869,7 @@
   <script src="/js/tabs.js"></script>
   <script src="/js/price-chart.js"></script>
   <script src="/js/chart-fullscreen.js"></script>
+  <script src="/js/breadth-chart.js"></script>
   <script src="/js/dashboard.js"></script>
   <script src="/js/orders.js"></script>
   <script src="/js/strategy.js"></script>
