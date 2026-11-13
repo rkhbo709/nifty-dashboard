@@ -119,6 +119,7 @@ def _build_inputs() -> dict:
     prior_day = None
     option_chain = None
     sentiment = None
+    nifty_spot = None
     if kite_client.is_authenticated():
         try:
             overview = market_overview.build_overview(kite_client.get_kite())
@@ -126,6 +127,7 @@ def _build_inputs() -> dict:
             prior_day = overview["prior_day"]
             option_chain = overview["option_chain"]
             sentiment = overview["sentiment"]
+            nifty_spot = overview.get("nifty_tile", {}).get("last_price")
         except Exception:
             logger.exception("premarket_note: market_overview fetch failed")
 
@@ -136,6 +138,7 @@ def _build_inputs() -> dict:
         "key_levels": key_levels,
         "option_chain": option_chain,
         "sentiment": sentiment,
+        "nifty_spot": nifty_spot,
         "news": [{"title": n["title"], "source": n["source"]} for n in news_items],
     }
 

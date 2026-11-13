@@ -51,6 +51,15 @@ function _pmnRenderPivotGrid(gridId, tiles, emptyText) {
     .join("");
 }
 
+function _pmnRenderNiftyCurrent(niftyPrice) {
+  const el = document.getElementById("pmn-nifty-current");
+  if (!niftyPrice) {
+    el.textContent = "–";
+    return;
+  }
+  el.textContent = _fmtPrice(niftyPrice);
+}
+
 function _pmnRenderKeyLevels(inputs) {
   const priorDay = inputs && inputs.prior_day;
   _pmnRenderPivotGrid("pmn-prior-day-grid", priorDay ? [
@@ -101,6 +110,7 @@ function _pmnRender(data) {
     document.getElementById("pmn-plan").innerHTML = `<li class="hint-text">No premarket note yet today - it auto-generates before market open, or click Regenerate.</li>`;
     document.getElementById("pmn-risks").innerHTML = "";
     document.getElementById("pmn-updated-at").textContent = "";
+    _pmnRenderNiftyCurrent(null);
     _pmnRenderKeyLevels(null);
     _pmnRenderOiSummary(null);
     return;
@@ -112,6 +122,11 @@ function _pmnRender(data) {
 
   _pmnRenderList("pmn-plan", data.plan, "No plan generated.");
   _pmnRenderList("pmn-risks", data.risks, "No risks generated.");
+
+  // Fetch and render NIFTY spot price from market data
+  const niftyPrice = data.inputs && data.inputs.nifty_spot ? data.inputs.nifty_spot : null;
+  _pmnRenderNiftyCurrent(niftyPrice);
+
   _pmnRenderKeyLevels(data.inputs);
   _pmnRenderOiSummary(data.inputs);
 
