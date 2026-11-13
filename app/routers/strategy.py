@@ -203,3 +203,35 @@ def get_auth_status():
         "authenticated": kite_client.is_authenticated(),
         "help": "If false, click 'Login with Zerodha' on the dashboard to authenticate"
     }
+
+
+@router.get("/api/debug/option-api")
+def test_option_api():
+    """Test if we can actually fetch option data from Zerodha."""
+    if not kite_client.is_authenticated():
+        return {"error": "Not authenticated with Zerodha yet", "authenticated": False}
+
+    try:
+        kite = kite_client.get_kite()
+        # Try to fetch NFO (options) instruments from Zerodha
+        instruments_list = kite.instruments("NFO")
+
+        # Filter for NIFTY options only
+        nifty_options = [i for i in instruments_list if i["name"] == "NIFTY" and i["instrument_type"] in ("CE", "PE")]
+
+        # Get unique expiries
+        expiries = sorted(set(i["expiry"] for i in nifty_options if i.get("expiry")))
+
+        return {
+            "authenticated": True,
+            "total_nfo_instruments": len(instruments_list),
+            "nifty_option_contracts": len(nifty_options),
+            "available_expiries": [str(e) for e in expiries[:5]],  # Show first 5 expiries
+            "status": "✅ Zerodha is pulling option data"
+        }
+    except Exception as e:
+        return {
+            "authenticated": True,
+            "error": f"Failed to fetch from Zerodha: {str(e)}",
+            "status": "❌ Zerodha API call failed"
+        }
