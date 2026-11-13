@@ -196,7 +196,7 @@ def get_option_chain_debug():
     }
 
 
-@router.get("/api/debug/auth")
+@router.get("/api/test/auth")
 def get_auth_status():
     """Check if Kite is authenticated."""
     return {
@@ -205,7 +205,7 @@ def get_auth_status():
     }
 
 
-@router.get("/api/debug/option-api")
+@router.get("/api/test/option-data")
 def test_option_api():
     """Test if we can actually fetch option data from Zerodha."""
     if not kite_client.is_authenticated():
