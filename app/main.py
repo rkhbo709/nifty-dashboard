@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import sd_notify
 from app.auth_gate import PasswordGateMiddleware
-from app.routers import backtest, breadth, credit, dhan, future_strategy as future_strategy_router, intraday, login, market_overview, market_regime_ai as market_regime_ai_router, news, orb, orb_credit, orders, pcr, pnl, premarket_note, smc, stock_scanner, stock_watchlist, stoxkart, stoxkart_credit, straddle, strategy, vwap_slope_strategy as vwap_slope_strategy_router
+from app.routers import backtest, breadth, credit, dhan, future_strategy as future_strategy_router, intraday, login, market_overview, market_regime_ai as market_regime_ai_router, news, options_scanner, orb, orb_credit, orders, pcr, pnl, premarket_note, smc, stock_scanner, stock_watchlist, stoxkart, stoxkart_credit, straddle, strategy, vwap_slope_strategy as vwap_slope_strategy_router
 from app.services import (
     future_strategy,
     intraday_history,
@@ -101,6 +101,7 @@ app.include_router(stock_watchlist.router)
 app.include_router(market_overview.router)
 app.include_router(premarket_note.router)
 app.include_router(stock_scanner.router)
+app.include_router(options_scanner.router)
 app.include_router(market_regime_ai_router.router)
 app.include_router(future_strategy_router.router)
 app.include_router(vwap_slope_strategy_router.router)
