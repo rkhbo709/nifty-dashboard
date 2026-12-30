@@ -17,36 +17,11 @@
     </div>
   </header>
 
-  <div class="order-bot-controls" id="order-bot-controls">
-    <div class="dry-run-banner" id="dry-run-banner"></div>
-    <div class="dry-run-banner" id="kill-switch-banner"></div>
-    <div class="dry-run-banner" id="risk-control-banner"></div>
-  </div>
-
   <main class="viz-root">
     <nav class="tab-bar" id="main-tab-bar">
-      <button type="button" class="tab-btn active" data-tab="overview">Overview</button>
-      <select class="strategy-tab-select" id="strategy-tab-select">
-        <option value="" selected>Strategy ▾</option>
-        <option value="vwap">VWAP</option>
-        <option value="orb">ORB</option>
-        <option value="orb-credit">ORB Credit</option>
-        <option value="smc">SMC</option>
-        <option value="straddle">Straddle</option>
-        <option value="credit">VWAP Credit</option>
-        <option value="future">Future (Paper)</option>
-        <option value="claude-strategy">Claude Strategy (Paper)</option>
-        <option value="vwap-slope">VWAP+Slope (Paper)</option>
-      </select>
-      <button type="button" class="tab-btn" data-tab="premarket-note">Premarket Note</button>
-      <button type="button" class="tab-btn" data-tab="eod-summary">EOD Summary</button>
-      <button type="button" class="tab-btn" data-tab="backtest">Backtest</button>
-      <button type="button" class="tab-btn" data-tab="signal-funnel">Signal Funnel</button>
-      <button type="button" class="tab-btn" data-tab="pnl">Activity &amp; P&amp;L</button>
-      <button type="button" class="tab-btn" data-tab="watchlist">Watchlist</button>
-      <button type="button" class="tab-btn" data-tab="value-swing" style="display:none" title="Hidden 2026-08-25 - entry prices going stale, see value_swing.py">Value Swing</button>
-      <button type="button" class="tab-btn" data-tab="stoxkart">Stoxkart</button>
-      <button type="button" class="tab-btn" data-tab="dhan">Dhan</button>
+      <button type="button" class="tab-btn active" data-tab="overview">Market Overview</button>
+      <button type="button" class="tab-btn" data-tab="stock-scanner">Stock Scanner</button>
+      <button type="button" class="tab-btn" data-tab="options-bot">Options Bot</button>
     </nav>
 
     <div class="tab-panel active" data-tab-panel="overview">
@@ -1862,37 +1837,111 @@
       </section>
     </div>
 
+    <div class="tab-panel" data-tab-panel="stock-scanner">
+      <section class="card">
+        <h2>Stock Scanner — NIFTY 500</h2>
+        <div class="strategy-warning">
+          Scans NIFTY 500 for stocks matching entry criteria: price within 5% of 200 DMA, volume > 1.5x of 20-day average, volume > 5-day moving average.
+          Tracks positions with 20% profit target and swing-low stop loss. Manual trigger only - does NOT place any real orders.
+        </div>
+
+        <div class="max-trades-row">
+          <button type="button" id="stock-scanner-trigger-btn">Scan NIFTY 500 Now</button>
+          <span class="hint-text" id="stock-scanner-trigger-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">Qualified stocks</div>
+            <div class="stat-value" id="stock-scanner-count">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Open positions</div>
+            <div class="stat-value" id="stock-scanner-open-positions">–</div>
+          </div>
+        </div>
+
+        <h3>Qualified candidates</h3>
+        <div id="stock-scanner-results" class="criteria-table-wrap"></div>
+
+        <h3>Open positions</h3>
+        <div id="stock-scanner-positions" class="criteria-table-wrap"></div>
+
+        <div class="updated-at" id="stock-scanner-updated-at"></div>
+      </section>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="options-bot">
+      <section class="card">
+        <h2>Options Bot — NIFTY / BANKNIFTY</h2>
+        <div class="strategy-warning">
+          Identifies options entry setups based on: previous day high/low, first 30-min candle high/low, VWAP level, and immediate swing support/resistance.
+          Checks if price is near VWAP for entry. Manual trigger only - does NOT place any real orders.
+        </div>
+
+        <div class="max-trades-row">
+          <button type="button" id="options-bot-trigger-btn">Scan Now (NIFTY + BANKNIFTY)</button>
+          <span class="hint-text" id="options-bot-trigger-status"></span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">NIFTY Setup</div>
+            <div class="stat-value" id="options-bot-nifty-setup" style="font-size:14px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">NIFTY Current Price</div>
+            <div class="stat-value" id="options-bot-nifty-price">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">NIFTY VWAP</div>
+            <div class="stat-value" id="options-bot-nifty-vwap">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Near VWAP?</div>
+            <div class="stat-value" id="options-bot-nifty-near-vwap">–</div>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile">
+            <div class="stat-label">BANKNIFTY Setup</div>
+            <div class="stat-value" id="options-bot-bn-setup" style="font-size:14px">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">BANKNIFTY Current Price</div>
+            <div class="stat-value" id="options-bot-bn-price">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">BANKNIFTY VWAP</div>
+            <div class="stat-value" id="options-bot-bn-vwap">–</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-label">Near VWAP?</div>
+            <div class="stat-value" id="options-bot-bn-near-vwap">–</div>
+          </div>
+        </div>
+
+        <h3>NIFTY Details</h3>
+        <div id="options-bot-nifty-details" class="criteria-table-wrap"></div>
+
+        <h3>BANKNIFTY Details</h3>
+        <div id="options-bot-bn-details" class="criteria-table-wrap"></div>
+
+        <div class="updated-at" id="options-bot-updated-at"></div>
+      </section>
+    </div>
+
   </main>
 
   <script src="/js/vendor/lightweight-charts.standalone.production.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/tabs.js"></script>
   <script src="/js/price-chart.js"></script>
-  <script src="/js/chart-fullscreen.js"></script>
   <script src="/js/breadth-chart.js"></script>
   <script src="/js/dashboard.js"></script>
-  <script src="/js/orders.js"></script>
-  <script src="/js/strategy.js"></script>
-  <script src="/js/orb.js"></script>
-  <script src="/js/orb-credit.js"></script>
-  <script src="/js/smc.js"></script>
-  <script src="/js/backtest.js"></script>
-  <script src="/js/signal-funnel.js"></script>
-  <script src="/js/straddle.js"></script>
-  <script src="/js/credit.js"></script>
-  <script src="/js/future-strategy.js"></script>
-  <script src="/js/claude-strategy.js"></script>
-  <script src="/js/vwap-slope-strategy.js"></script>
-  <script src="/js/pnl.js"></script>
-  <script src="/js/intraday-charts.js"></script>
-  <script src="/js/stock-watchlist.js"></script>
-  <script src="/js/value-swing.js"></script>
   <script src="/js/market-snapshot.js"></script>
-  <script src="/js/news.js"></script>
-  <script src="/js/premarket-note.js"></script>
-  <script src="/js/eod-summary.js"></script>
-  <script src="/js/stoxkart.js"></script>
-  <script src="/js/stoxkart-credit.js"></script>
-  <script src="/js/dhan.js"></script>
+  <script src="/js/stock-scanner.js"></script>
+  <script src="/js/options-bot.js"></script>
 </body>
 </html>
