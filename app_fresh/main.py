@@ -15,10 +15,16 @@ app = FastAPI()
 
 # Claude LLM client for strategy analysis
 llm_client = None
+api_key = os.environ.get('ANTHROPIC_API_KEY')
+print(f"🔑 API Key Check: {'✅ SET' if api_key else '❌ NOT SET'}")
 try:
-    llm_client = Anthropic()
-except:
-    pass
+    if api_key:
+        llm_client = Anthropic(api_key=api_key)
+        print("✅ LLM Client initialized successfully")
+    else:
+        print("❌ ANTHROPIC_API_KEY not found in environment")
+except Exception as e:
+    print(f"❌ LLM Initialization error: {e}")
 
 def analyze_strategies_with_llm(spot, buying_pressure, selling_pressure, confidence, greeks):
     """Use Claude LLM to analyze and score strategies"""
