@@ -2241,10 +2241,10 @@
         document.getElementById('stop-loss-premium').textContent = '₹' + (data.stop_loss_premium || 0).toFixed(2);
         document.getElementById('profit-target-premium').textContent = '₹' + (data.profit_target_premium || 0).toFixed(2);
 
-        // Max loss/profit
+        // Max loss/profit - TOTAL for all contracts in position
         document.getElementById('total-premium-display').textContent = (data.total_premium || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
-        document.getElementById('max-loss').textContent = (data.max_loss_per_lot || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
-        document.getElementById('max-profit').textContent = (data.max_profit_per_lot || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
+        document.getElementById('max-loss').textContent = (data.max_loss_total || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
+        document.getElementById('max-profit').textContent = (data.max_profit_total || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
 
         // Position sizing (1 lot = 65 contracts)
         document.getElementById('position-size').textContent = data.position_size + ' lot' + (data.position_size !== 1 ? 's' : '');
