@@ -1819,5 +1819,130 @@ async def create_market_alert(request: Request):
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+# ============== Phase 2: Pro Options Analysis Dashboard ==============
+
+@app.get("/api/options-analysis/market-bias")
+def get_market_bias():
+    """Get market bias - BULLISH, BEARISH, or NEUTRAL"""
+    try:
+        # Get current market data
+        nifty_data = {}
+        bias = "NEUTRAL"
+        signal_strength = "WAIT FOR BREAKOUT"
+
+        # Simple demo logic - in production use real technical analysis
+        # Check if we have positioning data to determine bias
+        try:
+            db = _get_firestore_client()
+            docs = db.collection("market_analysis_log").order_by("timestamp", direction=firestore.Query.DESCENDING).limit(1).stream()
+            for doc in docs:
+                data = doc.to_dict()
+                pro_long = data.get("pro_long", 0)
+                pro_short = data.get("pro_short", 0)
+
+                if pro_long > pro_short:
+                    bias = "BULLISH"
+                    signal_strength = "BUY ON DIPS"
+                elif pro_short > pro_long:
+                    bias = "BEARISH"
+                    signal_strength = "SELL ON RALLIES"
+                else:
+                    bias = "NEUTRAL"
+                    signal_strength = "WAIT FOR BREAKOUT"
+        except:
+            pass
+
+        return {
+            "bias": bias,
+            "signal": signal_strength,
+            "recommendation": f"Trade the reaction, not just the level"
+        }
+    except:
+        return {"bias": "NEUTRAL", "signal": "WAIT FOR BREAKOUT", "recommendation": "Trade the reaction, not just the level"}
+
+@app.get("/api/options-analysis/options-chain")
+def get_options_analysis_chain():
+    """Get options chain with Greeks and analysis"""
+    try:
+        if not kite_client:
+            # Return demo options chain with Greeks
+            return {
+                "options": [
+                    {"strike": 23000, "call_oi": 1.2, "call_ltp": 3.43, "put_ltp": 10.70, "put_oi": 1.06, "pcr": 30.96, "call_delta": 0.95, "put_delta": -0.85},
+                    {"strike": 23100, "call_oi": 1.46, "call_ltp": 1.69, "put_ltp": 16.50, "put_oi": 61.74, "pcr": 42.19, "call_delta": 0.82, "put_delta": -0.72},
+                    {"strike": 23200, "call_oi": 3.65, "call_ltp": 3.80, "put_ltp": 26.35, "put_oi": 74.40, "pcr": 20.40, "call_delta": 0.72, "put_delta": -0.62},
+                    {"strike": 23300, "call_oi": 9.34, "call_ltp": 9.34, "put_ltp": 46.20, "put_oi": 63.18, "pcr": 6.76, "call_delta": 0.58, "put_delta": -0.48},
+                    {"strike": 23400, "call_oi": 57.19, "call_ltp": 130.05, "put_ltp": 76.80, "put_oi": 80.26, "pcr": 1.40, "call_delta": 0.75, "put_delta": -0.25},
+                    {"strike": 23500, "call_oi": 1.17, "call_ltp": 78.40, "put_ltp": 125.10, "put_oi": 63.03, "pcr": 0.54, "call_delta": 0.45, "put_delta": -0.55},
+                ],
+                "mode": "demo"
+            }
+
+        # Live data would come from kite_client here
+        return {"options": [], "mode": "live"}
+    except:
+        return {"options": [], "mode": "demo"}
+
+@app.get("/api/options-analysis/levels")
+def get_support_resistance():
+    """Get key support and resistance levels"""
+    return {
+        "supports": [
+            {"level": 23200, "type": "Major", "strength": "Very Strong"},
+            {"level": 23300, "type": "Strong", "strength": "Strong"},
+            {"level": 23400, "type": "Immediate", "strength": "Medium"}
+        ],
+        "pivot": 23500,
+        "resistances": [
+            {"level": 23600, "type": "Short Term", "strength": "Strong"},
+            {"level": 23700, "type": "Strong", "strength": "Very Strong"},
+            {"level": 23800, "type": "Major", "strength": "Extreme"}
+        ]
+    }
+
+@app.get("/api/options-analysis/scenarios")
+def get_scenarios():
+    """Get bullish and bearish trading scenarios"""
+    return {
+        "bullish": {
+            "condition": "Sustains above 23,500",
+            "targets": ["23,600 - 23,700 - 23,800"],
+            "setup": "A decisive move above 23,600 will confirm strength",
+            "action": "✓ Sustains above 23,500"
+        },
+        "bearish": {
+            "condition": "Fails to hold 23,500",
+            "targets": ["23,300 - 23,200"],
+            "setup": "Below 23,300 = stronger bearish setup",
+            "action": "✗ Breaks below 23,400"
+        }
+    }
+
+@app.get("/api/options-analysis/strategy")
+def get_strategy():
+    """Get trading strategy recommendations"""
+    return {
+        "strategies": [
+            "✓ Wait for breakout and confirmation",
+            "✓ Trade the reaction at key levels",
+            "✓ Avoid random option buying (theta decay risk)",
+            "✓ Use proper risk management",
+            "✓ Look for strong price action near 23,400 / 23,500"
+        ]
+    }
+
+@app.get("/api/options-analysis/watch-list")
+def get_watch_list():
+    """Get things to watch for tomorrow"""
+    return {
+        "items": [
+            {"number": 1, "item": "US inflation data (key market mover)"},
+            {"number": 2, "item": "Crude oil (still above $100)"},
+            {"number": 3, "item": "Global market sentiment"},
+            {"number": 4, "item": "FII/DII flows"},
+            {"number": 5, "item": "Opening OI changes (check 9:15 AM)"}
+        ]
+    }
+
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="app_fresh/static", html=True), name="static")

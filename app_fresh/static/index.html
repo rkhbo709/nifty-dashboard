@@ -230,6 +230,7 @@
 
       <div class="tabs">
         <button class="tab-btn active" data-tab="overview">Market Overview</button>
+        <button class="tab-btn" data-tab="analysis">📊 Options Analysis</button>
         <button class="tab-btn" data-tab="stocks">Stock Scanner</button>
         <button class="tab-btn" data-tab="options">Options Bot</button>
         <button class="tab-btn" data-tab="trades">Trades</button>
@@ -426,6 +427,128 @@
           <div id="analysis-log-results" style="margin-top: 15px; overflow-x: auto; -webkit-overflow-scrolling: touch;"></div>
         </div>
 
+      </div>
+
+      <div class="tab-content" data-tab-panel="analysis">
+        <!-- Market Bias -->
+        <div class="card">
+          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: center;">
+            <div>
+              <h2 style="margin: 0 0 10px 0;">📈 MARKET BIAS</h2>
+              <div id="bias-display" style="font-size: 36px; font-weight: 700; color: #4ade80; margin-bottom: 10px;">NEUTRAL</div>
+              <div id="bias-signal" style="font-size: 14px; color: #cbd5e1; padding: 12px; background: #1e293b; border-radius: 4px;">WAIT FOR BREAKOUT</div>
+            </div>
+            <div style="text-align: center;">
+              <div style="font-size: 48px; margin: 20px 0;">📊</div>
+              <div style="font-size: 12px; color: #94a3b8;">"Trade the reaction,<br>not just the level."</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Options Chain -->
+        <div class="card">
+          <h2>🔗 KEY OPTION CHAIN LEVELS</h2>
+          <div style="overflow-x: auto; margin-top: 15px;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">STRIKE</th>
+                  <th style="padding: 10px; text-align: center; color: #4ade80;">CALL OI</th>
+                  <th style="padding: 10px; text-align: center; color: #4ade80;">CALL LTP</th>
+                  <th style="padding: 10px; text-align: center; color: #f87171;">PUT LTP</th>
+                  <th style="padding: 10px; text-align: center; color: #f87171;">PUT OI</th>
+                  <th style="padding: 10px; text-align: center; color: #a78bfa;">PCR</th>
+                  <th style="padding: 10px; text-align: center; color: #60a5fa;">Δ</th>
+                </tr>
+              </thead>
+              <tbody id="options-chain-table">
+                <tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="status-msg" id="chain-msg">Ready</div>
+        </div>
+
+        <!-- Scenarios -->
+        <div class="card">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div style="border: 2px solid #22c55e; padding: 15px; border-radius: 6px; background: rgba(34, 197, 94, 0.05);">
+              <h3 style="color: #22c55e; margin: 0 0 10px 0;">📈 BULLISH SCENARIO</h3>
+              <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
+                <div>✓ <span id="bullish-condition">Sustains above 23,500</span></div>
+                <div style="margin-top: 10px; padding: 8px; background: #0f172a; border-radius: 4px;">
+                  <strong>Targets:</strong> <span id="bullish-targets">23,600 - 23,700 - 23,800</span>
+                </div>
+                <div style="margin-top: 8px; font-size: 12px; color: #94a3b8;">
+                  <span id="bullish-setup">A decisive move above 23,600 will confirm strength</span>
+                </div>
+              </div>
+            </div>
+            <div style="border: 2px solid #ef4444; padding: 15px; border-radius: 6px; background: rgba(239, 68, 68, 0.05);">
+              <h3 style="color: #ef4444; margin: 0 0 10px 0;">📉 BEARISH SCENARIO</h3>
+              <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
+                <div>✗ <span id="bearish-condition">Fails to hold 23,500</span></div>
+                <div style="margin-top: 10px; padding: 8px; background: #0f172a; border-radius: 4px;">
+                  <strong>Targets:</strong> <span id="bearish-targets">23,300 - 23,200</span>
+                </div>
+                <div style="margin-top: 8px; font-size: 12px; color: #94a3b8;">
+                  <span id="bearish-setup">Below 23,300 = stronger bearish setup</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Key Levels -->
+        <div class="card">
+          <h2>🎯 KEY LEVELS FOR TOMORROW</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-top: 15px;">
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-left: 3px solid #22c55e;">
+              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">SUPPORTS</div>
+              <div id="supports-display" style="font-size: 13px; color: #cbd5e1; line-height: 1.8;">
+                <div>23,400 (Immediate)</div>
+                <div>23,300 (Strong)</div>
+                <div>23,200 (Major)</div>
+              </div>
+            </div>
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-top: 3px solid #a78bfa;">
+              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">PIVOT</div>
+              <div id="pivot-display" style="font-size: 28px; font-weight: 700; color: #60a5fa;">23,500</div>
+            </div>
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-left: 3px solid #ef4444;">
+              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">RESISTANCES</div>
+              <div id="resistances-display" style="font-size: 13px; color: #cbd5e1; line-height: 1.8;">
+                <div>23,600 (Short Term)</div>
+                <div>23,700 (Strong)</div>
+                <div>23,800 (Major)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trading Strategy -->
+        <div class="card">
+          <h2>🎯 TRADING STRATEGY</h2>
+          <div id="strategy-display" style="font-size: 13px; color: #cbd5e1; line-height: 2;">
+            <div>✓ Wait for breakout and confirmation</div>
+            <div>✓ Trade the reaction at key levels</div>
+            <div>✓ Avoid random option buying (theta decay risk)</div>
+            <div>✓ Use proper risk management</div>
+            <div>✓ Look for strong price action near 23,400 / 23,500</div>
+          </div>
+        </div>
+
+        <!-- Things to Watch -->
+        <div class="card">
+          <h2>👀 THINGS TO WATCH TOMORROW</h2>
+          <div id="watchlist-display" style="font-size: 13px; color: #cbd5e1; line-height: 2;">
+            <div><strong>①</strong> US inflation data (key market mover)</div>
+            <div><strong>②</strong> Crude oil (still above $100)</div>
+            <div><strong>③</strong> Global market sentiment</div>
+            <div><strong>④</strong> FII/DII flows</div>
+            <div><strong>⑤</strong> Opening OI changes (check 9:15 AM)</div>
+          </div>
+        </div>
       </div>
 
       <div class="tab-content" data-tab-panel="stocks">
@@ -1596,6 +1719,107 @@
       }
     }
 
+    // ===== Phase 2: Options Analysis =====
+    async function loadMarketBias() {
+      try {
+        const res = await fetch('/api/options-analysis/market-bias');
+        const data = await res.json();
+        const biasDisplay = document.getElementById('bias-display');
+        const signalDisplay = document.getElementById('bias-signal');
+
+        biasDisplay.textContent = data.bias;
+        signalDisplay.textContent = data.signal;
+
+        if (data.bias === 'BULLISH') {
+          biasDisplay.style.color = '#22c55e';
+        } else if (data.bias === 'BEARISH') {
+          biasDisplay.style.color = '#ef4444';
+        } else {
+          biasDisplay.style.color = '#f59e0b';
+        }
+      } catch (e) {
+        console.error('Error loading market bias:', e);
+      }
+    }
+
+    async function loadOptionsChain() {
+      try {
+        const res = await fetch('/api/options-analysis/options-chain');
+        const data = await res.json();
+        const tbody = document.getElementById('options-chain-table');
+
+        if (!data.options || data.options.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">No data</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.options.map(opt => {
+          const isAtm = opt.strike === 23400;
+          const bgColor = isAtm ? 'background-color: #1e3a1f;' : 'background-color: #0a0a0a;';
+          const callColor = opt.call_delta > 0.5 ? '#22c55e' : '#cbd5e1';
+          const putColor = opt.put_delta < -0.5 ? '#ef4444' : '#cbd5e1';
+
+          return `<tr style="${bgColor} border-bottom: 1px solid #334155;">
+            <td style="padding: 10px; font-weight: 600; color: ${isAtm ? '#fbbf24' : '#cbd5e1'};">${opt.strike}</td>
+            <td style="padding: 10px; text-align: center; color: #4ade80;">${opt.call_oi}Cr</td>
+            <td style="padding: 10px; text-align: center; color: #4ade80;">₹${opt.call_ltp}</td>
+            <td style="padding: 10px; text-align: center; color: #f87171;">₹${opt.put_ltp}</td>
+            <td style="padding: 10px; text-align: center; color: #f87171;">${opt.put_oi}Cr</td>
+            <td style="padding: 10px; text-align: center; color: #a78bfa;">${opt.pcr}</td>
+            <td style="padding: 10px; text-align: center; color: ${callColor};">${opt.call_delta}</td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        console.error('Error loading options chain:', e);
+      }
+    }
+
+    async function loadLevels() {
+      try {
+        const res = await fetch('/api/options-analysis/levels');
+        const data = await res.json();
+
+        const supportsHtml = data.supports.map(s =>
+          `<div>${s.level.toLocaleString()} (${s.type})</div>`
+        ).join('');
+
+        const resistancesHtml = data.resistances.map(r =>
+          `<div>${r.level.toLocaleString()} (${r.type})</div>`
+        ).join('');
+
+        document.getElementById('supports-display').innerHTML = supportsHtml;
+        document.getElementById('pivot-display').textContent = data.pivot.toLocaleString();
+        document.getElementById('resistances-display').innerHTML = resistancesHtml;
+      } catch (e) {
+        console.error('Error loading levels:', e);
+      }
+    }
+
+    async function loadScenarios() {
+      try {
+        const res = await fetch('/api/options-analysis/scenarios');
+        const data = await res.json();
+
+        document.getElementById('bullish-condition').textContent = data.bullish.condition;
+        document.getElementById('bullish-targets').textContent = data.bullish.targets.join(' ');
+        document.getElementById('bullish-setup').textContent = data.bullish.setup;
+
+        document.getElementById('bearish-condition').textContent = data.bearish.condition;
+        document.getElementById('bearish-targets').textContent = data.bearish.targets.join(' ');
+        document.getElementById('bearish-setup').textContent = data.bearish.setup;
+      } catch (e) {
+        console.error('Error loading scenarios:', e);
+      }
+    }
+
+    // Load all Phase 2 data
+    function loadPhase2Data() {
+      loadMarketBias();
+      loadOptionsChain();
+      loadLevels();
+      loadScenarios();
+    }
+
     setInterval(refreshMarket, 1000);
     setInterval(refreshPCRAndHistory, 2000);
     setInterval(refreshBreadth, 300000);
@@ -1612,10 +1836,12 @@
     setInterval(loadTickerTape, 10000);
     setInterval(loadPortfolioSummary, 5000);
     setInterval(loadAlerts, 10000);
+    setInterval(loadPhase2Data, 5000);
     refreshMarket();
     loadTickerTape();
     loadPortfolioSummary();
     loadAlerts();
+    loadPhase2Data();
     refreshPCRAndHistory();
     refreshBreadth();
     refreshBreadthHistory();
