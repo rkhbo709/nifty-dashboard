@@ -746,29 +746,30 @@
         }
 
         let html = `<h4 style="margin: 15px 0 8px; color: #cbd5e1;">NIFTY — Spot: ₹${data.spot_price?.toFixed(2)} | ATM: ${data.atm_strike}</h4>`;
-        html += '<table style="font-size: 11px;"><tr><th colspan="6" style="text-align: center; padding: 8px; color: #60a5fa;">CALL OPTIONS</th><th></th><th colspan="6" style="text-align: center; padding: 8px; color: #f87171;">PUT OPTIONS</th></tr>';
-        html += '<tr><th>OI</th><th>LTP</th><th>Δ</th><th>Γ</th><th>Θ</th><th>Ν</th><th>Strike</th><th>LTP</th><th>Δ</th><th>Γ</th><th>Θ</th><th>Ν</th><th>OI</th></tr>';
+        html += '<div style="overflow-x: auto; border: 1px solid #334155; border-radius: 6px;">';
+        html += '<table style="font-size: 11px; width: 100%; border-collapse: collapse;"><tr><th colspan="6" style="text-align: center; padding: 8px; color: #60a5fa; background: #0f172a; border-bottom: 1px solid #334155;">CALL OPTIONS</th><th style="background: #0f172a; border-bottom: 1px solid #334155;"></th><th colspan="6" style="text-align: center; padding: 8px; color: #f87171; background: #0f172a; border-bottom: 1px solid #334155;">PUT OPTIONS</th></tr>';
+        html += '<tr style="border-bottom: 1px solid #1e293b;"><th style="padding: 6px; text-align: center; background: #0f172a;">OI</th><th style="padding: 6px; text-align: center; background: #0f172a;">LTP</th><th style="padding: 6px; text-align: center; background: #0f172a;">Δ</th><th style="padding: 6px; text-align: center; background: #0f172a;">Γ</th><th style="padding: 6px; text-align: center; background: #0f172a;">Θ</th><th style="padding: 6px; text-align: center; background: #0f172a;">Ν</th><th style="padding: 6px; text-align: center; background: #1e293b; font-weight: bold;">Strike</th><th style="padding: 6px; text-align: center; background: #0f172a;">LTP</th><th style="padding: 6px; text-align: center; background: #0f172a;">Δ</th><th style="padding: 6px; text-align: center; background: #0f172a;">Γ</th><th style="padding: 6px; text-align: center; background: #0f172a;">Θ</th><th style="padding: 6px; text-align: center; background: #0f172a;">Ν</th><th style="padding: 6px; text-align: center; background: #0f172a;">OI</th></tr>';
         data.rows?.forEach(r => {
           const isAtm = r.strike === data.atm_strike;
           const ce_greeks = r.ce_greeks || {};
           const pe_greeks = r.pe_greeks || {};
-          html += `<tr style="${isAtm ? 'background: #1e3a5f;' : ''}">
-            <td>${r.ce_oi?.toLocaleString() || '-'}</td>
-            <td>₹${r.ce_ltp?.toFixed(2) || '-'}</td>
-            <td>${ce_greeks.delta?.toFixed(3) || '-'}</td>
-            <td>${ce_greeks.gamma?.toFixed(4) || '-'}</td>
-            <td>${ce_greeks.theta?.toFixed(3) || '-'}</td>
-            <td>${ce_greeks.vega?.toFixed(3) || '-'}</td>
-            <td><b>${r.strike}</b></td>
-            <td>₹${r.pe_ltp?.toFixed(2) || '-'}</td>
-            <td>${pe_greeks.delta?.toFixed(3) || '-'}</td>
-            <td>${pe_greeks.gamma?.toFixed(4) || '-'}</td>
-            <td>${pe_greeks.theta?.toFixed(3) || '-'}</td>
-            <td>${pe_greeks.vega?.toFixed(3) || '-'}</td>
-            <td>${r.pe_oi?.toLocaleString() || '-'}</td>
+          html += `<tr style="${isAtm ? 'background: #1e3a5f; font-weight: bold;' : 'border-bottom: 1px solid #1e293b;'}">
+            <td style="padding: 6px; text-align: right; color: #94a3b8;">${r.ce_oi?.toLocaleString() || '-'}</td>
+            <td style="padding: 6px; text-align: right; color: #60a5fa;">${r.ce_ltp?.toFixed(2) || '-'}</td>
+            <td style="padding: 6px; text-align: center; color: #cbd5e1;">${ce_greeks.delta?.toFixed(3) || '-'}</td>
+            <td style="padding: 6px; text-align: center; color: #cbd5e1;">${ce_greeks.gamma?.toFixed(4) || '-'}</td>
+            <td style="padding: 6px; text-align: center; color: #cbd5e1;">${ce_greeks.theta?.toFixed(2) || '-'}</td>
+            <td style="padding: 6px; text-align: center; color: #cbd5e1;">${ce_greeks.vega?.toFixed(3) || '-'}</td>
+            <td style="padding: 6px; text-align: center; background: ${isAtm ? '#0f172a' : '#1e293b'}; border-left: 1px solid #334155; border-right: 1px solid #334155;">${r.strike}</td>
+            <td style="padding: 6px; text-align: right; color: #f87171;">${r.pe_ltp?.toFixed(2) || '-'}</td>
+            <td style="padding: 6px; text-align: center; color: #cbd5e1;">${pe_greeks.delta?.toFixed(3) || '-'}</td>
+            <td style="padding: 6px; text-align: center; color: #cbd5e1;">${pe_greeks.gamma?.toFixed(4) || '-'}</td>
+            <td style="padding: 6px; text-align: center; color: #cbd5e1;">${pe_greeks.theta?.toFixed(2) || '-'}</td>
+            <td style="padding: 6px; text-align: center; color: #cbd5e1;">${pe_greeks.vega?.toFixed(3) || '-'}</td>
+            <td style="padding: 6px; text-align: right; color: #94a3b8;">${r.pe_oi?.toLocaleString() || '-'}</td>
           </tr>`;
         });
-        html += '</table>';
+        html += '</table></div>';
         container.innerHTML = html;
       } catch (e) {
         container.innerHTML = `<p style="color: #f87171; font-size: 13px;">NIFTY: ${e.message}</p>`;
