@@ -676,6 +676,27 @@ def get_market_sentiment():
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+@app.post("/api/market-analysis/positioning")
+async def save_positioning_data(request: Request):
+    """Save Pro/Client positioning data to market_analysis_log"""
+    try:
+        body = await request.json()
+        db = _get_firestore_client()
+
+        positioning = {
+            "timestamp": datetime.utcnow().isoformat(),
+            "pro_long_long": int(body.get("pro_long", 0)),
+            "pro_long_short": int(body.get("pro_short", 0)),
+            "client_long": int(body.get("client_long", 0)),
+            "client_short": int(body.get("client_short", 0)),
+            "source": "manual"
+        }
+
+        db.collection("market_analysis_log").document().set(positioning)
+        return {"status": "ok", "message": "Positioning data saved", "data": positioning}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
 # Instrument token cache
 _instruments_cache = {"data": None, "ts": 0}
 

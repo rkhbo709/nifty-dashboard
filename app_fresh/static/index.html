@@ -386,6 +386,31 @@
         </div>
 
         <div class="card">
+          <h2>📊 Input Positioning Data</h2>
+          <p style="color: #cbd5e1; margin-bottom: 15px; font-size: 13px;">Manually input Pro/Client positioning data to populate Market Sentiment</p>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+            <div>
+              <label style="font-size: 12px; color: #94a3b8;">Pro Traders Long</label>
+              <input type="number" id="input-pro-long" placeholder="e.g. 1500" style="width: 100%; padding: 8px; margin-top: 5px; background: #0f172a; border: 1px solid #334155; color: #e2e8f0; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 12px; color: #94a3b8;">Pro Traders Short</label>
+              <input type="number" id="input-pro-short" placeholder="e.g. -800" style="width: 100%; padding: 8px; margin-top: 5px; background: #0f172a; border: 1px solid #334155; color: #e2e8f0; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 12px; color: #94a3b8;">Client Long</label>
+              <input type="number" id="input-client-long" placeholder="e.g. 2000" style="width: 100%; padding: 8px; margin-top: 5px; background: #0f172a; border: 1px solid #334155; color: #e2e8f0; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 12px; color: #94a3b8;">Client Short</label>
+              <input type="number" id="input-client-short" placeholder="e.g. -1200" style="width: 100%; padding: 8px; margin-top: 5px; background: #0f172a; border: 1px solid #334155; color: #e2e8f0; border-radius: 4px;">
+            </div>
+          </div>
+          <button class="button" onclick="savePositioningData()" style="width: 100%;">💾 Save Positioning Data</button>
+          <div class="status-msg" id="positioning-msg">Ready</div>
+        </div>
+
+        <div class="card">
           <h2>🎲 FII / DII Activity</h2>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
             <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
@@ -1277,6 +1302,44 @@
         });
         msg.textContent = '✓ Auto-trading ' + (isEnabled ? 'enabled' : 'disabled');
         msg.className = 'status-msg success';
+      } catch (e) {
+        msg.textContent = '✗ Error: ' + e.message;
+        msg.className = 'status-msg error';
+      }
+    }
+
+    async function savePositioningData() {
+      const msg = document.getElementById('positioning-msg');
+      try {
+        const proLong = parseInt(document.getElementById('input-pro-long').value) || 0;
+        const proShort = parseInt(document.getElementById('input-pro-short').value) || 0;
+        const clientLong = parseInt(document.getElementById('input-client-long').value) || 0;
+        const clientShort = parseInt(document.getElementById('input-client-short').value) || 0;
+
+        const res = await fetch('/api/market-analysis/positioning', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pro_long: proLong,
+            pro_short: proShort,
+            client_long: clientLong,
+            client_short: clientShort
+          })
+        });
+        const data = await res.json();
+
+        if (data.status === 'ok') {
+          msg.textContent = '✓ Positioning data saved!';
+          msg.className = 'status-msg success';
+          document.getElementById('input-pro-long').value = '';
+          document.getElementById('input-pro-short').value = '';
+          document.getElementById('input-client-long').value = '';
+          document.getElementById('input-client-short').value = '';
+          setTimeout(() => refreshSentiment(), 1000);
+        } else {
+          msg.textContent = '✗ Error: ' + (data.message || 'Unknown error');
+          msg.className = 'status-msg error';
+        }
       } catch (e) {
         msg.textContent = '✗ Error: ' + e.message;
         msg.className = 'status-msg error';
