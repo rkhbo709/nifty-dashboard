@@ -52,7 +52,7 @@ Format: STRATEGY|SCORE|REASONING
 Only return 5 lines, one per strategy."""
 
         message = llm_client.messages.create(
-            model="claude-opus-5-5",
+            model="claude-sonnet-5",
             max_tokens=300,
             messages=[{"role": "user", "content": prompt}]
         )
