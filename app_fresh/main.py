@@ -2219,7 +2219,35 @@ def analyze_market_data():
         position_lots = 2 if confidence > 80 else 1
         position_contracts = position_lots * NIFTY_LOT_SIZE
 
+        # For spreads, use the spread premium values
+        if spread_info.get("type") != "WAIT":
+            entry_premium = spread_info.get("sell_premium", 100)
+            stop_loss_premium = spread_info.get("sell_premium", 100) * 0.75
+            profit_target_premium = spread_info.get("sell_premium", 100) * 1.5
+        else:
+            entry_premium = 100
+            stop_loss_premium = 75
+            profit_target_premium = 150
+
+        # Calculate totals
+        loss_per_contract = entry_premium - stop_loss_premium
+        profit_per_contract = profit_target_premium - entry_premium
+        total_premium = entry_premium * position_contracts
+
         return {
+            # Old format for frontend compatibility
+            "entry_premium": entry_premium,
+            "stop_loss_premium": stop_loss_premium,
+            "profit_target_premium": profit_target_premium,
+            "position_size": position_lots,
+            "position_contracts": position_contracts,
+            "total_premium": total_premium,
+            "margin_required": total_premium * 0.5,
+            "max_loss_total": loss_per_contract * position_contracts,
+            "max_profit_total": profit_per_contract * position_contracts,
+            "risk_reward": round(profit_per_contract / loss_per_contract, 2) if loss_per_contract > 0 else 0,
+
+            # New AI format
             "spot_price": spot,
             "atm_strike": atm_strike,
             "confidence": confidence,
@@ -2232,8 +2260,6 @@ def analyze_market_data():
             "greeks_analysis": greeks_mix,
             "spread_strategy": spread_info,
             "position_management": position_management,
-            "position_size": position_lots,
-            "position_contracts": position_contracts,
             "recommendation": spread_info.get("type", "WAIT"),
             "market_signal": "BULLISH" if buying_pressure > 60 else "BEARISH" if selling_pressure > 60 else "NEUTRAL"
         }
