@@ -742,17 +742,23 @@
               <div id="profit-target" style="font-size: 20px; font-weight: 600; color: #22c55e;">-</div>
             </div>
           </div>
-          <div style="margin-top: 15px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+          <div style="margin-top: 15px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 15px;">
             <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
               <div style="font-size: 11px; color: #94a3b8;">Position Size</div>
               <div id="position-size" style="font-size: 18px; font-weight: 600; color: #a78bfa;">-</div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 5px;">(<span id="position-contracts">0</span> contracts)</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #60a5fa;">
+              <div style="font-size: 11px; color: #94a3b8;">Total Premium</div>
+              <div id="total-premium" style="font-size: 18px; font-weight: 600; color: #60a5fa;">₹-</div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 5px;" id="premium-per-contract">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #f59e0b;">
+              <div style="font-size: 11px; color: #94a3b8;">Margin Required</div>
+              <div id="margin-required" style="font-size: 18px; font-weight: 600; color: #f59e0b;">₹-</div>
             </div>
             <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
-              <div style="font-size: 11px; color: #94a3b8;">Risk Amount</div>
-              <div id="risk-amount" style="font-size: 18px; font-weight: 600; color: #f59e0b;">₹-</div>
-            </div>
-            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
-              <div style="font-size: 11px; color: #94a3b8;">Risk/Reward Ratio</div>
+              <div style="font-size: 11px; color: #94a3b8;">Risk/Reward</div>
               <div id="risk-reward" style="font-size: 18px; font-weight: 600; color: #60a5fa;">-</div>
             </div>
           </div>
@@ -2231,8 +2237,13 @@
         document.getElementById('entry-price').textContent = '₹' + data.entry_price.toFixed(2);
         document.getElementById('stop-loss').textContent = '₹' + data.stop_loss.toFixed(2);
         document.getElementById('profit-target').textContent = '₹' + data.profit_target.toFixed(2);
-        document.getElementById('position-size').textContent = data.position_size + ' contracts';
-        document.getElementById('risk-amount').textContent = '₹' + data.risk_amount.toFixed(0);
+
+        // Position sizing (1 lot = 65 contracts)
+        document.getElementById('position-size').textContent = data.position_size + ' lot' + (data.position_size !== 1 ? 's' : '');
+        document.getElementById('position-contracts').textContent = data.position_contracts;
+        document.getElementById('total-premium').textContent = '₹' + (data.total_premium || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
+        document.getElementById('premium-per-contract').textContent = '@₹' + (data.premium_per_contract || 0) + '/contract';
+        document.getElementById('margin-required').textContent = '₹' + (data.margin_required || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
         document.getElementById('risk-reward').textContent = data.reward_risk.toFixed(2) + ':1';
       } catch (e) {
         console.error('Error loading strategy:', e);

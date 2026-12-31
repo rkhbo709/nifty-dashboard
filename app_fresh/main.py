@@ -2179,6 +2179,23 @@ def analyze_market_data():
             action = "BUY"
             reason = f"Low IV with potential expansion opportunity"
 
+        # Calculate position size in LOTS (1 lot = 65 contracts for NIFTY options)
+        NIFTY_LOT_SIZE = 65
+
+        if confidence > 75:
+            position_lots = 2  # 2 lots = 130 contracts
+            premium_per_contract = 150  # Approx premium
+        elif confidence > 65:
+            position_lots = 1  # 1 lot = 65 contracts
+            premium_per_contract = 100
+        else:
+            position_lots = 0
+            premium_per_contract = 0
+
+        position_contracts = position_lots * NIFTY_LOT_SIZE
+        total_premium = position_contracts * premium_per_contract
+        margin_required = total_premium * 0.5  # ~50% margin for options
+
         return {
             "strategy": strategy,
             "action": action,
@@ -2188,8 +2205,12 @@ def analyze_market_data():
             "entry_price": spot,
             "stop_loss": spot - 100,
             "profit_target": spot + 150,
-            "position_size": 100 if confidence > 70 else 50,
-            "risk_amount": 1000,
+            "position_size": position_lots,  # In lots
+            "position_contracts": position_contracts,  # In contracts
+            "premium_per_contract": premium_per_contract,
+            "total_premium": total_premium,
+            "margin_required": margin_required,
+            "risk_amount": total_premium * 0.1,  # 10% of premium as risk
             "reward_risk": 1.5
         }
     except Exception as e:
