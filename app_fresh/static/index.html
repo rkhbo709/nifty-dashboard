@@ -1484,11 +1484,14 @@
     refreshNiftyChart();
     refreshOIChart();
     refreshFIIDII();
-    _doScanOptions();
-    _doScanStocks();
-    _doScanPremium();
+    loadOptionChain();
     loadTradeSettings();
     loadTrades();
+
+    // Initial scanner loads (with error handling)
+    setTimeout(() => { _doScanStocks().catch(e => console.error('Stock scan error:', e)); }, 100);
+    setTimeout(() => { _doScanOptions().catch(e => console.error('Options scan error:', e)); }, 200);
+    setTimeout(() => { _doScanPremium().catch(e => console.error('Premium scan error:', e)); }, 300);
 
     // Auto-fire loop: check every 30 seconds if auto-trading is enabled
     setInterval(async () => {
