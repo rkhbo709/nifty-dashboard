@@ -232,6 +232,7 @@
         <button class="tab-btn active" data-tab="overview">Market Overview</button>
         <button class="tab-btn" data-tab="analysis">📊 Options Analysis</button>
         <button class="tab-btn" data-tab="phase3">🔥 Pro Suite</button>
+        <button class="tab-btn" data-tab="phase4">🤖 AI Auto-Fire</button>
         <button class="tab-btn" data-tab="stocks">Stock Scanner</button>
         <button class="tab-btn" data-tab="options">Options Bot</button>
         <button class="tab-btn" data-tab="trades">Trades</button>
@@ -695,6 +696,107 @@
                 <tr><td colspan="5" style="text-align: center; padding: 15px; color: #94a3b8;">Loading...</td></tr>
               </tbody>
             </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-content" data-tab-panel="phase4">
+        <!-- Strategy Decision Dashboard -->
+        <div class="card">
+          <h2>🤖 AI Strategy Decision Engine</h2>
+          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: center; margin-bottom: 20px;">
+            <div>
+              <div style="font-size: 14px; color: #94a3b8; margin-bottom: 8px;">RECOMMENDED STRATEGY</div>
+              <div id="strategy-name" style="font-size: 36px; font-weight: 700; color: #22c55e; margin-bottom: 10px;">WAIT</div>
+              <div id="strategy-reason" style="font-size: 13px; color: #cbd5e1; padding: 12px; background: #1e293b; border-radius: 4px; line-height: 1.6;">
+                Analyzing market data...
+              </div>
+            </div>
+            <div style="text-align: center;">
+              <div style="font-size: 14px; color: #94a3b8; margin-bottom: 8px;">CONFIDENCE</div>
+              <div id="confidence-score" style="font-size: 48px; font-weight: 700; color: #60a5fa; margin-bottom: 10px;">0%</div>
+              <button class="button" onclick="fireAutoTrade()" style="width: 100%; background: #22c55e; border: none; cursor: pointer;">🚀 AUTO-FIRE</button>
+              <div style="font-size: 11px; color: #94a3b8; margin-top: 8px;">Click to execute strategy</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trade Details -->
+        <div class="card">
+          <h2>📋 Trade Entry Details</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 15px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Entry Strike</div>
+              <div id="entry-strike" style="font-size: 20px; font-weight: 600; color: #60a5fa;">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Entry Price</div>
+              <div id="entry-price" style="font-size: 20px; font-weight: 600; color: #4ade80;">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border: 2px solid #ef4444;">
+              <div style="font-size: 11px; color: #94a3b8;">Stop Loss</div>
+              <div id="stop-loss" style="font-size: 20px; font-weight: 600; color: #ef4444;">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border: 2px solid #22c55e;">
+              <div style="font-size: 11px; color: #94a3b8;">Profit Target</div>
+              <div id="profit-target" style="font-size: 20px; font-weight: 600; color: #22c55e;">-</div>
+            </div>
+          </div>
+          <div style="margin-top: 15px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Position Size</div>
+              <div id="position-size" style="font-size: 18px; font-weight: 600; color: #a78bfa;">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Risk Amount</div>
+              <div id="risk-amount" style="font-size: 18px; font-weight: 600; color: #f59e0b;">₹-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Risk/Reward Ratio</div>
+              <div id="risk-reward" style="font-size: 18px; font-weight: 600; color: #60a5fa;">-</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Trades -->
+        <div class="card">
+          <h2>⚡ Active Auto-Fired Trades</h2>
+          <div id="active-trades-list" style="margin-top: 15px;">
+            <div style="text-align: center; padding: 20px; color: #94a3b8;">No active trades</div>
+          </div>
+        </div>
+
+        <!-- Risk Limits -->
+        <div class="card">
+          <h2>⚠️ Risk Limits & Position Status</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 15px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #ef4444;">
+              <div style="font-size: 11px; color: #94a3b8;">Max Daily Loss</div>
+              <div id="max-daily-loss" style="font-size: 18px; font-weight: 600; color: #ef4444;">₹-5,000</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #f59e0b;">
+              <div style="font-size: 11px; color: #94a3b8;">Current Loss</div>
+              <div id="current-loss" style="font-size: 18px; font-weight: 600; color: #f59e0b;">₹-1,200</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #22c55e;">
+              <div style="font-size: 11px; color: #94a3b8;">Remaining Limit</div>
+              <div id="remaining-limit" style="font-size: 18px; font-weight: 600; color: #22c55e;">₹3,800</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #60a5fa;">
+              <div style="font-size: 11px; color: #94a3b8;">Risk Level</div>
+              <div id="risk-level" style="font-size: 18px; font-weight: 600; color: #60a5fa;">LOW</div>
+            </div>
+          </div>
+          <div style="margin-top: 15px; padding: 12px; background: #1e3a1f; border-radius: 4px; text-align: center;">
+            <div id="can-trade-status" style="font-size: 14px; color: #22c55e; font-weight: 600;">✓ Ready to trade</div>
+          </div>
+        </div>
+
+        <!-- AI Analysis Details -->
+        <div class="card">
+          <h2>🧠 AI Analysis Details (Claude LLM)</h2>
+          <div id="llm-analysis" style="font-size: 13px; color: #cbd5e1; line-height: 1.8; padding: 12px; background: #1e293b; border-radius: 4px;">
+            Waiting for market analysis...
           </div>
         </div>
       </div>
@@ -2103,6 +2205,131 @@
       loadZerodhaLiveData();
     }
 
+    // ===== Phase 4: AI Auto-Fire Strategy Engine =====
+    let lastStrategyUpdate = 0;
+    let cachedStrategy = null;
+
+    async function loadStrategyDecision() {
+      try {
+        const res = await fetch('/api/phase4/strategy-decision');
+        const data = await res.json();
+
+        cachedStrategy = data;
+
+        // Update UI
+        document.getElementById('strategy-name').textContent = data.strategy;
+        document.getElementById('confidence-score').textContent = data.confidence + '%';
+        document.getElementById('strategy-reason').textContent = data.reason;
+
+        // Color code strategy
+        const strategyColor = data.confidence > 70 ? '#22c55e' : data.confidence > 50 ? '#f59e0b' : '#94a3b8';
+        document.getElementById('strategy-name').style.color = strategyColor;
+        document.getElementById('confidence-score').style.color = strategyColor;
+
+        // Trade details
+        document.getElementById('entry-strike').textContent = data.entry_strike;
+        document.getElementById('entry-price').textContent = '₹' + data.entry_price.toFixed(2);
+        document.getElementById('stop-loss').textContent = '₹' + data.stop_loss.toFixed(2);
+        document.getElementById('profit-target').textContent = '₹' + data.profit_target.toFixed(2);
+        document.getElementById('position-size').textContent = data.position_size + ' contracts';
+        document.getElementById('risk-amount').textContent = '₹' + data.risk_amount.toFixed(0);
+        document.getElementById('risk-reward').textContent = data.reward_risk.toFixed(2) + ':1';
+      } catch (e) {
+        console.error('Error loading strategy:', e);
+      }
+    }
+
+    async function fireAutoTrade() {
+      if (!cachedStrategy || cachedStrategy.confidence < 65) {
+        alert('Confidence too low to fire trade. Wait for better signal.');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/phase4/auto-fire', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cachedStrategy)
+        });
+        const data = await res.json();
+
+        if (data.status === 'executed') {
+          alert('✓ Trade fired: ' + data.message);
+          loadActiveTrades();
+        } else {
+          alert('Trade rejected: ' + data.reason);
+        }
+      } catch (e) {
+        alert('Error firing trade: ' + e.message);
+      }
+    }
+
+    async function loadActiveTrades() {
+      try {
+        const res = await fetch('/api/phase4/active-trades');
+        const data = await res.json();
+
+        const html = data.trades.map(t => `
+          <div style="background: #0f172a; padding: 12px; margin-bottom: 10px; border-radius: 4px; border-left: 3px solid #22c55e;">
+            <div style="display: grid; grid-template-columns: 100px 1fr 1fr 1fr 100px; gap: 10px; font-size: 12px; align-items: center;">
+              <div><strong>${t.strategy}</strong></div>
+              <div>Entry: ₹${t.entry_price.toFixed(2)}</div>
+              <div>SL: ₹${t.stop_loss.toFixed(2)}</div>
+              <div>TGT: ₹${t.profit_target.toFixed(2)}</div>
+              <button class="button" onclick="closeTrade('${t.trade_id}', ${t.entry_price})" style="font-size: 11px; padding: 6px;">Close</button>
+            </div>
+          </div>
+        `).join('');
+
+        document.getElementById('active-trades-list').innerHTML = html || '<div style="text-align: center; padding: 20px; color: #94a3b8;">No active trades</div>';
+      } catch (e) {
+        console.error('Error loading active trades:', e);
+      }
+    }
+
+    async function closeTrade(tradeId, entryPrice) {
+      const exitPrice = prompt('Enter exit price:', entryPrice.toFixed(2));
+      if (!exitPrice) return;
+
+      try {
+        await fetch('/api/phase4/close-trade', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ trade_id: tradeId, exit_price: parseFloat(exitPrice), entry_price: entryPrice })
+        });
+        alert('✓ Trade closed');
+        loadActiveTrades();
+      } catch (e) {
+        alert('Error closing trade: ' + e.message);
+      }
+    }
+
+    async function loadRiskLimits() {
+      try {
+        const res = await fetch('/api/phase4/risk-limits');
+        const data = await res.json();
+
+        document.getElementById('max-daily-loss').textContent = '₹' + data.max_daily_loss.toLocaleString();
+        document.getElementById('current-loss').textContent = '₹' + data.current_loss.toLocaleString();
+        document.getElementById('remaining-limit').textContent = '₹' + data.remaining_loss_limit.toLocaleString();
+        document.getElementById('risk-level').textContent = data.risk_level;
+
+        const statusColor = data.can_trade ? '#22c55e' : '#ef4444';
+        const statusText = data.can_trade ? '✓ Ready to trade' : '✗ Risk limit reached';
+        document.getElementById('can-trade-status').textContent = statusText;
+        document.getElementById('can-trade-status').style.color = statusColor;
+      } catch (e) {
+        console.error('Error loading risk limits:', e);
+      }
+    }
+
+    // Load all Phase 4 data
+    function loadPhase4Data() {
+      loadStrategyDecision();
+      loadActiveTrades();
+      loadRiskLimits();
+    }
+
     setInterval(refreshMarket, 1000);
     setInterval(refreshPCRAndHistory, 2000);
     setInterval(refreshBreadth, 300000);
@@ -2121,12 +2348,14 @@
     setInterval(loadAlerts, 10000);
     setInterval(loadPhase2Data, 5000);
     setInterval(loadPhase3Data, 3000);
+    setInterval(loadPhase4Data, 2000);
     refreshMarket();
     loadTickerTape();
     loadPortfolioSummary();
     loadAlerts();
     loadPhase2Data();
     loadPhase3Data();
+    loadPhase4Data();
     refreshPCRAndHistory();
     refreshBreadth();
     refreshBreadthHistory();

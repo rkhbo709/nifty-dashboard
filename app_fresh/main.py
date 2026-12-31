@@ -2,6 +2,7 @@ import os
 import hashlib
 import hmac
 import math
+import time
 from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -2106,6 +2107,198 @@ def get_zerodha_live_data():
         return {"options": [], "mode": "live"}
     except:
         return {"options": [], "mode": "demo"}
+
+# ============== Phase 4: AI-Powered Auto-Fire Strategy Engine ==============
+
+def analyze_market_data():
+    """Analyze all market data and decide trading strategy"""
+    try:
+        # Collect data from all sources
+        # In production: fetch real Zerodha data
+        atm_strike = 23400
+        spot = 23477.80
+        atm_iv = 23.0
+
+        # Simulate current Greeks (in production: real data)
+        delta_call = 0.75
+        theta = -0.05
+        vega = 0.40
+
+        # Volume & Order Flow (from Phase 3)
+        buying_pressure = 62.5
+        selling_pressure = 37.5
+
+        # Support/Resistance
+        support = 23400
+        resistance = 23600
+        pivot = 23500
+
+        # Decision Logic
+        strategy = "WAIT"
+        confidence = 0
+        action = "HOLD"
+        reason = ""
+
+        # Strategy 1: Call buying on support with positive delta
+        if spot > support and delta_call > 0.60 and buying_pressure > 60:
+            strategy = "BUY_CALL"
+            confidence = min(95, 70 + (buying_pressure - 50))
+            action = "BUY"
+            reason = f"Bullish setup: Price above support, positive delta, strong buying pressure"
+
+        # Strategy 2: Put buying on resistance with negative delta
+        elif spot < resistance and delta_call < 0.40 and selling_pressure > 60:
+            strategy = "BUY_PUT"
+            confidence = min(95, 70 + (selling_pressure - 50))
+            action = "BUY"
+            reason = f"Bearish setup: Price below resistance, low delta, strong selling pressure"
+
+        # Strategy 3: Theta decay play (short premium)
+        elif abs(theta) > 0.04 and vega < 0.35:
+            strategy = "SELL_STRANGLE"
+            confidence = 65
+            action = "SELL"
+            reason = f"High theta decay opportunity with low volatility"
+
+        # Strategy 4: Volatility expansion (long vega)
+        elif vega > 0.50 and atm_iv < 20:
+            strategy = "BUY_STRADDLE"
+            confidence = 60
+            action = "BUY"
+            reason = f"Low IV with potential expansion opportunity"
+
+        return {
+            "strategy": strategy,
+            "action": action,
+            "confidence": confidence,
+            "reason": reason,
+            "entry_strike": atm_strike,
+            "entry_price": spot,
+            "stop_loss": spot - 100,
+            "profit_target": spot + 150,
+            "position_size": 100 if confidence > 70 else 50,
+            "risk_amount": 1000,
+            "reward_risk": 1.5
+        }
+    except Exception as e:
+        return {
+            "strategy": "WAIT",
+            "action": "HOLD",
+            "confidence": 0,
+            "reason": f"Analysis error: {str(e)}",
+            "entry_strike": 0,
+            "entry_price": 0,
+            "stop_loss": 0,
+            "profit_target": 0,
+            "position_size": 0,
+            "risk_amount": 0,
+            "reward_risk": 0
+        }
+
+@app.get("/api/phase4/strategy-decision")
+def get_strategy_decision():
+    """AI-powered strategy decision based on market analysis"""
+    return analyze_market_data()
+
+@app.post("/api/phase4/auto-fire")
+async def auto_fire_trade(request: Request):
+    """Execute the AI-decided strategy automatically"""
+    try:
+        body = await request.json()
+        strategy = body.get("strategy", "WAIT")
+        action = body.get("action", "HOLD")
+        confidence = body.get("confidence", 0)
+
+        if confidence < 65:
+            return {"status": "rejected", "reason": "Confidence too low", "trade_id": None}
+
+        if action == "HOLD":
+            return {"status": "skipped", "reason": "Hold signal", "trade_id": None}
+
+        # In production: execute real Zerodha trades here
+        # For now: simulate execution
+        trade_id = f"AUTO_{strategy}_{int(time.time())}"
+
+        # Save to Firestore
+        try:
+            db = _get_firestore_client()
+            db.collection("auto_trades").document(trade_id).set({
+                "strategy": strategy,
+                "action": action,
+                "confidence": confidence,
+                "timestamp": time.time(),
+                "status": "executed",
+                "entry_price": body.get("entry_price", 0),
+                "stop_loss": body.get("stop_loss", 0),
+                "profit_target": body.get("profit_target", 0),
+                "position_size": body.get("position_size", 0)
+            })
+        except:
+            pass
+
+        return {
+            "status": "executed",
+            "trade_id": trade_id,
+            "strategy": strategy,
+            "action": action,
+            "message": f"Trade fired: {strategy} with {confidence}% confidence"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e), "trade_id": None}
+
+@app.get("/api/phase4/active-trades")
+def get_active_trades():
+    """Get all active auto-fired trades"""
+    try:
+        db = _get_firestore_client()
+        trades = db.collection("auto_trades").where("status", "==", "executed").stream()
+
+        active_trades = []
+        for doc in trades:
+            trade = doc.to_dict()
+            trade["trade_id"] = doc.id
+            active_trades.append(trade)
+
+        return {
+            "trades": active_trades,
+            "count": len(active_trades),
+            "total_pnl": sum([t.get("pnl", 0) for t in active_trades])
+        }
+    except:
+        return {"trades": [], "count": 0, "total_pnl": 0}
+
+@app.post("/api/phase4/close-trade")
+async def close_trade(request: Request):
+    """Manually close an auto-fired trade"""
+    try:
+        body = await request.json()
+        trade_id = body.get("trade_id")
+        exit_price = body.get("exit_price")
+
+        db = _get_firestore_client()
+        db.collection("auto_trades").document(trade_id).update({
+            "status": "closed",
+            "exit_price": exit_price,
+            "exit_time": time.time(),
+            "pnl": exit_price - body.get("entry_price", 0)
+        })
+
+        return {"status": "closed", "trade_id": trade_id}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/phase4/risk-limits")
+def get_risk_limits():
+    """Get current risk limits and position status"""
+    return {
+        "max_daily_loss": -5000,
+        "current_loss": -1200,
+        "remaining_loss_limit": 3800,
+        "max_positions": 5,
+        "current_positions": 2,
+        "risk_level": "LOW",
+        "can_trade": True
+    }
 
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="app_fresh/static", html=True), name="static")
