@@ -1742,7 +1742,17 @@ def get_gainers_losers():
         losers = nse.get_top_losers()[:5]
         return {"gainers": gainers, "losers": losers, "mode": "live"}
     except:
-        return {"gainers": [], "losers": [], "mode": "demo", "message": "Using demo data"}
+        return {
+            "gainers": [
+                {"symbol": "RELIANCE", "price": 3250.50, "change": 2.5, "pct": 0.77},
+                {"symbol": "TCS", "price": 3680.00, "change": 1.8, "pct": 0.49}
+            ],
+            "losers": [
+                {"symbol": "INFY", "price": 2450.00, "change": -1.2, "pct": -0.49},
+                {"symbol": "WIPRO", "price": 410.50, "change": -0.8, "pct": -0.19}
+            ],
+            "mode": "demo"
+        }
 
 @app.get("/api/portfolio/summary")
 def get_portfolio_summary():

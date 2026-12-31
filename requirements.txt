@@ -1,10 +1,10 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
-kiteconnect==4.2.0
-requests==2.34.2
-google-cloud-firestore==2.19.0
-itsdangerous==2.2.0
 pydantic==2.10.4
 python-multipart==0.0.20
+kiteconnect==4.2.0
+requests==2.34.2
+itsdangerous==2.2.0
 tzdata==2025.2
-anthropic==0.120.0
+pytz==2025.2
+google-cloud-firestore==2.19.0
