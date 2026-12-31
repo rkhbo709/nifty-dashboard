@@ -57,7 +57,11 @@ Only return 5 lines, one per strategy."""
             messages=[{"role": "user", "content": prompt}]
         )
 
-        response_text = message.content[0].text
+        # Handle extended thinking - filter for text blocks
+        response_text = next((block.text for block in message.content if hasattr(block, 'text')), None)
+        if not response_text:
+            return None
+
         strategies = {}
 
         for line in response_text.strip().split('\n'):
