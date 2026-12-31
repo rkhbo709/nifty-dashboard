@@ -9,8 +9,70 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, JSONResponse
 import asyncio
 from scipy.stats import norm
+from anthropic import Anthropic
 
 app = FastAPI()
+
+# Claude LLM client for strategy analysis
+llm_client = None
+try:
+    llm_client = Anthropic()
+except:
+    pass
+
+def analyze_strategies_with_llm(spot, buying_pressure, selling_pressure, confidence, greeks):
+    """Use Claude LLM to analyze and score strategies"""
+    if not llm_client:
+        return None  # Fallback to rules if LLM not available
+
+    try:
+        prompt = f"""Analyze these market conditions and score trading strategies:
+
+Market Data:
+- Spot Price: {spot}
+- Buying Pressure: {buying_pressure}%
+- Selling Pressure: {selling_pressure}%
+- Confidence: {confidence}%
+- Greeks: Delta {greeks['delta']}, Theta {greeks['theta']}, Vega {greeks['vega']}, Gamma {greeks['gamma']}
+
+Rate these strategies (0-100 score) with 1-line reasoning:
+1. SELL_PUT_SPREAD (bullish - sell put, buy lower put)
+2. SELL_CALL_SPREAD (bearish - sell call, buy higher call)
+3. BUY_CALL (bullish - buy call)
+4. BUY_PUT (bearish - buy put)
+5. WAIT (neutral - no trade)
+
+Format: STRATEGY|SCORE|REASONING
+Only return 5 lines, one per strategy."""
+
+        message = llm_client.messages.create(
+            model="claude-opus-5-5",
+            max_tokens=300,
+            messages=[{"role": "user", "content": prompt}]
+        )
+
+        response_text = message.content[0].text
+        strategies = {}
+
+        for line in response_text.strip().split('\n'):
+            if '|' in line:
+                parts = line.split('|')
+                if len(parts) >= 3:
+                    strategy_name = parts[0].strip()
+                    try:
+                        score = int(parts[1].strip())
+                    except:
+                        score = 0
+                    reasoning = parts[2].strip()
+                    strategies[strategy_name] = {
+                        "score": score,
+                        "reasoning": reasoning
+                    }
+
+        return strategies
+    except Exception as e:
+        print(f"LLM Analysis error: {str(e)}")
+        return None
 
 def calculate_greeks(spot, strike, ttm, rate, sigma, option_type="CE"):
     """Calculate Greeks (Delta, Gamma, Theta, Vega, IV) using Black-Scholes"""
@@ -2150,6 +2212,13 @@ def select_spread_strategy(spot, buying_pressure, selling_pressure, confidence, 
     if buying_pressure > 60 and selling_pressure < 50:
         sell_strike = round(spot / 100) * 100 - 100  # 25200
         buy_strike = sell_strike - 100  # 25100
+
+        # Correct margin calculation for spreads
+        # Max loss = strike difference (not premium)
+        strike_diff = sell_strike - buy_strike  # 100
+        NIFTY_LOT_SIZE = 65
+        max_loss_per_lot = strike_diff * NIFTY_LOT_SIZE  # 100 × 65 = 6,500
+
         return {
             "type": "SELL_PUT_SPREAD",
             "direction": "BULLISH",
@@ -2157,9 +2226,10 @@ def select_spread_strategy(spot, buying_pressure, selling_pressure, confidence, 
             "buy_strike": buy_strike,
             "sell_premium": 50,
             "buy_premium": 30,
-            "net_credit": 20,
-            "max_loss": 65,
-            "max_profit": 20,
+            "net_credit": 20,  # What you collect
+            "net_credit_total": 20 * NIFTY_LOT_SIZE,  # 1,300
+            "max_loss_per_lot": max_loss_per_lot,  # 6,500 (the width of spread)
+            "max_profit": 20,  # Limited to net credit
             "greeks_favorable": greeks_mix["total_score"] > 50,
             "reason": f"Bullish setup: Strong buying pressure, Theta favorable"
         }
@@ -2168,6 +2238,12 @@ def select_spread_strategy(spot, buying_pressure, selling_pressure, confidence, 
     elif selling_pressure > 60 and buying_pressure < 50:
         sell_strike = round(spot / 100) * 100 + 100  # 25400
         buy_strike = sell_strike + 100  # 25500
+
+        # Correct margin calculation for spreads
+        strike_diff = buy_strike - sell_strike  # 100
+        NIFTY_LOT_SIZE = 65
+        max_loss_per_lot = strike_diff * NIFTY_LOT_SIZE  # 100 × 65 = 6,500
+
         return {
             "type": "SELL_CALL_SPREAD",
             "direction": "BEARISH",
@@ -2175,9 +2251,10 @@ def select_spread_strategy(spot, buying_pressure, selling_pressure, confidence, 
             "buy_strike": buy_strike,
             "sell_premium": 80,
             "buy_premium": 50,
-            "net_credit": 30,
-            "max_loss": 70,
-            "max_profit": 30,
+            "net_credit": 30,  # What you collect
+            "net_credit_total": 30 * NIFTY_LOT_SIZE,  # 1,950
+            "max_loss_per_lot": max_loss_per_lot,  # 6,500 (the width of spread)
+            "max_profit": 30,  # Limited to net credit
             "greeks_favorable": greeks_mix["total_score"] > 50,
             "reason": f"Bearish setup: Strong selling pressure, Theta favorable"
         }
@@ -2282,6 +2359,114 @@ def analyze_market_data():
 def get_strategy_decision():
     """AI-powered strategy decision based on market analysis"""
     return analyze_market_data()
+
+@app.get("/api/phase4/strategy-analysis")
+def get_strategy_analysis():
+    """Full strategy analysis with LLM reasoning - shows all strategies scored and decision table"""
+    try:
+        spot = get_live_nifty_price()
+
+        # Greeks
+        delta = 0.75
+        theta = 0.08
+        vega = -0.35
+        gamma = -0.002
+
+        buying_pressure = 62.5
+        selling_pressure = 37.5
+        confidence = min(95, 70 + (buying_pressure - 50))
+
+        # Get LLM analysis
+        llm_strategies = analyze_strategies_with_llm(spot, buying_pressure, selling_pressure, confidence, {
+            "delta": delta,
+            "theta": theta,
+            "vega": vega,
+            "gamma": gamma
+        })
+
+        # Build decision table
+        strategies_table = []
+
+        if llm_strategies:
+            # LLM provided scores
+            for strategy_name, data in llm_strategies.items():
+                strategies_table.append({
+                    "strategy": strategy_name,
+                    "score": data["score"],
+                    "confidence": confidence,
+                    "greeks_match": "✅" if data["score"] > 70 else "❌",
+                    "buying_pressure": buying_pressure,
+                    "selling_pressure": selling_pressure,
+                    "decision": "✅ SELECTED" if data["score"] == max([d["score"] for d in llm_strategies.values()]) else "❌ REJECTED",
+                    "reasoning": data["reasoning"]
+                })
+        else:
+            # Fallback to rule-based scoring
+            strategies_table = [
+                {
+                    "strategy": "SELL_PUT_SPREAD",
+                    "score": 85 if buying_pressure > 60 else 40,
+                    "confidence": confidence,
+                    "greeks_match": "✅" if theta > 0 else "❌",
+                    "buying_pressure": buying_pressure,
+                    "selling_pressure": selling_pressure,
+                    "decision": "✅ SELECTED" if buying_pressure > 60 and confidence > 70 else "❌ REJECTED",
+                    "reasoning": "Bullish setup with positive theta decay"
+                },
+                {
+                    "strategy": "SELL_CALL_SPREAD",
+                    "score": 45,
+                    "confidence": confidence,
+                    "greeks_match": "❌",
+                    "buying_pressure": buying_pressure,
+                    "selling_pressure": selling_pressure,
+                    "decision": "❌ REJECTED",
+                    "reasoning": "Bearish conditions not met"
+                },
+                {
+                    "strategy": "BUY_CALL",
+                    "score": 30,
+                    "confidence": confidence,
+                    "greeks_match": "❌",
+                    "buying_pressure": buying_pressure,
+                    "selling_pressure": selling_pressure,
+                    "decision": "❌ REJECTED",
+                    "reasoning": "IV too low for buying premium"
+                },
+                {
+                    "strategy": "BUY_PUT",
+                    "score": 25,
+                    "confidence": confidence,
+                    "greeks_match": "❌",
+                    "buying_pressure": buying_pressure,
+                    "selling_pressure": selling_pressure,
+                    "decision": "❌ REJECTED",
+                    "reasoning": "No bearish pressure detected"
+                },
+                {
+                    "strategy": "WAIT",
+                    "score": 0,
+                    "confidence": confidence,
+                    "greeks_match": "⚠️",
+                    "buying_pressure": buying_pressure,
+                    "selling_pressure": selling_pressure,
+                    "decision": "❌ REJECTED",
+                    "reasoning": "Strong directional bias exists"
+                }
+            ]
+
+        return {
+            "spot_price": spot,
+            "strategies_table": strategies_table,
+            "top_strategy": max(strategies_table, key=lambda x: x["score"]),
+            "llm_enabled": llm_strategies is not None
+        }
+    except Exception as e:
+        return {
+            "error": str(e),
+            "strategies_table": [],
+            "llm_enabled": False
+        }
 
 @app.post("/api/phase4/auto-fire")
 async def auto_fire_trade(request: Request):
