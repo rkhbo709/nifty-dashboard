@@ -2196,22 +2196,31 @@ def analyze_market_data():
         total_premium = position_contracts * premium_per_contract
         margin_required = total_premium * 0.5  # ~50% margin for options
 
+        # Stop Loss & Profit Target in PREMIUM (not price)
+        entry_premium = premium_per_contract  # Premium paid
+        stop_loss_premium = round(entry_premium * 0.75, 2)  # 25% loss on premium
+        profit_target_premium = round(entry_premium * 1.5, 2)  # 50% gain on premium
+
         return {
             "strategy": strategy,
             "action": action,
             "confidence": confidence,
             "reason": reason,
             "entry_strike": atm_strike,
-            "entry_price": spot,
-            "stop_loss": spot - 100,
-            "profit_target": spot + 150,
+            "entry_spot_price": spot,
+            "entry_premium": entry_premium,
+            "stop_loss_premium": stop_loss_premium,
+            "profit_target_premium": profit_target_premium,
             "position_size": position_lots,  # In lots
             "position_contracts": position_contracts,  # In contracts
             "premium_per_contract": premium_per_contract,
             "total_premium": total_premium,
             "margin_required": margin_required,
-            "risk_amount": total_premium * 0.1,  # 10% of premium as risk
-            "reward_risk": 1.5
+            "max_loss_per_lot": (entry_premium - stop_loss_premium) * NIFTY_LOT_SIZE,
+            "max_profit_per_lot": (profit_target_premium - entry_premium) * NIFTY_LOT_SIZE,
+            "risk_amount": (entry_premium - stop_loss_premium) * position_contracts,
+            "reward_amount": (profit_target_premium - entry_premium) * position_contracts,
+            "reward_risk": round((profit_target_premium - entry_premium) / (entry_premium - stop_loss_premium), 2)
         }
     except Exception as e:
         return {

@@ -726,20 +726,23 @@
           <h2>📋 Trade Entry Details</h2>
           <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 15px;">
             <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
-              <div style="font-size: 11px; color: #94a3b8;">Entry Strike</div>
+              <div style="font-size: 11px; color: #94a3b8;">Strike Price</div>
               <div id="entry-strike" style="font-size: 20px; font-weight: 600; color: #60a5fa;">-</div>
             </div>
-            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
-              <div style="font-size: 11px; color: #94a3b8;">Entry Price</div>
-              <div id="entry-price" style="font-size: 20px; font-weight: 600; color: #4ade80;">-</div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #4ade80;">
+              <div style="font-size: 11px; color: #94a3b8;">Entry Premium</div>
+              <div id="entry-premium" style="font-size: 20px; font-weight: 600; color: #4ade80;">-</div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 3px;">Total: ₹<span id="total-premium-display">0</span></div>
             </div>
             <div style="background: #0f172a; padding: 12px; border-radius: 6px; border: 2px solid #ef4444;">
-              <div style="font-size: 11px; color: #94a3b8;">Stop Loss</div>
-              <div id="stop-loss" style="font-size: 20px; font-weight: 600; color: #ef4444;">-</div>
+              <div style="font-size: 11px; color: #94a3b8;">Stop Loss (Premium)</div>
+              <div id="stop-loss-premium" style="font-size: 20px; font-weight: 600; color: #ef4444;">-</div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 3px;">Max Loss: ₹<span id="max-loss">0</span></div>
             </div>
             <div style="background: #0f172a; padding: 12px; border-radius: 6px; border: 2px solid #22c55e;">
-              <div style="font-size: 11px; color: #94a3b8;">Profit Target</div>
-              <div id="profit-target" style="font-size: 20px; font-weight: 600; color: #22c55e;">-</div>
+              <div style="font-size: 11px; color: #94a3b8;">Profit Target (Premium)</div>
+              <div id="profit-target-premium" style="font-size: 20px; font-weight: 600; color: #22c55e;">-</div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 3px;">Max Profit: ₹<span id="max-profit">0</span></div>
             </div>
           </div>
           <div style="margin-top: 15px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 15px;">
@@ -2232,11 +2235,16 @@
         document.getElementById('strategy-name').style.color = strategyColor;
         document.getElementById('confidence-score').style.color = strategyColor;
 
-        // Trade details
+        // Trade details - PREMIUM based (not price based)
         document.getElementById('entry-strike').textContent = data.entry_strike;
-        document.getElementById('entry-price').textContent = '₹' + data.entry_price.toFixed(2);
-        document.getElementById('stop-loss').textContent = '₹' + data.stop_loss.toFixed(2);
-        document.getElementById('profit-target').textContent = '₹' + data.profit_target.toFixed(2);
+        document.getElementById('entry-premium').textContent = '₹' + (data.entry_premium || 0).toFixed(2);
+        document.getElementById('stop-loss-premium').textContent = '₹' + (data.stop_loss_premium || 0).toFixed(2);
+        document.getElementById('profit-target-premium').textContent = '₹' + (data.profit_target_premium || 0).toFixed(2);
+
+        // Max loss/profit
+        document.getElementById('total-premium-display').textContent = (data.total_premium || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
+        document.getElementById('max-loss').textContent = (data.max_loss_per_lot || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
+        document.getElementById('max-profit').textContent = (data.max_profit_per_lot || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
 
         // Position sizing (1 lot = 65 contracts)
         document.getElementById('position-size').textContent = data.position_size + ' lot' + (data.position_size !== 1 ? 's' : '');
