@@ -1287,8 +1287,24 @@
       try {
         const res = await fetch('/api/trades/auto-fire', { method: 'POST', body: JSON.stringify({}) });
         const data = await res.json();
+        const autoMsg = document.getElementById('auto-trading-msg');
+
+        if (data.debug) {
+          const dbg = data.debug;
+          let debugText = `Candidates: ${dbg.candidates_found}`;
+          if (dbg.premiums_in_range) {
+            const inRangeCount = Object.keys(dbg.premiums_in_range).length;
+            debugText += ` | In range (60-100): ${inRangeCount}`;
+          }
+          debugText += ` | Fired: ${data.fired_count}`;
+          autoMsg.textContent = debugText;
+          autoMsg.className = 'status-msg ' + (data.fired_count > 0 ? 'success' : 'info');
+        }
+
         if (data.fired_count > 0) {
-          console.log('Auto-fired ' + data.fired_count + ' trades: ' + (data.fired_symbols || []).join(', '));
+          console.log('✓ Auto-fired ' + data.fired_count + ' trades: ' + (data.fired_symbols || []).join(', '));
+        } else {
+          console.log('Auto-fire check: ' + (data.message || 'No candidates met criteria'));
         }
       } catch (e) {
         console.error('Auto-fire error:', e.message);

@@ -1369,9 +1369,11 @@ async def auto_fire_trades(request: Request):
             all_quotes.update(kite_client.quote(batch))
 
         candidates = []
+        all_premiums = {}
         for inst in selected_instruments:
             sym = f"NFO:{inst['tradingsymbol']}"
             ltp = all_quotes.get(sym, {}).get("last_price", 0)
+            all_premiums[inst['tradingsymbol']] = ltp
             if 60 <= ltp <= 100:
                 candidates.append(inst)
 
@@ -1382,7 +1384,7 @@ async def auto_fire_trades(request: Request):
         market_open = datetime.combine(today, dtime(9, 15))
 
         if now < market_open:
-            return {"status": "ok", "message": "Market not open yet", "fired_count": 0}
+            return {"status": "ok", "message": f"Market not open yet (current time: {now.strftime('%H:%M:%S')})", "fired_count": 0, "debug": {"premiums": all_premiums}}
 
         fired_trades = []
         for inst in candidates:
@@ -1473,7 +1475,14 @@ async def auto_fire_trades(request: Request):
             "status": "ok",
             "message": f"Auto-fired {len(fired_trades)} trades",
             "fired_count": len(fired_trades),
-            "fired_symbols": fired_trades
+            "fired_symbols": fired_trades,
+            "debug": {
+                "candidates_found": len(candidates),
+                "premiums_in_range": {k: v for k, v in all_premiums.items() if 60 <= v <= 100},
+                "auto_trading_enabled": settings.get("auto_trading", False),
+                "open_trades": _count_open_trades(),
+                "max_concurrent": settings["max_concurrent_trades"]
+            }
         }
     except Exception as e:
         return {"status": "error", "message": str(e)}
