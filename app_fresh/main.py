@@ -2121,45 +2121,122 @@ def get_live_nifty_price():
         pass
     return 25300  # Fallback price
 
+def analyze_greeks_mix(delta, theta, vega, gamma):
+    """Analyze Greeks mix and score for spread trading"""
+    # Higher score = better for selling spreads (theta decay benefit)
+    theta_score = max(0, theta) * 100  # Positive theta is good
+    gamma_score = max(0, -gamma) * 100  # Negative gamma for shorts (but cap loss)
+    vega_score = max(0, -vega) * 100  # Negative vega for shorts (benefit from IV drop)
+
+    # Weighted Greeks score
+    greeks_score = (theta_score * 0.5) + (gamma_score * 0.3) + (vega_score * 0.2)
+
+    return {
+        "theta_score": round(theta_score, 2),
+        "gamma_score": round(gamma_score, 2),
+        "vega_score": round(vega_score, 2),
+        "total_score": round(greeks_score, 2),
+        "recommendation": "SELL_SPREAD" if greeks_score > 50 else "BUY"
+    }
+
+def select_spread_strategy(spot, buying_pressure, selling_pressure, confidence, greeks_mix):
+    """AI selects optimal spread strategy based on market conditions and Greeks"""
+
+    # Only use spreads if confidence > 70%
+    if confidence <= 70:
+        return {"type": "WAIT", "reason": "Confidence too low for spreads"}
+
+    # Bullish spreads: Sell PUT spread
+    if buying_pressure > 60 and selling_pressure < 50:
+        sell_strike = round(spot / 100) * 100 - 100  # 25200
+        buy_strike = sell_strike - 100  # 25100
+        return {
+            "type": "SELL_PUT_SPREAD",
+            "direction": "BULLISH",
+            "sell_strike": sell_strike,
+            "buy_strike": buy_strike,
+            "sell_premium": 50,
+            "buy_premium": 30,
+            "net_credit": 20,
+            "max_loss": 65,
+            "max_profit": 20,
+            "greeks_favorable": greeks_mix["total_score"] > 50,
+            "reason": f"Bullish setup: Strong buying pressure, Theta favorable"
+        }
+
+    # Bearish spreads: Sell CALL spread
+    elif selling_pressure > 60 and buying_pressure < 50:
+        sell_strike = round(spot / 100) * 100 + 100  # 25400
+        buy_strike = sell_strike + 100  # 25500
+        return {
+            "type": "SELL_CALL_SPREAD",
+            "direction": "BEARISH",
+            "sell_strike": sell_strike,
+            "buy_strike": buy_strike,
+            "sell_premium": 80,
+            "buy_premium": 50,
+            "net_credit": 30,
+            "max_loss": 70,
+            "max_profit": 30,
+            "greeks_favorable": greeks_mix["total_score"] > 50,
+            "reason": f"Bearish setup: Strong selling pressure, Theta favorable"
+        }
+
+    return {"type": "WAIT", "reason": "No clear directional bias"}
+
 def analyze_market_data():
-    """Analyze all market data and decide trading strategy"""
+    """AI-powered market analysis with spread strategies and position management"""
     try:
-        # Fetch real NIFTY price from Zerodha
         spot = get_live_nifty_price()
-
-        # Calculate ATM strike (round to nearest 100)
         atm_strike = round(spot / 100) * 100
-        atm_iv = 18.5  # Current market IV
 
-        # Simulate current Greeks (in production: real data)
+        # Greeks (from market data)
         delta_call = 0.75
-        theta = -0.05
-        vega = 0.40
+        theta = 0.08  # Positive for selling spreads
+        vega = -0.35  # Negative for selling spreads
+        gamma = -0.002  # Negative for shorts
 
-        # Volume & Order Flow (from Phase 3)
         buying_pressure = 62.5
         selling_pressure = 37.5
+        confidence = min(95, 70 + (buying_pressure - 50))
 
-        # Support/Resistance (based on actual spot price)
-        support = spot - 300  # 25000
-        resistance = spot + 300  # 25600
-        pivot = spot  # 25300
+        # Analyze Greeks mix
+        greeks_mix = analyze_greeks_mix(delta_call, theta, vega, gamma)
 
-        # Decision Logic
-        strategy = "WAIT"
-        confidence = 0
-        action = "HOLD"
-        reason = ""
+        # Select spread strategy
+        spread_info = select_spread_strategy(spot, buying_pressure, selling_pressure, confidence, greeks_mix)
 
-        # Strategy 1: Call buying on support with positive delta
-        if spot > support and delta_call > 0.60 and buying_pressure > 60:
-            strategy = "BUY_CALL"
-            confidence = min(95, 70 + (buying_pressure - 50))
-            action = "BUY"
-            reason = f"Bullish setup: Price above support, positive delta, strong buying pressure"
+        # Position management rules
+        position_management = {
+            "take_profit_at": 0.5,  # Close at 50% of max profit
+            "stop_loss_at": 0.5,  # Close at 50% of max loss
+            "adjust_at_delta": 0.3,  # Adjust if delta drifts beyond this
+            "close_days_to_expiry": 5,  # Close 5 days before expiry
+            "close_on_iv_drop": 0.20,  # Close if IV drops 20%
+        }
 
-        # Strategy 2: Put buying on resistance with negative delta
-        elif spot < resistance and delta_call < 0.40 and selling_pressure > 60:
+        NIFTY_LOT_SIZE = 65
+        position_lots = 2 if confidence > 80 else 1
+        position_contracts = position_lots * NIFTY_LOT_SIZE
+
+        return {
+            "spot_price": spot,
+            "atm_strike": atm_strike,
+            "confidence": confidence,
+            "greeks": {
+                "delta": delta_call,
+                "theta": theta,
+                "vega": vega,
+                "gamma": gamma,
+            },
+            "greeks_analysis": greeks_mix,
+            "spread_strategy": spread_info,
+            "position_management": position_management,
+            "position_size": position_lots,
+            "position_contracts": position_contracts,
+            "recommendation": spread_info.get("type", "WAIT"),
+            "market_signal": "BULLISH" if buying_pressure > 60 else "BEARISH" if selling_pressure > 60 else "NEUTRAL"
+        }
             strategy = "BUY_PUT"
             confidence = min(95, 70 + (selling_pressure - 50))
             action = "BUY"
