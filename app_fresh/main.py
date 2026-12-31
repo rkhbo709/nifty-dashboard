@@ -1231,17 +1231,17 @@ async def place_trade(request: Request):
         if not kite_client:
             return {"status": "error", "message": "Zerodha not connected - cannot place live order"}
         try:
-            # Add 5% market protection for market orders
-            market_protection = round(premium * 0.05, 2)
+            # Use limit order with 2% above current price for better execution
+            limit_price = round(premium * 1.02, 2)
             order_id = kite_client.place_order(
                 variety=kite_client.VARIETY_REGULAR,
                 exchange="NFO",
                 tradingsymbol=symbol,
                 transaction_type=kite_client.TRANSACTION_TYPE_BUY,
                 quantity=quantity,
-                order_type=kite_client.ORDER_TYPE_MARKET,
-                product=kite_client.PRODUCT_MIS,
-                order_target=market_protection
+                order_type=kite_client.ORDER_TYPE_LIMIT,
+                price=limit_price,
+                product=kite_client.PRODUCT_MIS
             )
         except Exception as e:
             return {"status": "error", "message": f"Live order failed: {str(e)}"}
@@ -1453,17 +1453,17 @@ async def auto_fire_trades(request: Request):
                     order_id = None
                     if mode == "live" and kite_client:
                         try:
-                            # Add 5% market protection for market orders
-                            market_protection = round(current_price * 0.05, 2)
+                            # Use limit order with 2% above current price for better execution
+                            limit_price = round(current_price * 1.02, 2)
                             order_id = kite_client.place_order(
                                 variety=kite_client.VARIETY_REGULAR,
                                 exchange="NFO",
                                 tradingsymbol=trade_data["symbol"],
                                 transaction_type=kite_client.TRANSACTION_TYPE_BUY,
                                 quantity=quantity,
-                                order_type=kite_client.ORDER_TYPE_MARKET,
-                                product=kite_client.PRODUCT_MIS,
-                                order_target=market_protection
+                                order_type=kite_client.ORDER_TYPE_LIMIT,
+                                price=limit_price,
+                                product=kite_client.PRODUCT_MIS
                             )
                         except Exception as e:
                             print(f"Live order failed: {e}")
