@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nifty Trading Bots</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/luxon@3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-financial@0.2.1"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { font-size: 16px; }
+    body { font-family: system-ui; background: #0f172a; color: #e2e8f0; overflow-x: hidden; }
+
+    .login-container {
+      display: flex; align-items: center; justify-content: center; min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding: 20px;
+    }
+    .login-box {
+      background: #1e293b; padding: 30px; border-radius: 12px; width: 100%; max-width: 400px;
+    }
+    .login-box h1 { text-align: center; margin-bottom: 30px; font-size: clamp(24px, 6vw, 28px); }
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; margin-bottom: 8px; font-size: 14px; color: #cbd5e1; }
+    .form-group input {
+      width: 100%; padding: 12px; background: #0f172a; border: 1px solid #334155;
+      border-radius: 6px; color: #e2e8f0; font-size: 16px; -webkit-appearance: none;
+    }
+    .login-btn {
+      width: 100%; padding: 14px; background: #3b82f6; color: white; border: none;
+      border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; touch-action: manipulation;
+    }
+    .login-btn:hover { background: #2563eb; }
+    .login-error { color: #f87171; margin-top: 10px; text-align: center; font-size: 14px; }
+
+    .dashboard { display: none; padding: 12px; }
+    .container { max-width: 100%; margin: 0 auto; }
+
+    .header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;
+      flex-wrap: wrap; gap: 10px;
+    }
+    .header h1 { font-size: clamp(18px, 5vw, 24px); }
+    .header-status { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .status-badge { padding: 6px 10px; background: #0f172a; border-radius: 4px; font-size: 11px; white-space: nowrap; }
+    .status-badge.online { color: #4ade80; }
+    .status-badge.demo { color: #facc15; }
+
+    .tabs {
+      display: flex; gap: 5px; margin-bottom: 15px; border-bottom: 2px solid #334155;
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+    }
+    .tab-btn {
+      padding: 10px 12px; background: none; border: none; color: #94a3b8; cursor: pointer;
+      border-bottom: 3px solid transparent; font-size: clamp(12px, 3vw, 14px); white-space: nowrap;
+      flex-shrink: 0; touch-action: manipulation;
+    }
+    .tab-btn.active { color: #60a5fa; border-bottom-color: #60a5fa; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .card { background: #1e293b; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+    .card h2 { margin-bottom: 12px; font-size: clamp(16px, 4vw, 18px); }
+    .card h3 { margin-bottom: 10px; font-size: clamp(14px, 3.5vw, 16px); }
+    .card h4 { margin-bottom: 8px; font-size: 13px; }
+
+    .button {
+      padding: 10px 16px; background: #3b82f6; color: white; border: none; border-radius: 6px;
+      cursor: pointer; font-size: 14px; touch-action: manipulation; min-height: 44px; min-width: 44px;
+    }
+    .button:hover { background: #2563eb; }
+    .button:disabled { background: #64748b; }
+
+    .status-msg { margin-top: 10px; padding: 10px; background: #0f172a; border-radius: 4px; font-size: 12px; }
+    .status-msg.success { color: #4ade80; }
+    .status-msg.error { color: #f87171; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+    th, td { padding: 8px; text-align: left; border-bottom: 1px solid #334155; }
+    th { background: #0f172a; }
+
+    .grid {
+      display: grid; gap: 12px; margin-top: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    }
+    .stat-box { background: #0f172a; padding: 12px; border-radius: 6px; }
+    .stat-label { font-size: 11px; color: #94a3b8; }
+    .stat-value { font-size: clamp(18px, 5vw, 22px); margin-top: 5px; color: #60a5fa; font-weight: 600; }
+
+    #toggle-slider::before {
+      content: ""; position: absolute; height: 20px; width: 20px; left: 3px; bottom: 3px;
+      background-color: white; border-radius: 50%; transition: .3s;
+    }
+    #live-toggle:checked + #toggle-slider::before { transform: translateX(24px); }
+
+    #auto-toggle-slider::before {
+      content: ""; position: absolute; height: 20px; width: 20px; left: 3px; bottom: 3px;
+      background-color: white; border-radius: 50%; transition: .3s;
+    }
+    #auto-trading-toggle:checked + #auto-toggle-slider::before { transform: translateX(24px); }
+    #auto-trading-toggle:checked + #auto-toggle-slider { background-color: #3b82f6; }
+
+    .form-group input[type="number"] {
+      width: 100%; padding: 10px; background: #0f172a; border: 1px solid #334155;
+      border-radius: 4px; color: #e2e8f0; font-size: 14px;
+    }
+
+    /* Table scrolling on mobile */
+    @media (max-width: 768px) {
+      table { font-size: 10px; }
+      th, td { padding: 6px 4px; }
+      .table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    }
+
+    /* Mobile optimizations */
+    @media (max-width: 640px) {
+      .dashboard { padding: 8px; }
+      .card { padding: 12px; margin-bottom: 12px; }
+      .button { padding: 10px 12px; font-size: 13px; }
+
+      .header { margin-bottom: 12px; }
+      .header h1 { font-size: 18px; }
+
+      .tabs { gap: 2px; margin-bottom: 12px; }
+      .tab-btn { padding: 8px 10px; font-size: 12px; }
+
+      .grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+      .stat-box { padding: 10px; }
+      .stat-label { font-size: 10px; }
+      .stat-value { font-size: 16px; }
+
+      table { font-size: 9px; }
+      th, td { padding: 4px 2px; }
+
+      canvas { max-width: 100% !important; height: auto !important; }
+
+      .header-status { justify-content: flex-start; }
+      .status-badge { font-size: 10px; padding: 4px 8px; }
+
+      .login-box { padding: 20px; }
+      .login-box h1 { font-size: 22px; margin-bottom: 20px; }
+
+      #trading-mode-label { font-size: 13px; }
+      .form-group label { font-size: 13px; }
+
+      .card h2 { font-size: 15px; margin-bottom: 10px; }
+      .card h3 { font-size: 14px; }
+      .card h4 { font-size: 12px; }
+
+      p { font-size: 12px; }
+    }
+
+    /* Extra small phones */
+    @media (max-width: 480px) {
+      .dashboard { padding: 6px; }
+      .card { padding: 10px; margin-bottom: 10px; }
+      .button { padding: 8px 10px; font-size: 12px; min-height: 40px; }
+
+      .header { flex-direction: column; align-items: flex-start; }
+      .header h1 { font-size: 16px; }
+
+      .header-status { width: 100%; justify-content: space-between; gap: 5px; }
+
+      .tabs { gap: 2px; }
+      .tab-btn { padding: 6px 8px; font-size: 11px; }
+
+      .grid { grid-template-columns: 1fr 1fr; gap: 6px; }
+      .stat-box { padding: 8px; }
+      .stat-label { font-size: 9px; }
+      .stat-value { font-size: 14px; }
+
+      table { font-size: 8px; }
+      th, td { padding: 3px 2px; }
+
+      .status-msg { font-size: 11px; padding: 8px; }
+
+      .login-box { padding: 15px; }
+      .login-box h1 { font-size: 18px; margin-bottom: 15px; }
+
+      .card h2 { font-size: 13px; }
+      .card h3 { font-size: 12px; }
+      p { font-size: 11px; }
+    }
+
+    /* Landscape mode adjustments */
+    @media (max-height: 500px) and (orientation: landscape) {
+      .dashboard { padding: 6px; }
+      .card { padding: 10px; margin-bottom: 10px; }
+      .tabs { margin-bottom: 8px; }
+      canvas { max-height: 200px !important; }
+    }
+
+    /* Touch-friendly adjustments */
+    @media (hover: none) and (pointer: coarse) {
+      .button { min-height: 48px; min-width: 48px; }
+      .tab-btn { padding: 12px 14px; }
+      input, select, textarea { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="login-screen" class="login-container">
+    <div class="login-box">
+      <h1>📈 Nifty Bots</h1>
+      <form onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="password" placeholder="Enter password" required>
+        </div>
+        <button type="submit" class="login-btn">Login</button>
+        <div class="login-error" id="login-error"></div>
+      </form>
+      <p style="text-align: center; margin-top: 20px; color: #94a3b8; font-size: 12px;">
+        Default: 12345678
+      </p>
+    </div>
+  </div>
+
+  <div id="dashboard" class="dashboard">
+    <div class="container">
+      <div class="header">
+        <h1>📈 Nifty Trading Bots</h1>
+        <div class="header-status">
+          <div class="status-badge" id="kite-status">Demo</div>
+          <button class="button" onclick="logout()" style="background: #64748b; padding: 6px 12px; font-size: 12px;">Logout</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="overview">Market Overview</button>
+        <button class="tab-btn" data-tab="stocks">Stock Scanner</button>
+        <button class="tab-btn" data-tab="options">Options Bot</button>
+        <button class="tab-btn" data-tab="trades">Trades</button>
+        <button class="tab-btn" data-tab="settings">Settings</button>
+      </div>
+
+      <div class="tab-content active" data-tab-panel="overview">
+        <div class="card">
+          <h2>Live Market</h2>
+          <div class="grid">
+            <div class="stat-box">
+              <div class="stat-label">NIFTY 50</div>
+              <div class="stat-value" id="nifty-price">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Bank NIFTY</div>
+              <div class="stat-value" id="bn-price">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Status</div>
+              <div class="stat-value" id="market-status" style="color: #facc15;">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">India VIX</div>
+              <div class="stat-value" id="vix-value">-</div>
+              <div style="font-size: 12px; margin-top: 5px;" id="vix-change">-</div>
+            </div>
+          </div>
+          <button class="button" onclick="refreshMarket()" style="margin-top: 15px;">Refresh</button>
+          <div class="status-msg" id="market-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>NIFTY 50 — Moving Averages</h2>
+          <div style="margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <label style="font-size: 12px; color: #cbd5e1; display: flex; align-items: center;">Timeframe:</label>
+            <select id="dma-timeframe" onchange="refreshDMA()" style="background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; padding: 6px; font-size: 12px;">
+              <option value="day">Day (Closes)</option>
+              <option value="15m">15 Minutes</option>
+              <option value="5m">5 Minutes</option>
+            </select>
+          </div>
+          <div class="grid">
+            <div class="stat-box">
+              <div class="stat-label">21 DMA</div>
+              <div class="stat-value" id="dma21-value">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">50 DMA</div>
+              <div class="stat-value" id="dma50-value">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">200 DMA</div>
+              <div class="stat-value" id="dma200-value">-</div>
+            </div>
+          </div>
+          <div class="status-msg" id="dma-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>NIFTY 50 — Intraday Chart</h2>
+          <canvas id="nifty-chart-canvas" height="80"></canvas>
+          <div class="status-msg" id="nifty-chart-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>PCR &amp; Open Interest <span style="font-size: 11px; color: #94a3b8; font-weight: normal;">(auto-refreshes every 5 min)</span></h2>
+          <div class="grid">
+            <div class="stat-box">
+              <div class="stat-label">PCR (Put/Call Ratio)</div>
+              <div class="stat-value" id="pcr-value">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Call OI</div>
+              <div class="stat-value" id="call-oi">-</div>
+              <div style="font-size: 11px; color: #94a3b8; margin-top: 3px;">Δ last 5 min</div>
+              <div style="font-size: 12px; margin-top: 2px;" id="call-oi-change">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Put OI</div>
+              <div class="stat-value" id="put-oi">-</div>
+              <div style="font-size: 11px; color: #94a3b8; margin-top: 3px;">Δ last 5 min</div>
+              <div style="font-size: 12px; margin-top: 2px;" id="put-oi-change">-</div>
+            </div>
+          </div>
+          <div class="status-msg" id="pcr-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>PCR History <span style="font-size: 11px; color: #94a3b8; font-weight: normal;">(every 5 min, today)</span></h2>
+          <canvas id="pcr-history-canvas" height="70"></canvas>
+          <div class="status-msg" id="pcr-history-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>Open Interest by Strike (NIFTY, ATM ± 10)</h2>
+          <canvas id="oi-chart-canvas" height="90"></canvas>
+          <div class="status-msg" id="oi-chart-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>Market Breadth</h2>
+          <div class="grid">
+            <div class="stat-box">
+              <div class="stat-label">Advances</div>
+              <div class="stat-value" id="breadth-advances" style="color: #4ade80;">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Declines</div>
+              <div class="stat-value" id="breadth-declines" style="color: #f87171;">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Unchanged</div>
+              <div class="stat-value" id="breadth-unchanged" style="color: #94a3b8;">-</div>
+            </div>
+          </div>
+          <h4>Breadth Trend (5-min updates)</h4>
+          <canvas id="breadth-chart-canvas" height="60" style="margin-top: 10px;"></canvas>
+          <div class="status-msg" id="breadth-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>🎯 Market Sentiment</h2>
+          <div style="background: #0f172a; padding: 15px; border-radius: 6px; margin-bottom: 15px;">
+            <div style="font-size: 14px; color: #cbd5e1; margin-bottom: 10px;">Analysis</div>
+            <div style="font-size: 20px; font-weight: 600; margin-bottom: 10px;" id="sentiment-label">-</div>
+            <div style="font-size: 12px; color: #94a3b8;" id="sentiment-analysis">Ready</div>
+          </div>
+          <div style="font-size: 12px; color: #cbd5e1; padding: 12px; background: #1e293b; border-radius: 4px; line-height: 1.6;">
+            <div><strong>PCR Trend:</strong> <span id="factor-pcr">-</span></div>
+            <div><strong>Price Trend:</strong> <span id="factor-price">-</span></div>
+            <div><strong>Volume Trend:</strong> <span id="factor-volume">-</span></div>
+            <div style="margin-top: 8px;"><strong>Current PCR:</strong> <span id="sentiment-pcr">-</span></div>
+            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #334155;">
+              <strong>Resistance:</strong> <span id="sr-resistance">-</span><br/>
+              <strong>Pivot:</strong> <span id="sr-pivot">-</span><br/>
+              <strong>Support:</strong> <span id="sr-support">-</span><br/>
+              <div style="margin-top: 5px; color: #94a3b8;" id="sr-signal">-</div>
+            </div>
+            <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #334155; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div>
+                <div style="color: #60a5fa; font-size: 11px;">Pro Traders</div>
+                <div><span style="color: #4ade80;">Longs: </span><span id="pro-longs" style="font-weight: 600;">-</span></div>
+                <div><span style="color: #f87171;">Shorts: </span><span id="pro-shorts" style="font-weight: 600;">-</span></div>
+              </div>
+              <div>
+                <div style="color: #a78bfa; font-size: 11px;">Client Traders</div>
+                <div><span style="color: #4ade80;">Longs: </span><span id="client-longs" style="font-weight: 600;">-</span></div>
+                <div><span style="color: #f87171;">Shorts: </span><span id="client-shorts" style="font-weight: 600;">-</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="status-msg" id="sentiment-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>🎲 FII / DII Activity</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">FII Net (Cr₹)</div>
+              <div style="font-size: 20px; font-weight: 600;" id="fii-net">-</div>
+              <div style="font-size: 11px; color: #94a3b8; margin-top: 8px;">
+                <div>Cash: <span id="fii-cash">-</span></div>
+                <div>Futures: <span id="fii-futures">-</span></div>
+                <div>Options: <span id="fii-options">-</span></div>
+              </div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">DII Net (Cr₹)</div>
+              <div style="font-size: 20px; font-weight: 600;" id="dii-net">-</div>
+              <div style="font-size: 11px; color: #94a3b8; margin-top: 8px;">
+                <div>Cash: <span id="dii-cash">-</span></div>
+                <div>Futures: <span id="dii-futures">-</span></div>
+                <div>Options: <span id="dii-options">-</span></div>
+              </div>
+            </div>
+          </div>
+          <div style="font-size: 13px; color: #cbd5e1; padding: 12px; background: #1e293b; border-radius: 4px;">
+            <strong>Market Signal:</strong> <span id="fii-dii-sentiment">-</span>
+          </div>
+          <div class="status-msg" id="fii-dii-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>📊 Market Analysis Log</h2>
+          <button class="button" onclick="loadMarketAnalysisLog()">Load Analysis History</button>
+          <div class="status-msg" id="analysis-log-msg">Ready</div>
+          <div id="analysis-log-results" style="margin-top: 15px; overflow-x: auto; -webkit-overflow-scrolling: touch;"></div>
+        </div>
+
+      </div>
+
+      <div class="tab-content" data-tab-panel="stocks">
+        <div class="card">
+          <h2>NIFTY 500 Scanner</h2>
+          <p style="color: #cbd5e1; margin-bottom: 15px; font-size: 13px;">
+            Entry criteria: Price near 200 DMA • High volume • 20% profit target
+          </p>
+          <button class="button" onclick="scanStocks()">Scan Now</button>
+          <div class="status-msg" id="stock-msg">Ready</div>
+          <div id="stock-results" style="margin-top: 20px;"></div>
+        </div>
+      </div>
+
+      <div class="tab-content" data-tab-panel="options">
+        <div class="card">
+          <h2>Options Bot</h2>
+          <p style="color: #cbd5e1; margin-bottom: 15px; font-size: 13px;">
+            Analysis: Previous day levels • 30-min candle • VWAP • Swing levels
+          </p>
+          <button class="button" onclick="scanOptions()">Scan Now</button>
+          <div class="status-msg" id="options-msg">Ready</div>
+          <div id="options-results" style="margin-top: 20px;"></div>
+
+          <h3 style="margin-top: 25px;">Option Chain (ATM ± 5 strikes)</h3>
+          <div id="options-chain-results" style="margin-top: 10px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>Premium Scanner <span style="font-size: 11px; color: #94a3b8; font-weight: normal;">(NIFTY weekly, premium ₹60-100, near VWAP + SMA9)</span></h2>
+          <button class="button" onclick="scanPremium()">Scan Premium Options</button>
+          <div class="status-msg" id="premium-msg">Ready</div>
+          <div id="premium-results" style="margin-top: 15px;"></div>
+        </div>
+      </div>
+
+      <div class="tab-content" data-tab-panel="trades">
+        <div class="card">
+          <h2>Trade Log <span id="trades-mode-badge" class="status-badge demo" style="margin-left: 10px;">PAPER</span></h2>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px;">
+            <button class="button" onclick="loadTrades()">🔄 Refresh</button>
+            <button class="button" id="kill-switch-btn" onclick="activateKillSwitch()" style="background: #dc2626;">⚡ KILL SWITCH</button>
+          </div>
+          <div style="background: #0f172a; padding: 12px; border-radius: 6px; margin-bottom: 15px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+              <div>
+                <div style="font-size: 11px; color: #94a3b8;">Max Concurrent Trades</div>
+                <div style="font-size: 20px; color: #60a5fa; font-weight: 600;" id="max-trades-display">3</div>
+              </div>
+              <div>
+                <div style="font-size: 11px; color: #94a3b8;">Currently Open</div>
+                <div style="font-size: 20px; color: #facc15; font-weight: 600;" id="open-trades-count">0</div>
+              </div>
+            </div>
+          </div>
+          <div class="status-msg" id="trades-msg">Ready</div>
+          <div id="trades-results" style="margin-top: 15px;"></div>
+        </div>
+      </div>
+
+      <div class="tab-content" data-tab-panel="settings">
+        <div class="card">
+          <h2>🔐 Zerodha Integration</h2>
+          <p style="margin-bottom: 15px; color: #cbd5e1;">
+            Click below to login with your Zerodha account:
+          </p>
+          <button class="button" id="zerodha-login-btn" onclick="loginZerodha()" style="background: #059669; width: 100%; padding: 15px; font-size: 16px;">
+            🔗 Login with Zerodha
+          </button>
+          <div class="status-msg" id="zerodha-msg">Not connected - Demo Mode</div>
+
+          <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #334155;">
+            <p style="margin-bottom: 10px; color: #94a3b8; font-size: 13px;">Debug: last generated login URL</p>
+            <div id="debug-url" style="word-break: break-all; font-size: 11px; color: #64748b; background: #0f172a; padding: 10px; border-radius: 4px;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>⚠️ Trading Mode</h2>
+          <p style="margin-bottom: 15px; color: #cbd5e1; font-size: 13px;">
+            Bots never fire orders automatically — you always click "Place Order" per candidate.
+            This toggle only controls whether that click simulates a trade or sends a REAL order to Zerodha.
+          </p>
+          <div style="display: flex; align-items: center; gap: 15px; padding: 15px; background: #0f172a; border-radius: 6px;">
+            <span style="font-weight: 600;" id="trading-mode-label">PAPER TRADE</span>
+            <label style="position: relative; display: inline-block; width: 50px; height: 26px;">
+              <input type="checkbox" id="live-toggle" onchange="toggleTradingMode()" style="opacity:0; width:0; height:0;">
+              <span id="toggle-slider" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background-color:#64748b; border-radius:26px; transition:.3s;"></span>
+            </label>
+            <span style="font-size: 12px; color: #94a3b8;">Toggle ON = Live orders with real money</span>
+          </div>
+          <div class="status-msg" id="trading-mode-msg">Current mode: Paper</div>
+        </div>
+
+        <div class="card">
+          <h2>🤖 Auto-Trading Bot</h2>
+          <p style="margin-bottom: 15px; color: #cbd5e1; font-size: 13px;">
+            Enable to auto-fire BUY trades when premium scanner criteria match. Automatically checks for duplicates and respects max concurrent limit (max 2).
+          </p>
+          <div style="display: flex; align-items: center; gap: 15px; padding: 15px; background: #0f172a; border-radius: 6px; margin-bottom: 15px;">
+            <span style="font-weight: 600;" id="auto-trading-label">AUTO-TRADING: OFF</span>
+            <label style="position: relative; display: inline-block; width: 50px; height: 26px;">
+              <input type="checkbox" id="auto-trading-toggle" onchange="toggleAutoTrading()" style="opacity:0; width:0; height:0;">
+              <span id="auto-toggle-slider" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background-color:#64748b; border-radius:26px; transition:.3s;"></span>
+            </label>
+            <span style="font-size: 12px; color: #94a3b8;" id="auto-trading-status">Disabled</span>
+          </div>
+          <div class="status-msg" id="auto-trading-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>Position Sizing</h2>
+          <div class="form-group">
+            <label>Max concurrent open trades</label>
+            <input type="number" id="setting-max-trades" value="3" min="1" max="10">
+          </div>
+          <div class="form-group">
+            <label>NIFTY lot size</label>
+            <input type="number" id="setting-lot-size" value="75">
+          </div>
+          <div class="form-group">
+            <label>Target % (profit on premium)</label>
+            <input type="number" id="setting-target-pct" value="30">
+          </div>
+          <div class="form-group">
+            <label>Stop % (loss on premium)</label>
+            <input type="number" id="setting-stop-pct" value="30">
+          </div>
+          <p style="margin-bottom: 10px; color: #94a3b8; font-size: 13px;">Lot tiers by premium (criteria-based sizing):</p>
+          <div style="font-size: 13px; color: #cbd5e1; margin-bottom: 15px;">
+            Premium ₹60-75 → <input type="number" id="tier1-lots" value="2" style="width: 50px; padding: 4px; background: #0f172a; border: 1px solid #334155; border-radius: 4px; color: #e2e8f0;"> lots<br><br>
+            Premium ₹75-100 → <input type="number" id="tier2-lots" value="1" style="width: 50px; padding: 4px; background: #0f172a; border: 1px solid #334155; border-radius: 4px; color: #e2e8f0;"> lots
+          </div>
+          <button class="button" onclick="saveTradeSettings()">Save Settings</button>
+          <div class="status-msg" id="trade-settings-msg">Ready</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelector(`[data-tab-panel="${btn.dataset.tab}"]`).classList.add('active');
+      });
+    });
+
+    // Handle OAuth callback redirect params
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('connected') === 'true') {
+      window.addEventListener('DOMContentLoaded', () => {
+        const msg = document.getElementById('zerodha-msg');
+        if (msg) {
+          msg.textContent = '✓ Connected! NIFTY: ₹' + params.get('price');
+          msg.className = 'status-msg success';
+        }
+        const badge = document.getElementById('kite-status');
+        if (badge) {
+          badge.textContent = 'Live';
+          badge.className = 'status-badge online';
+        }
+      });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (params.get('error')) {
+      window.addEventListener('DOMContentLoaded', () => {
+        const msg = document.getElementById('zerodha-msg');
+        if (msg) {
+          msg.textContent = '✗ Error: ' + params.get('error');
+          msg.className = 'status-msg error';
+        }
+      });
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: document.getElementById('password').value })
+        });
+        if (res.ok) {
+          document.getElementById('login-screen').style.display = 'none';
+          document.getElementById('dashboard').style.display = 'block';
+          refreshMarket();
+        } else {
+          document.getElementById('login-error').textContent = 'Invalid password';
+        }
+      } catch (e) {
+        document.getElementById('login-error').textContent = 'Error: ' + e.message;
+      }
+    }
+
+    function logout() {
+      document.cookie = 'session_token=; Max-Age=0';
+      location.reload();
+    }
+
+    async function refreshMarket() {
+      try {
+        const res = await fetch('/api/market-overview');
+        const data = await res.json();
+        document.getElementById('nifty-price').textContent = data.nifty?.price ? '₹' + data.nifty.price.toFixed(2) : '-';
+        document.getElementById('bn-price').textContent = data.banknifty?.price ? '₹' + data.banknifty.price.toFixed(2) : '-';
+        document.getElementById('market-status').textContent = data.market_status || '-';
+        document.getElementById('kite-status').textContent = data.market_status || 'Demo';
+        document.getElementById('kite-status').className = 'status-badge ' + (data.market_status === 'Online' ? 'online' : 'demo');
+        document.getElementById('market-msg').textContent = '✓ Updated';
+        document.getElementById('market-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('market-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('market-msg').className = 'status-msg error';
+      }
+    }
+
+    async function _doScanStocks() {
+      try {
+        const res = await fetch('/api/stock-scanner/scan');
+        const data = await res.json();
+        let html = '<table><tr><th>Symbol</th><th>Signal</th><th>Price</th><th>200 DMA</th><th>Volume</th><th>Target</th><th>Stop</th></tr>';
+        data.results?.forEach(r => {
+          const signalColor = r.signal === 'BUY' ? '#4ade80' : '#f87171';
+          html += `<tr>
+            <td><b>${r.symbol}</b></td>
+            <td style="color: ${signalColor}; font-weight: 600;">${r.signal || '-'}</td>
+            <td>₹${r.current_price?.toFixed(2)}</td>
+            <td>₹${r.dma200?.toFixed(2)}</td>
+            <td>${(r.volume/1000000).toFixed(1)}M</td>
+            <td>${r.target ? '₹' + r.target.toFixed(2) : '-'}</td>
+            <td>${r.stop_loss ? '₹' + r.stop_loss.toFixed(2) : '-'}</td>
+          </tr>`;
+        });
+        html += '</table>';
+        document.getElementById('stock-results').innerHTML = html;
+        document.getElementById('stock-msg').textContent = '✓ Found ' + (data.count || 0) + ' candidates';
+        document.getElementById('stock-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('stock-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('stock-msg').className = 'status-msg error';
+      }
+    }
+
+    async function scanStocks() {
+      const btn = event.target;
+      btn.disabled = true;
+      try {
+        await _doScanStocks();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function _doScanOptions() {
+      try {
+        const res = await fetch('/api/options-scanner/scan');
+        const data = await res.json();
+        const nifty = data.nifty || {};
+        let html = `<div class="card">
+          <h3>NIFTY Analysis</h3>
+          <div class="stat-box"><div class="stat-label">Setup</div><div class="stat-value" style="color: #60a5fa;">${nifty.setup || '-'}</div></div>
+          <div class="stat-box" style="margin-top: 10px;"><div class="stat-label">Price</div><div class="stat-value">₹${nifty.current_price?.toFixed(2) || '-'}</div></div>
+          <div class="stat-box" style="margin-top: 10px;"><div class="stat-label">VWAP</div><div class="stat-value">₹${nifty.vwap?.toFixed(2) || '-'}</div></div>
+          <div class="stat-box" style="margin-top: 10px;"><div class="stat-label">Near VWAP?</div><div class="stat-value" style="color: ${nifty.near_vwap ? '#4ade80' : '#f87171'};">${nifty.near_vwap ? '✓' : '✗'}</div></div>
+        </div>`;
+        document.getElementById('options-results').innerHTML = html;
+        document.getElementById('options-msg').textContent = '✓ Analysis complete';
+        document.getElementById('options-msg').className = 'status-msg success';
+
+        document.getElementById('options-chain-results').innerHTML = '';
+        await loadOptionChain();
+      } catch (e) {
+        document.getElementById('options-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('options-msg').className = 'status-msg error';
+      }
+    }
+
+    async function scanOptions() {
+      const btn = event.target;
+      btn.disabled = true;
+      try {
+        await _doScanOptions();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadOptionChain() {
+      const container = document.getElementById('options-chain-results');
+      try {
+        const res = await fetch('/api/options-scanner/chain');
+        const data = await res.json();
+        if (data.status === 'error') {
+          container.innerHTML = `<p style="color: #f87171; font-size: 13px;">NIFTY: ${data.message}</p>`;
+          return;
+        }
+
+        let html = `<h4 style="margin: 15px 0 8px; color: #cbd5e1;">NIFTY — Spot: ₹${data.spot_price?.toFixed(2)} | ATM: ${data.atm_strike}</h4>`;
+        html += '<table style="font-size: 11px;"><tr><th colspan="6" style="text-align: center; padding: 8px; color: #60a5fa;">CALL OPTIONS</th><th></th><th colspan="6" style="text-align: center; padding: 8px; color: #f87171;">PUT OPTIONS</th></tr>';
+        html += '<tr><th>OI</th><th>LTP</th><th>Δ</th><th>Γ</th><th>Θ</th><th>Ν</th><th>Strike</th><th>LTP</th><th>Δ</th><th>Γ</th><th>Θ</th><th>Ν</th><th>OI</th></tr>';
+        data.rows?.forEach(r => {
+          const isAtm = r.strike === data.atm_strike;
+          const ce_greeks = r.ce_greeks || {};
+          const pe_greeks = r.pe_greeks || {};
+          html += `<tr style="${isAtm ? 'background: #1e3a5f;' : ''}">
+            <td>${r.ce_oi?.toLocaleString() || '-'}</td>
+            <td>₹${r.ce_ltp?.toFixed(2) || '-'}</td>
+            <td>${ce_greeks.delta?.toFixed(3) || '-'}</td>
+            <td>${ce_greeks.gamma?.toFixed(4) || '-'}</td>
+            <td>${ce_greeks.theta?.toFixed(3) || '-'}</td>
+            <td>${ce_greeks.vega?.toFixed(3) || '-'}</td>
+            <td><b>${r.strike}</b></td>
+            <td>₹${r.pe_ltp?.toFixed(2) || '-'}</td>
+            <td>${pe_greeks.delta?.toFixed(3) || '-'}</td>
+            <td>${pe_greeks.gamma?.toFixed(4) || '-'}</td>
+            <td>${pe_greeks.theta?.toFixed(3) || '-'}</td>
+            <td>${pe_greeks.vega?.toFixed(3) || '-'}</td>
+            <td>${r.pe_oi?.toLocaleString() || '-'}</td>
+          </tr>`;
+        });
+        html += '</table>';
+        container.innerHTML = html;
+      } catch (e) {
+        container.innerHTML = `<p style="color: #f87171; font-size: 13px;">NIFTY: ${e.message}</p>`;
+      }
+    }
+
+    async function _doScanPremium() {
+      const msg = document.getElementById('premium-msg');
+      msg.textContent = 'Scanning...';
+
+      try {
+        const res = await fetch('/api/options-scanner/premium-scan');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        const results = data.results || [];
+        if (results.length === 0) {
+          document.getElementById('premium-results').innerHTML = '<p style="color: #94a3b8;">No contracts found in ₹60-100 premium range right now</p>';
+        } else {
+          let html = '<table><tr><th>Symbol</th><th>Strike</th><th>Type</th><th>Premium</th><th>VWAP</th><th>SMA9</th><th>Signal</th><th>Action</th></tr>';
+          results.forEach(r => {
+            const color = r.signal === 'BUY' ? '#4ade80' : (r.signal === 'SELL' ? '#f87171' : '#facc15');
+            const actionBtn = r.signal === 'BUY'
+              ? `<button class="button" style="padding: 5px 12px; font-size: 12px;" onclick='placeOrder(${JSON.stringify({symbol: r.symbol, strike: r.strike, type: r.type, premium: r.premium})})'>Place Order</button>`
+              : '-';
+            html += `<tr>
+              <td>${r.symbol}</td>
+              <td>${r.strike}</td>
+              <td>${r.type}</td>
+              <td>₹${r.premium?.toFixed(2)}</td>
+              <td>₹${r.vwap?.toFixed(2)}</td>
+              <td>₹${r.sma9?.toFixed(2)}</td>
+              <td style="color: ${color}; font-weight: 600;">${r.signal}</td>
+              <td>${actionBtn}</td>
+            </tr>`;
+          });
+          html += '</table>';
+          document.getElementById('premium-results').innerHTML = html;
+        }
+
+        msg.textContent = '✓ Found ' + results.length + ' contracts (' + (data.mode || 'live') + ')';
+        msg.className = 'status-msg success';
+      } catch (e) {
+        msg.textContent = '✗ Error: ' + e.message;
+        msg.className = 'status-msg error';
+      }
+    }
+
+    async function scanPremium() {
+      const btn = event.target;
+      btn.disabled = true;
+      try {
+        await _doScanPremium();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loginZerodha() {
+      const btn = document.getElementById('zerodha-login-btn');
+      const msg = document.getElementById('zerodha-msg');
+      btn.disabled = true;
+      btn.textContent = 'Getting login URL...';
+
+      try {
+        const res = await fetch('/api/zerodha/login');
+        const data = await res.json();
+
+        document.getElementById('debug-url').textContent = data.login_url || data.message || 'No URL returned';
+
+        if (data.login_url) {
+          btn.textContent = 'Redirecting...';
+          window.location.assign(data.login_url);
+        } else {
+          msg.textContent = '✗ ' + (data.message || 'Could not get login URL');
+          msg.className = 'status-msg error';
+          btn.disabled = false;
+          btn.textContent = '🔗 Login with Zerodha';
+        }
+      } catch (e) {
+        msg.textContent = '✗ Error: ' + e.message;
+        msg.className = 'status-msg error';
+        btn.disabled = false;
+        btn.textContent = '🔗 Login with Zerodha';
+      }
+    }
+
+    async function refreshPCR() {
+      try {
+        const res = await fetch('/api/market-overview/pcr');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        document.getElementById('pcr-value').textContent = data.pcr ?? '-';
+        document.getElementById('call-oi').textContent = data.call_oi ? (data.call_oi / 100000).toFixed(2) + 'L' : '-';
+        document.getElementById('put-oi').textContent = data.put_oi ? (data.put_oi / 100000).toFixed(2) + 'L' : '-';
+
+        const callChange = data.call_oi_change || 0;
+        const putChange = data.put_oi_change || 0;
+        const callEl = document.getElementById('call-oi-change');
+        const putEl = document.getElementById('put-oi-change');
+        callEl.textContent = (callChange >= 0 ? '↑ ' : '↓ ') + Math.abs(callChange).toLocaleString();
+        callEl.style.color = callChange >= 0 ? '#4ade80' : '#f87171';
+        putEl.textContent = (putChange >= 0 ? '↑ ' : '↓ ') + Math.abs(putChange).toLocaleString();
+        putEl.style.color = putChange >= 0 ? '#4ade80' : '#f87171';
+
+        document.getElementById('pcr-msg').textContent = '✓ Updated (' + (data.mode || 'live') + ')';
+        document.getElementById('pcr-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('pcr-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('pcr-msg').className = 'status-msg error';
+      }
+    }
+
+    let pcrHistoryChartInstance = null;
+    async function refreshPCRHistory() {
+      const msg = document.getElementById('pcr-history-msg');
+      try {
+        const res = await fetch('/api/market-overview/pcr-history');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        const ctx = document.getElementById('pcr-history-canvas').getContext('2d');
+        if (pcrHistoryChartInstance) pcrHistoryChartInstance.destroy();
+        pcrHistoryChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: data.timestamps || [],
+            datasets: [{
+              label: 'PCR',
+              data: data.pcr || [],
+              borderColor: '#facc15',
+              backgroundColor: 'rgba(250,204,21,0.1)',
+              fill: true,
+              tension: 0.2,
+              pointRadius: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#94a3b8', maxTicksLimit: 12 }, grid: { color: '#334155' } },
+              y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+            }
+          }
+        });
+        msg.textContent = '✓ Updated (' + (data.timestamps?.length || 0) + ' points today)';
+        msg.className = 'status-msg success';
+      } catch (e) {
+        msg.textContent = '✗ Error: ' + e.message;
+        msg.className = 'status-msg error';
+      }
+    }
+
+    async function refreshBreadth() {
+      try {
+        const res = await fetch('/api/market-overview/breadth');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        document.getElementById('breadth-advances').textContent = data.advances ?? '-';
+        document.getElementById('breadth-declines').textContent = data.declines ?? '-';
+        document.getElementById('breadth-unchanged').textContent = data.unchanged ?? '-';
+        document.getElementById('breadth-msg').textContent = '✓ Updated (' + (data.mode || 'live') + ')';
+        document.getElementById('breadth-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('breadth-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('breadth-msg').className = 'status-msg error';
+      }
+    }
+
+    async function refreshDMA() {
+      try {
+        const timeframe = document.getElementById('dma-timeframe')?.value || 'day';
+        const res = await fetch('/api/market-overview/dma?timeframe=' + timeframe);
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        document.getElementById('dma21-value').textContent = data.dma21 ? '₹' + data.dma21.toFixed(2) : '-';
+        document.getElementById('dma50-value').textContent = data.dma50 ? '₹' + data.dma50.toFixed(2) : '-';
+        document.getElementById('dma200-value').textContent = data.dma200 ? '₹' + data.dma200.toFixed(2) : '-';
+        document.getElementById('dma-msg').textContent = '✓ Updated (' + timeframe + ', ' + (data.mode || 'live') + ')';
+        document.getElementById('dma-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('dma-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('dma-msg').className = 'status-msg error';
+      }
+    }
+
+    async function refreshFIIDII() {
+      try {
+        const res = await fetch('/api/market-overview/fii-dii');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        document.getElementById('fii-net').textContent = (data.fii?.net_buy || 0).toFixed(0);
+        document.getElementById('fii-net').style.color = (data.fii?.net_buy || 0) > 0 ? '#4ade80' : '#f87171';
+        document.getElementById('fii-cash').textContent = (data.fii?.cash || 0).toFixed(0);
+        document.getElementById('fii-futures').textContent = (data.fii?.futures || 0).toFixed(0);
+        document.getElementById('fii-options').textContent = (data.fii?.options || 0).toFixed(0);
+
+        document.getElementById('dii-net').textContent = (data.dii?.net_buy || 0).toFixed(0);
+        document.getElementById('dii-net').style.color = (data.dii?.net_buy || 0) > 0 ? '#4ade80' : '#f87171';
+        document.getElementById('dii-cash').textContent = (data.dii?.cash || 0).toFixed(0);
+        document.getElementById('dii-futures').textContent = (data.dii?.futures || 0).toFixed(0);
+        document.getElementById('dii-options').textContent = (data.dii?.options || 0).toFixed(0);
+
+        document.getElementById('fii-dii-sentiment').textContent = data.market_sentiment || '-';
+        document.getElementById('fii-dii-msg').textContent = '✓ Updated (' + (data.mode || 'live') + ')';
+        document.getElementById('fii-dii-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('fii-dii-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('fii-dii-msg').className = 'status-msg error';
+      }
+    }
+
+    async function loadMarketAnalysisLog() {
+      const msg = document.getElementById('analysis-log-msg');
+      msg.textContent = 'Loading...';
+      try {
+        const res = await fetch('/api/market-analysis/history?limit=100');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        const logs = data.logs || [];
+        if (logs.length === 0) {
+          document.getElementById('analysis-log-results').innerHTML = '<p style="color: #94a3b8;">No analysis logs yet</p>';
+        } else {
+          let html = '<table><tr><th>Time</th><th>NIFTY</th><th>PCR</th><th>A/D</th><th>A/D Ratio</th></tr>';
+          logs.forEach(l => {
+            html += `<tr>
+              <td>${l.time || l.timestamp?.substring(11,19)}</td>
+              <td>₹${l.nifty_price?.toFixed(2)}</td>
+              <td>${l.pcr?.toFixed(2)}</td>
+              <td>${l.advances}/${l.declines}</td>
+              <td>${l.ad_ratio?.toFixed(2)}</td>
+            </tr>`;
+          });
+          html += '</table>';
+          document.getElementById('analysis-log-results').innerHTML = html;
+        }
+        msg.textContent = '✓ Loaded ' + logs.length + ' logs';
+        msg.className = 'status-msg success';
+      } catch (e) {
+        msg.textContent = '✗ Error: ' + e.message;
+        msg.className = 'status-msg error';
+      }
+    }
+
+    async function refreshVix() {
+      try {
+        const res = await fetch('/api/market-overview/vix');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+        document.getElementById('vix-value').textContent = data.vix ? data.vix.toFixed(2) : '-';
+        const changeEl = document.getElementById('vix-change');
+        const change = data.change || 0;
+        changeEl.textContent = (change >= 0 ? '↑ ' : '↓ ') + Math.abs(change).toFixed(2);
+        changeEl.style.color = change >= 0 ? '#f87171' : '#4ade80'; // rising VIX = more fear
+      } catch (e) {
+        console.error('VIX error:', e.message);
+      }
+    }
+
+    let niftyChartInstance = null;
+    async function refreshNiftyChart() {
+      const msg = document.getElementById('nifty-chart-msg');
+      try {
+        const res = await fetch('/api/market-overview/nifty-chart');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        const today = new Date();
+        const candleData = (data.candles || []).map(c => {
+          const [hh, mm] = c.t.split(':').map(Number);
+          const x = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hh, mm).getTime();
+          return { x, o: c.o, h: c.h, l: c.l, c: c.c };
+        });
+
+        const ctx = document.getElementById('nifty-chart-canvas').getContext('2d');
+        if (niftyChartInstance) niftyChartInstance.destroy();
+        niftyChartInstance = new Chart(ctx, {
+          type: 'candlestick',
+          data: {
+            datasets: [{
+              label: 'NIFTY 50',
+              data: candleData,
+              color: { up: '#4ade80', down: '#f87171', unchanged: '#94a3b8' }
+            }]
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { type: 'time', time: { unit: 'minute', displayFormats: { minute: 'HH:mm' } }, ticks: { color: '#94a3b8', maxTicksLimit: 10 }, grid: { color: '#334155' } },
+              y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+            }
+          }
+        });
+        msg.textContent = '✓ Updated (' + (data.mode || 'live') + ')';
+        msg.className = 'status-msg success';
+      } catch (e) {
+        msg.textContent = '✗ Error: ' + e.message;
+        msg.className = 'status-msg error';
+      }
+    }
+
+    let oiChartInstance = null;
+    async function refreshOIChart() {
+      const msg = document.getElementById('oi-chart-msg');
+      try {
+        const res = await fetch('/api/market-overview/oi-chart?underlying=NIFTY');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        const ctx = document.getElementById('oi-chart-canvas').getContext('2d');
+        if (oiChartInstance) oiChartInstance.destroy();
+        oiChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: data.strikes || [],
+            datasets: [
+              { label: 'Call OI', data: data.call_oi || [], backgroundColor: '#f87171' },
+              { label: 'Put OI', data: data.put_oi || [], backgroundColor: '#4ade80' }
+            ]
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#e2e8f0' } } },
+            scales: {
+              x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+              y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+            }
+          }
+        });
+        msg.textContent = '✓ Updated (ATM: ' + data.atm_strike + ')';
+        msg.className = 'status-msg success';
+      } catch (e) {
+        msg.textContent = '✗ Error: ' + e.message;
+        msg.className = 'status-msg error';
+      }
+    }
+
+    let breadthChartInstance = null;
+
+    function renderBreadthChart(advances, declines, unchanged) {
+      const ctx = document.getElementById('breadth-chart-canvas').getContext('2d');
+      if (breadthChartInstance) breadthChartInstance.destroy();
+      breadthChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [advances.toString(), (advances + declines).toString()],
+          datasets: [{
+            label: 'A/D Ratio',
+            data: [advances, advances],
+            borderColor: advances > declines ? '#4ade80' : '#f87171',
+            backgroundColor: advances > declines ? 'rgba(74,222,128,0.1)' : 'rgba(248,113,113,0.1)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+          }
+        }
+      });
+    }
+
+    async function refreshBreadthHistory() {
+      try {
+        const res = await fetch('/api/market-overview/breadth-history');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        const ctx = document.getElementById('breadth-chart-canvas').getContext('2d');
+        if (breadthChartInstance) breadthChartInstance.destroy();
+        breadthChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: data.timestamps || [],
+            datasets: [
+              {
+                label: 'Advances',
+                data: data.advances || [],
+                borderColor: '#4ade80',
+                backgroundColor: 'rgba(74,222,128,0.1)',
+                fill: false,
+                tension: 0.2,
+                pointRadius: 1
+              },
+              {
+                label: 'Declines',
+                data: data.declines || [],
+                borderColor: '#f87171',
+                backgroundColor: 'rgba(248,113,113,0.1)',
+                fill: false,
+                tension: 0.2,
+                pointRadius: 1
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#e2e8f0' } } },
+            scales: {
+              x: { ticks: { color: '#94a3b8', maxTicksLimit: 12 }, grid: { color: '#334155' } },
+              y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+            }
+          }
+        });
+      } catch (e) {
+        console.error('Breadth history error:', e.message);
+      }
+    }
+
+    async function refreshSentiment() {
+      try {
+        const res = await fetch('/api/market-overview/sentiment');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        document.getElementById('sentiment-label').textContent = data.sentiment || '-';
+        document.getElementById('sentiment-analysis').textContent = data.analysis || '-';
+        document.getElementById('sentiment-pcr').textContent = (data.pcr || 0).toFixed(2);
+        document.getElementById('factor-pcr').textContent = data.factors?.pcr_trend || '-';
+        document.getElementById('factor-price').textContent = data.factors?.price_trend || '-';
+        document.getElementById('factor-volume').textContent = data.factors?.volume_trend || '-';
+
+        document.getElementById('sr-resistance').textContent = data.support_resistance?.resistance || '-';
+        document.getElementById('sr-pivot').textContent = data.support_resistance?.pivot || '-';
+        document.getElementById('sr-support').textContent = data.support_resistance?.support || '-';
+        document.getElementById('sr-signal').textContent = data.support_resistance?.signal || '-';
+
+        document.getElementById('pro-longs').textContent = (data.pro_long || 0).toLocaleString();
+        document.getElementById('pro-shorts').textContent = (data.pro_short || 0).toLocaleString();
+        document.getElementById('client-longs').textContent = (data.client_long || 0).toLocaleString();
+        document.getElementById('client-shorts').textContent = (data.client_short || 0).toLocaleString();
+
+        // Color sentiment label based on bullish/bearish
+        const label = document.getElementById('sentiment-label');
+        if (data.sentiment?.includes('BULLISH')) label.style.color = '#4ade80';
+        else if (data.sentiment?.includes('BEARISH')) label.style.color = '#f87171';
+        else label.style.color = '#facc15';
+
+        document.getElementById('sentiment-msg').textContent = '✓ Updated (' + (data.mode || 'live') + ')';
+        document.getElementById('sentiment-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('sentiment-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('sentiment-msg').className = 'status-msg error';
+      }
+    }
+
+    // ===== Trading: settings, place order, trade log =====
+    async function loadTradeSettings() {
+      try {
+        const res = await fetch('/api/trade-settings');
+        const data = await res.json();
+        document.getElementById('setting-max-trades').value = data.max_concurrent_trades;
+        document.getElementById('setting-lot-size').value = data.nifty_lot_size;
+        document.getElementById('setting-target-pct').value = data.target_pct;
+        document.getElementById('setting-stop-pct').value = data.stop_pct;
+        document.getElementById('max-trades-display').textContent = data.max_concurrent_trades;
+        if (data.lot_tiers && data.lot_tiers.length >= 2) {
+          document.getElementById('tier1-lots').value = data.lot_tiers[0].lots;
+          document.getElementById('tier2-lots').value = data.lot_tiers[1].lots;
+        }
+
+        const isLive = data.trading_mode === 'live';
+        document.getElementById('live-toggle').checked = isLive;
+        updateToggleUI(isLive);
+
+        const isAuto = data.auto_trading || false;
+        document.getElementById('auto-trading-toggle').checked = isAuto;
+        document.getElementById('auto-trading-label').textContent = isAuto ? 'AUTO-TRADING: ON 🤖' : 'AUTO-TRADING: OFF';
+        document.getElementById('auto-trading-label').style.color = isAuto ? '#4ade80' : '#e2e8f0';
+        document.getElementById('auto-trading-status').textContent = isAuto ? 'Firing automatically' : 'Disabled';
+      } catch (e) {
+        console.error('Could not load trade settings:', e.message);
+      }
+    }
+
+    function updateToggleUI(isLive) {
+      document.getElementById('toggle-slider').style.backgroundColor = isLive ? '#dc2626' : '#64748b';
+      document.getElementById('trading-mode-label').textContent = isLive ? 'LIVE TRADING' : 'PAPER TRADE';
+      document.getElementById('trading-mode-label').style.color = isLive ? '#f87171' : '#e2e8f0';
+      document.getElementById('trading-mode-msg').textContent = 'Current mode: ' + (isLive ? 'LIVE (real orders)' : 'Paper (simulated)');
+      document.getElementById('trades-mode-badge').textContent = isLive ? 'LIVE' : 'PAPER';
+      document.getElementById('trades-mode-badge').className = 'status-badge ' + (isLive ? 'online' : 'demo');
+    }
+
+    async function toggleTradingMode() {
+      const isLive = document.getElementById('live-toggle').checked;
+      if (isLive && !confirm('⚠️ WARNING: This switches to LIVE TRADING with REAL MONEY via your Zerodha account. Are you sure?')) {
+        document.getElementById('live-toggle').checked = false;
+        return;
+      }
+      updateToggleUI(isLive);
+      await fetch('/api/trade-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trading_mode: isLive ? 'live' : 'paper' })
+      });
+    }
+
+    async function toggleAutoTrading() {
+      const isEnabled = document.getElementById('auto-trading-toggle').checked;
+      const label = document.getElementById('auto-trading-label');
+      const status = document.getElementById('auto-trading-status');
+      const msg = document.getElementById('auto-trading-msg');
+
+      if (isEnabled && !confirm('⚠️ Enable auto-trading? Bot will fire orders automatically on premium scanner matches.')) {
+        document.getElementById('auto-trading-toggle').checked = false;
+        return;
+      }
+
+      label.textContent = isEnabled ? 'AUTO-TRADING: ON 🤖' : 'AUTO-TRADING: OFF';
+      label.style.color = isEnabled ? '#4ade80' : '#e2e8f0';
+      status.textContent = isEnabled ? 'Firing automatically' : 'Disabled';
+
+      try {
+        await fetch('/api/trade-settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ auto_trading: isEnabled })
+        });
+        msg.textContent = '✓ Auto-trading ' + (isEnabled ? 'enabled' : 'disabled');
+        msg.className = 'status-msg success';
+      } catch (e) {
+        msg.textContent = '✗ Error: ' + e.message;
+        msg.className = 'status-msg error';
+      }
+    }
+
+    async function runAutoFire() {
+      try {
+        const res = await fetch('/api/trades/auto-fire', { method: 'POST', body: JSON.stringify({}) });
+        const data = await res.json();
+        if (data.fired_count > 0) {
+          console.log('Auto-fired ' + data.fired_count + ' trades: ' + (data.fired_symbols || []).join(', '));
+        }
+      } catch (e) {
+        console.error('Auto-fire error:', e.message);
+      }
+    }
+
+    async function saveTradeSettings() {
+      const msg = document.getElementById('trade-settings-msg');
+      try {
+        const settings = {
+          max_concurrent_trades: parseInt(document.getElementById('setting-max-trades').value),
+          nifty_lot_size: parseInt(document.getElementById('setting-lot-size').value),
+          target_pct: parseFloat(document.getElementById('setting-target-pct').value),
+          stop_pct: parseFloat(document.getElementById('setting-stop-pct').value),
+          lot_tiers: [
+            { min_premium: 60, max_premium: 75, lots: parseInt(document.getElementById('tier1-lots').value) },
+            { min_premium: 75, max_premium: 100, lots: parseInt(document.getElementById('tier2-lots').value) }
+          ]
+        };
+        const res = await fetch('/api/trade-settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(settings)
+        });
+        if (!res.ok) throw new Error('Save failed');
+        document.getElementById('max-trades-display').textContent = settings.max_concurrent_trades;
+        msg.textContent = '✓ Settings saved';
+        msg.className = 'status-msg success';
+      } catch (e) {
+        msg.textContent = '✗ Error: ' + e.message;
+        msg.className = 'status-msg error';
+      }
+    }
+
+    async function placeOrder(candidate) {
+      const modeLabel = document.getElementById('trading-mode-label').textContent;
+      if (!confirm(`Place ${modeLabel} order for ${candidate.symbol} @ ₹${candidate.premium}?`)) return;
+
+      try {
+        const res = await fetch('/api/trades/place', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(candidate)
+        });
+        const data = await res.json();
+        if (data.status === 'error') {
+          alert('✗ ' + data.message);
+          return;
+        }
+        alert(`✓ Order placed: ${data.trade.lots} lot(s), qty ${data.trade.quantity}, target ₹${data.trade.target}, stop ₹${data.trade.stop_loss}`);
+        loadTrades();
+      } catch (e) {
+        alert('✗ Error: ' + e.message);
+      }
+    }
+
+    async function loadTrades() {
+      const msg = document.getElementById('trades-msg');
+      msg.textContent = 'Loading...';
+      try {
+        const res = await fetch('/api/trades');
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        const trades = data.trades || [];
+        const openTrades = trades.filter(t => t.status === 'open');
+        document.getElementById('open-trades-count').textContent = openTrades.length;
+
+        if (trades.length === 0) {
+          document.getElementById('trades-results').innerHTML = '<p style="color: #94a3b8;">No trades yet</p>';
+        } else {
+          let html = '<div style="overflow-x: auto; -webkit-overflow-scrolling: touch;"><table><tr><th>Symbol</th><th>Mode</th><th>Entry</th><th>Current</th><th>Qty</th><th>P&L</th><th>Status</th><th>Action</th></tr>';
+          trades.forEach(t => {
+            const pnl = t.status === 'open' ? t.unrealized_pnl : t.pnl;
+            const pnlColor = pnl > 0 ? '#4ade80' : (pnl < 0 ? '#f87171' : '#94a3b8');
+            const closeBtn = t.status === 'open'
+              ? `<button class="button" style="padding: 5px 12px; font-size: 12px; background: #dc2626;" onclick="closeTrade('${t.id}')">Close</button>`
+              : '-';
+            html += `<tr>
+              <td>${t.symbol}</td>
+              <td>${t.mode.toUpperCase()}</td>
+              <td>₹${t.entry_price?.toFixed(2)}</td>
+              <td>₹${(t.current_price || t.exit_price || 0).toFixed(2)}</td>
+              <td>${t.quantity}</td>
+              <td style="color: ${pnlColor}; font-weight: 600;">₹${(pnl || 0).toFixed(2)}</td>
+              <td>${t.status.toUpperCase()}</td>
+              <td>${closeBtn}</td>
+            </tr>`;
+          });
+          html += '</table></div>';
+          document.getElementById('trades-results').innerHTML = html;
+        }
+        msg.textContent = '✓ Loaded ' + trades.length + ' trades (' + openTrades.length + ' open)';
+        msg.className = 'status-msg success';
+      } catch (e) {
+        msg.textContent = '✗ Error: ' + e.message;
+        msg.className = 'status-msg error';
+      }
+    }
+
+    async function activateKillSwitch() {
+      if (!confirm('⚠️ KILL SWITCH: Close ALL open trades immediately at current market prices? (Also disables auto-trading bot)')) return;
+      const btn = document.getElementById('kill-switch-btn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/trades/kill-switch/activate', { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'error') {
+          alert('✗ ' + data.message);
+          return;
+        }
+
+        // Disable auto-trading bot
+        document.getElementById('auto-trading-toggle').checked = false;
+        await toggleAutoTrading();
+
+        alert(`✅ KILL SWITCH ACTIVATED!\nClosed ${data.closed_count} trades\nTotal P&L: ₹${data.total_pnl.toFixed(2)}\nAuto-trading disabled`);
+        loadTrades();
+      } catch (e) {
+        alert('✗ Error: ' + e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function closeTrade(tradeId) {
+      if (!confirm('Close this trade at current market price?')) return;
+      try {
+        const res = await fetch(`/api/trades/${tradeId}/close`, { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'error') {
+          alert('✗ ' + data.message);
+          return;
+        }
+        alert(`✓ Closed at ₹${data.exit_price}, P&L: ₹${data.pnl}`);
+        loadTrades();
+      } catch (e) {
+        alert('✗ Error: ' + e.message);
+      }
+    }
+
+    // Patch refreshBreadth to also draw the doughnut chart
+    const _origRefreshBreadth = refreshBreadth;
+    refreshBreadth = async function() {
+      await _origRefreshBreadth();
+      const adv = parseInt(document.getElementById('breadth-advances').textContent) || 0;
+      const dec = parseInt(document.getElementById('breadth-declines').textContent) || 0;
+      const unc = parseInt(document.getElementById('breadth-unchanged').textContent) || 0;
+      renderBreadthChart(adv, dec, unc);
+    };
+
+    async function refreshPCRAndHistory() {
+      await refreshPCR();
+      await refreshPCRHistory();
+    }
+
+    setInterval(refreshMarket, 30000);
+    setInterval(refreshPCRAndHistory, 300000);
+    setInterval(refreshBreadth, 300000);
+    setInterval(refreshBreadthHistory, 300000);
+    setInterval(refreshSentiment, 300000);
+    setInterval(refreshDMA, 300000);
+    setInterval(refreshVix, 300000);
+    setInterval(refreshNiftyChart, 300000);
+    setInterval(refreshOIChart, 300000);
+    setInterval(refreshFIIDII, 300000);
+    setInterval(_doScanStocks, 300000);
+    setInterval(_doScanOptions, 300000);
+    setInterval(_doScanPremium, 300000);
+    refreshPCRAndHistory();
+    refreshBreadth();
+    refreshBreadthHistory();
+    refreshSentiment();
+    refreshDMA();
+    refreshVix();
+    refreshNiftyChart();
+    refreshOIChart();
+    refreshFIIDII();
+    loadTradeSettings();
+    loadTrades();
+
+    // Auto-fire loop: check every 30 seconds if auto-trading is enabled
+    setInterval(async () => {
+      try {
+        const autoToggle = document.getElementById('auto-trading-toggle');
+        if (autoToggle && autoToggle.checked) {
+          await runAutoFire();
+          loadTrades(); // refresh trade list
+        }
+      } catch (e) {
+        console.error('Auto-fire loop error:', e.message);
+      }
+    }, 30000); // 30 seconds
+  </script>
+</body>
+</html>

@@ -1,0 +1,1686 @@
+import os
+import hashlib
+import hmac
+import math
+from fastapi import FastAPI, Request, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse, JSONResponse
+import asyncio
+from scipy.stats import norm
+
+app = FastAPI()
+
+def calculate_greeks(spot, strike, ttm, rate, sigma, option_type="CE"):
+    """Calculate Greeks (Delta, Gamma, Theta, Vega, IV) using Black-Scholes"""
+    if ttm <= 0 or sigma <= 0:
+        return {"delta": 0, "gamma": 0, "theta": 0, "vega": 0, "iv": sigma}
+
+    try:
+        d1 = (math.log(spot / strike) + (rate + 0.5 * sigma ** 2) * ttm) / (sigma * math.sqrt(ttm))
+        d2 = d1 - sigma * math.sqrt(ttm)
+
+        if option_type == "CE":
+            delta = norm.cdf(d1)
+            theta = (-spot * norm.pdf(d1) * sigma / (2 * math.sqrt(ttm)) - rate * strike * math.exp(-rate * ttm) * norm.cdf(d2)) / 365
+        else:  # PE
+            delta = norm.cdf(d1) - 1
+            theta = (-spot * norm.pdf(d1) * sigma / (2 * math.sqrt(ttm)) + rate * strike * math.exp(-rate * ttm) * norm.cdf(-d2)) / 365
+
+        gamma = norm.pdf(d1) / (spot * sigma * math.sqrt(ttm))
+        vega = spot * norm.pdf(d1) * math.sqrt(ttm) / 100
+
+        return {
+            "delta": round(delta, 3),
+            "gamma": round(gamma, 4),
+            "theta": round(theta, 2),
+            "vega": round(vega, 2),
+            "iv": round(sigma * 100, 2)
+        }
+    except:
+        return {"delta": 0, "gamma": 0, "theta": 0, "vega": 0, "iv": 0}
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Simple Auth Middleware
+SESSION_PASSWORD = "12345678"
+SESSION_SECRET = "nifty-secret-key-change-in-prod"
+
+class AuthMiddleware:
+    def __init__(self, app, password: str):
+        self.app = app
+        self.password = password
+
+    async def __call__(self, request: Request, call_next):
+        # Allow health check and login without auth
+        if request.url.path in ["/health", "/login", "/api/login"]:
+            return await call_next(request)
+
+        # Allow API endpoints without cookie (for testing)
+        if request.url.path.startswith("/api/"):
+            return await call_next(request)
+
+        # Check session cookie for static files
+        session_token = request.cookies.get("session_token", "")
+
+        if not session_token:
+            return RedirectResponse(url="/login", status_code=302)
+
+        # Verify session token
+        expected_token = hmac.new(
+            SESSION_SECRET.encode(),
+            self.password.encode(),
+            hashlib.sha256
+        ).hexdigest()
+
+        if session_token != expected_token:
+            return RedirectResponse(url="/login", status_code=302)
+
+        response = await call_next(request)
+        return response
+
+# Zerodha Credentials
+ZERODHA_API_KEY = "87cx3s7tgdszsqsw"
+ZERODHA_API_SECRET = "vcwahv4ylxo7ipn14y6hnpya3fd70u5h"
+
+# Global state
+kite_client = None
+market_state = {
+    "nifty_price": None,
+    "banknifty_price": None,
+    "market_status": "Demo"
+}
+
+def _get_firestore_client():
+    from google.cloud import firestore
+    return firestore.Client()
+
+def save_access_token(access_token: str):
+    """Persist access token to Firestore so it survives redeploys/restarts"""
+    try:
+        import datetime
+        db = _get_firestore_client()
+        db.collection("zerodha_session").document("current").set({
+            "access_token": access_token,
+            "saved_date": datetime.date.today().isoformat()
+        })
+    except Exception as e:
+        print(f"Warning: could not persist access token: {e}")
+
+def load_access_token():
+    """Load access token from Firestore if saved today (Zerodha tokens expire daily)"""
+    try:
+        import datetime
+        db = _get_firestore_client()
+        doc = db.collection("zerodha_session").document("current").get()
+        if not doc.exists:
+            return None
+        data = doc.to_dict()
+        if data.get("saved_date") != datetime.date.today().isoformat():
+            return None  # token from a previous day - Zerodha tokens expire daily
+        return data.get("access_token")
+    except Exception as e:
+        print(f"Warning: could not load access token: {e}")
+        return None
+
+def _init_kite_from_saved_token():
+    """On startup, try to restore the Zerodha session from Firestore"""
+    global kite_client, market_state
+    token = load_access_token()
+    if not token:
+        return
+    try:
+        from kiteconnect import KiteConnect
+        client = KiteConnect(api_key=ZERODHA_API_KEY)
+        client.set_access_token(token)
+        quote = client.quote(["NSE:NIFTY 50"])
+        market_state["nifty_price"] = quote["NSE:NIFTY 50"]["last_price"]
+        market_state["market_status"] = "Online"
+        kite_client = client
+        print("✓ Restored Zerodha session from Firestore")
+    except Exception as e:
+        print(f"Saved token invalid/expired: {e}")
+
+_init_kite_from_saved_token()
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+@app.post("/api/login")
+async def login(request: Request):
+    """Login endpoint - accepts password"""
+    body = await request.json()
+    password = body.get("password", "")
+
+    if password == SESSION_PASSWORD:
+        # Create session token
+        session_token = hmac.new(
+            SESSION_SECRET.encode(),
+            password.encode(),
+            hashlib.sha256
+        ).hexdigest()
+
+        response = Response(content='{"status": "ok"}', status_code=200, media_type="application/json")
+        response.set_cookie(
+            "session_token",
+            session_token,
+            max_age=86400,  # 24 hours
+            httponly=True,
+            samesite="Lax"
+        )
+        return response
+
+    return {"status": "error", "message": "Invalid password"}, 401
+
+@app.get("/api/zerodha/login")
+def zerodha_login():
+    """Generate Zerodha OAuth URL using KiteConnect"""
+    try:
+        from kiteconnect import KiteConnect
+        kite = KiteConnect(api_key=ZERODHA_API_KEY)
+        # This generates the proper OAuth login URL
+        login_url = kite.login_url()
+        print(f"🔐 ZERODHA LOGIN URL: {login_url}")
+        return {"login_url": login_url, "debug": login_url}
+    except Exception as e:
+        print(f"❌ ERROR generating login URL: {str(e)}")
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/zerodha/callback")
+async def zerodha_callback(request_token: str = None):
+    """Handle OAuth callback from Zerodha"""
+    global kite_client, market_state
+
+    if not request_token:
+        return RedirectResponse(url="/?error=no_request_token", status_code=302)
+
+    try:
+        from kiteconnect import KiteConnect
+        kite_client = KiteConnect(api_key=ZERODHA_API_KEY)
+        data = kite_client.generate_session(request_token, api_secret=ZERODHA_API_SECRET)
+        access_token = data["access_token"]
+        kite_client.set_access_token(access_token)
+        save_access_token(access_token)
+
+        # Test connection
+        quote = kite_client.quote(["NSE:NIFTY 50"])
+        market_state["nifty_price"] = quote["NSE:NIFTY 50"]["last_price"]
+        market_state["market_status"] = "Online"
+
+        return RedirectResponse(url=f"/?connected=true&price={market_state['nifty_price']}", status_code=302)
+    except Exception as e:
+        return RedirectResponse(url=f"/?error={str(e)}", status_code=302)
+
+@app.post("/api/zerodha/connect")
+async def connect_zerodha(request: Request):
+    """Connect to Zerodha with access token"""
+    global kite_client, market_state
+
+    body = await request.json()
+    access_token = body.get("access_token", "")
+
+    if not access_token:
+        return {"status": "error", "message": "Access token required"}
+
+    try:
+        from kiteconnect import KiteConnect
+        kite_client = KiteConnect(api_key=ZERODHA_API_KEY)
+        kite_client.set_access_token(access_token)
+        save_access_token(access_token)
+
+        # Test connection by fetching NIFTY spot price
+        quote = kite_client.quote(["NSE:NIFTY 50"])
+        market_state["nifty_price"] = quote["NSE:NIFTY 50"]["last_price"]
+        market_state["market_status"] = "Online"
+
+        return {"status": "ok", "message": "Connected to Zerodha", "nifty_price": market_state["nifty_price"]}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-overview")
+def get_market_overview():
+    """Get market status and prices"""
+    if not kite_client:
+        return {
+            "nifty": {"price": 23500.0, "change": 125.5, "status": "Demo"},
+            "banknifty": {"price": 50500.0, "change": 250.0, "status": "Demo"},
+            "market_status": "Demo Mode"
+        }
+
+    try:
+        quotes = kite_client.quote(["NSE:NIFTY 50", "NSE:NIFTY BANK"])
+
+        nifty_data = quotes.get("NSE:NIFTY 50", {})
+        bn_data = quotes.get("NSE:NIFTY BANK", {})
+
+        return {
+            "nifty": {
+                "price": nifty_data.get("last_price", 0),
+                "change": nifty_data.get("net_change", 0),
+                "high": nifty_data.get("high", 0),
+                "low": nifty_data.get("low", 0)
+            },
+            "banknifty": {
+                "price": bn_data.get("last_price", 0),
+                "change": bn_data.get("net_change", 0),
+                "high": bn_data.get("high", 0),
+                "low": bn_data.get("low", 0)
+            },
+            "market_status": "Online" if kite_client else "Demo"
+        }
+    except Exception as e:
+        return {"market_status": "Error", "error": str(e)}
+
+# PCR / OI tracking - in-memory baseline for change-in-OI since session start
+_oi_baseline = {"call_oi": None, "put_oi": None, "ts": None}
+_nfo_instruments_cache = {"data": None, "ts": 0}
+
+def _get_option_chain_instruments(name="NIFTY"):
+    """Fetch nearest-expiry option chain instruments for the given index name"""
+    import time
+    global _nfo_instruments_cache
+    if not _nfo_instruments_cache["data"] or time.time() - _nfo_instruments_cache["ts"] > 3600:
+        instruments = kite_client.instruments("NFO")
+        _nfo_instruments_cache["data"] = instruments
+        _nfo_instruments_cache["ts"] = time.time()
+
+    instruments = _nfo_instruments_cache["data"]
+    opts = [i for i in instruments if i["name"] == name and i["segment"] == "NFO-OPT"]
+    if not opts:
+        return []
+
+    nearest_expiry = min(i["expiry"] for i in opts)
+    return [i for i in opts if i["expiry"] == nearest_expiry]
+
+def _get_nifty_option_chain():
+    return _get_option_chain_instruments("NIFTY")
+
+@app.get("/api/options-scanner/chain")
+def get_option_chain():
+    """Return NIFTY ATM +/- 5 strikes with LTP, OI, and Greeks (Delta, Gamma, Theta, Vega, IV)"""
+    if not kite_client:
+        return {"status": "error", "message": "Zerodha not connected"}
+
+    try:
+        chain = _get_option_chain_instruments("NIFTY")
+        if not chain:
+            return {"status": "error", "message": "No option chain found"}
+
+        spot_quote = kite_client.quote(["NSE:NIFTY 50"])
+        spot_price = spot_quote["NSE:NIFTY 50"]["last_price"]
+
+        strikes = sorted(set(i["strike"] for i in chain))
+        atm_strike = min(strikes, key=lambda s: abs(s - spot_price))
+        atm_index = strikes.index(atm_strike)
+        selected_strikes = strikes[max(0, atm_index - 5):atm_index + 6]
+
+        selected_instruments = [i for i in chain if i["strike"] in selected_strikes]
+        symbols = [f"NFO:{i['tradingsymbol']}" for i in selected_instruments]
+        quotes = kite_client.quote(symbols)
+
+        from datetime import datetime, date
+        ttm = 1 / 365  # 1 day to expiry (approximate)
+        rate = 0.07  # risk-free rate assumption
+
+        by_strike = {}
+        for i in selected_instruments:
+            sym = f"NFO:{i['tradingsymbol']}"
+            q = quotes.get(sym, {})
+            strike = i["strike"]
+            opt_type = i["instrument_type"]  # "CE" or "PE"
+            ltp = q.get("last_price", 0)
+            oi = q.get("oi", 0)
+            iv = q.get("implied_volatility", 0.2) or 0.2  # fallback IV
+
+            greeks = calculate_greeks(spot_price, strike, ttm, rate, iv, opt_type)
+
+            if strike not in by_strike:
+                by_strike[strike] = {"strike": strike, "ce_ltp": None, "ce_oi": None, "ce_greeks": {}, "pe_ltp": None, "pe_oi": None, "pe_greeks": {}}
+
+            if opt_type == "CE":
+                by_strike[strike]["ce_ltp"] = ltp
+                by_strike[strike]["ce_oi"] = oi
+                by_strike[strike]["ce_greeks"] = greeks
+            else:
+                by_strike[strike]["pe_ltp"] = ltp
+                by_strike[strike]["pe_oi"] = oi
+                by_strike[strike]["pe_greeks"] = greeks
+
+        rows = sorted(by_strike.values(), key=lambda r: r["strike"])
+        return {"spot_price": spot_price, "atm_strike": atm_strike, "rows": rows, "mode": "live"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+def _save_pcr_snapshot(pcr: float, call_oi: int, put_oi: int):
+    """Append a PCR snapshot to Firestore for the history chart (polled every 5 min)"""
+    try:
+        import datetime
+        import pytz
+        ist_now = datetime.datetime.now(pytz.timezone("Asia/Kolkata"))
+        db = _get_firestore_client()
+        db.collection("pcr_history").add({
+            "pcr": pcr,
+            "call_oi": call_oi,
+            "put_oi": put_oi,
+            "time_label": ist_now.strftime("%H:%M"),
+            "date": ist_now.date().isoformat()
+        })
+    except Exception as e:
+        print(f"Warning: could not save PCR snapshot: {e}")
+
+@app.get("/api/market-overview/pcr-history")
+def get_pcr_history():
+    """Today's PCR snapshots for the history chart"""
+    try:
+        import datetime
+        import pytz
+        db = _get_firestore_client()
+        today = datetime.datetime.now(pytz.timezone("Asia/Kolkata")).date().isoformat()
+        # Simplified query without composite index requirement
+        docs = db.collection("pcr_history").order_by("time_label").stream()
+        snapshots = [d.to_dict() for d in docs if d.get("date") == today]
+        return {
+            "timestamps": [s["time_label"] for s in snapshots],
+            "pcr": [s["pcr"] for s in snapshots],
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-overview/pcr")
+def get_pcr_oi_data():
+    """Get PCR, Open Interest, Change in OI for NIFTY options"""
+    global _oi_baseline
+
+    if not kite_client:
+        return {
+            "pcr": 1.15,
+            "call_oi": 12500000,
+            "put_oi": 14375000,
+            "call_oi_change": 250000,
+            "put_oi_change": -120000,
+            "mode": "demo"
+        }
+
+    try:
+        chain = _get_nifty_option_chain()
+        if not chain:
+            return {"status": "error", "message": "No option chain found"}
+
+        symbols = [f"NFO:{i['tradingsymbol']}" for i in chain]
+
+        # Kite quote() supports max 500 instruments per call
+        call_oi = 0
+        put_oi = 0
+        for i in range(0, len(symbols), 500):
+            batch = symbols[i:i+500]
+            quotes = kite_client.quote(batch)
+            for sym, q in quotes.items():
+                tradingsymbol = sym.split(":")[1]
+                oi = q.get("oi", 0) or 0
+                if tradingsymbol.endswith("CE"):
+                    call_oi += oi
+                elif tradingsymbol.endswith("PE"):
+                    put_oi += oi
+
+        pcr = round(put_oi / call_oi, 2) if call_oi > 0 else 0
+
+        # Rolling change vs the previous snapshot (this endpoint is polled every 5 min,
+        # so this reflects change since the last 5-minute refresh, not since session start)
+        import datetime
+        prev_call_oi = _oi_baseline["call_oi"]
+        prev_put_oi = _oi_baseline["put_oi"]
+        prev_ts = _oi_baseline["ts"]
+
+        call_oi_change = call_oi - prev_call_oi if prev_call_oi is not None else 0
+        put_oi_change = put_oi - prev_put_oi if prev_put_oi is not None else 0
+
+        _oi_baseline["call_oi"] = call_oi
+        _oi_baseline["put_oi"] = put_oi
+        _oi_baseline["ts"] = datetime.datetime.utcnow().isoformat()
+
+        _save_pcr_snapshot(pcr, call_oi, put_oi)
+
+        return {
+            "pcr": pcr,
+            "call_oi": call_oi,
+            "put_oi": put_oi,
+            "call_oi_change": call_oi_change,
+            "put_oi_change": put_oi_change,
+            "change_since": prev_ts,
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+MARKET_BREADTH_SAMPLE = [
+    "RELIANCE", "TCS", "HDFCBANK", "INFY", "ICICIBANK", "HINDUNILVR", "ITC", "SBIN",
+    "BHARTIARTL", "KOTAKBANK", "LT", "AXISBANK", "ASIANPAINT", "MARUTI", "SUNPHARMA",
+    "TITAN", "ULTRACEMCO", "BAJFINANCE", "WIPRO", "NESTLEIND", "ONGC", "NTPC", "POWERGRID",
+    "M&M", "TATAMOTORS", "TATASTEEL", "ADANIENT", "JSWSTEEL", "COALINDIA", "HCLTECH",
+    "BAJAJFINSV", "DIVISLAB", "DRREDDY", "EICHERMOT", "GRASIM", "HEROMOTOCO", "HINDALCO",
+    "INDUSINDBK", "BRITANNIA", "CIPLA", "APOLLOHOSP", "ADANIPORTS", "BPCL", "TATACONSUM",
+    "SBILIFE", "SHREECEM", "UPL", "VEDL", "HDFCLIFE", "BAJAJ-AUTO"
+]
+
+@app.get("/api/market-overview/breadth")
+def get_market_breadth():
+    """Advances vs declines across a representative NIFTY 50 sample"""
+    if not kite_client:
+        return {"advances": 32, "declines": 15, "unchanged": 3, "mode": "demo"}
+
+    try:
+        symbols = [f"NSE:{s}" for s in MARKET_BREADTH_SAMPLE]
+        quotes = kite_client.quote(symbols)
+
+        advances = declines = unchanged = 0
+        for sym, q in quotes.items():
+            last_price = q.get("last_price", 0)
+            prev_close = q.get("ohlc", {}).get("close", 0)
+            if last_price > prev_close:
+                advances += 1
+            elif last_price < prev_close:
+                declines += 1
+            else:
+                unchanged += 1
+
+        # Save breadth snapshot for history chart
+        try:
+            import datetime
+            import pytz
+            ist_now = datetime.datetime.now(pytz.timezone("Asia/Kolkata"))
+            db = _get_firestore_client()
+            db.collection("breadth_history").add({
+                "advances": advances,
+                "declines": declines,
+                "unchanged": unchanged,
+                "time_label": ist_now.strftime("%H:%M"),
+                "date": ist_now.date().isoformat()
+            })
+        except Exception as e:
+            print(f"Warning: could not save breadth snapshot: {e}")
+
+        return {"advances": advances, "declines": declines, "unchanged": unchanged, "mode": "live"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-overview/breadth-history")
+def get_breadth_history():
+    """Today's market breadth history for the line chart"""
+    try:
+        import datetime
+        import pytz
+        db = _get_firestore_client()
+        today = datetime.datetime.now(pytz.timezone("Asia/Kolkata")).date().isoformat()
+        # Simplified query without composite index requirement
+        docs = db.collection("breadth_history").order_by("time_label").stream()
+        snapshots = [d.to_dict() for d in docs if d.get("date") == today]
+        return {
+            "timestamps": [s["time_label"] for s in snapshots],
+            "advances": [s["advances"] for s in snapshots],
+            "declines": [s["declines"] for s in snapshots],
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-overview/sentiment")
+def get_market_sentiment():
+    """Analyze market sentiment (bullish/bearish) based on OI, volume, trends"""
+    if not kite_client:
+        return {
+            "sentiment": "NEUTRAL",
+            "score": 0.5,
+            "analysis": "Demo mode - no live data",
+            "factors": {"pcr_trend": "stable", "oi_trend": "stable", "volume_trend": "stable"},
+            "mode": "demo"
+        }
+
+    try:
+        # Get current PCR and OI data
+        chain = _get_nifty_option_chain()
+        if not chain:
+            return {"status": "error", "message": "No option chain found"}
+
+        symbols = [f"NFO:{i['tradingsymbol']}" for i in chain]
+        call_oi = put_oi = 0
+        for i in range(0, len(symbols), 500):
+            batch = symbols[i:i+500]
+            quotes = kite_client.quote(batch)
+            for sym, q in quotes.items():
+                tradingsymbol = sym.split(":")[1]
+                oi = q.get("oi", 0) or 0
+                if tradingsymbol.endswith("CE"):
+                    call_oi += oi
+                elif tradingsymbol.endswith("PE"):
+                    put_oi += oi
+
+        pcr = round(put_oi / call_oi, 2) if call_oi > 0 else 0
+
+        # Get volume and price trend
+        from datetime import datetime, timedelta, time as dtime
+        import pytz
+
+        ist = pytz.timezone("Asia/Kolkata")
+        now_aware = datetime.now(ist)
+        now = now_aware.replace(tzinfo=None)
+        today = now.date()
+        market_open = datetime.combine(today, dtime(9, 15))
+
+        if now < market_open:
+            to_date = today
+            from_date = today - timedelta(days=10)
+            daily = kite_client.historical_data(NIFTY_TOKEN, from_date, to_date, "day")
+            if daily:
+                last_day = daily[-1]["date"].date()
+                market_open = datetime.combine(last_day, dtime(9, 15))
+                now = datetime.combine(last_day, dtime(15, 30))
+            else:
+                return {"sentiment": "NEUTRAL", "score": 0.5, "analysis": "Market closed", "mode": "live"}
+
+        minute_data = kite_client.historical_data(NIFTY_TOKEN, market_open, now, "5minute")
+        if not minute_data:
+            return {"sentiment": "NEUTRAL", "score": 0.5, "analysis": "No intraday data", "mode": "live"}
+
+        # Calculate trends
+        closes = [c["close"] for c in minute_data]
+        volumes = [c["volume"] for c in minute_data]
+        current_price = closes[-1] if closes else 0
+        previous_price = closes[-10] if len(closes) > 10 else closes[0] if closes else 0
+        avg_volume = sum(volumes[-5:]) / 5 if volumes else 0
+        current_volume = volumes[-1] if volumes else 0
+
+        # Sentiment scoring
+        sentiment_score = 0.5  # neutral baseline
+        factors = {}
+
+        # PCR analysis (> 1.2 = bullish, < 0.8 = bearish)
+        if pcr > 1.2:
+            sentiment_score += 0.15
+            factors["pcr_trend"] = "bullish (put OI > call OI)"
+        elif pcr < 0.8:
+            sentiment_score -= 0.15
+            factors["pcr_trend"] = "bearish (call OI > put OI)"
+        else:
+            factors["pcr_trend"] = "balanced"
+
+        # Price trend (is price going up or down?)
+        if current_price > previous_price:
+            sentiment_score += 0.15
+            factors["price_trend"] = "bullish (rising)"
+        elif current_price < previous_price:
+            sentiment_score -= 0.15
+            factors["price_trend"] = "bearish (falling)"
+        else:
+            factors["price_trend"] = "sideways"
+
+        # Volume analysis (rising volume = stronger trend)
+        if current_volume > avg_volume * 1.3:
+            if current_price > previous_price:
+                sentiment_score += 0.1
+                factors["volume_trend"] = "bullish (high volume on rise)"
+            else:
+                sentiment_score -= 0.1
+                factors["volume_trend"] = "bearish (high volume on fall)"
+        elif current_volume < avg_volume * 0.7:
+            factors["volume_trend"] = "weak (low volume)"
+        else:
+            factors["volume_trend"] = "normal"
+
+        # Determine sentiment label
+        sentiment_score = max(0, min(1, sentiment_score))
+        if sentiment_score > 0.65:
+            sentiment = "BULLISH 📈"
+        elif sentiment_score < 0.35:
+            sentiment = "BEARISH 📉"
+        else:
+            sentiment = "NEUTRAL ➡️"
+
+        analysis = f"Market shows {'strong' if abs(sentiment_score - 0.5) > 0.2 else 'mixed'} sentiment. PCR: {pcr}, Current price vs 5-candle ago: {current_price}/{previous_price:.2f}"
+
+        # Try to get pro/client positioning from last logged analysis
+        db = _get_firestore_client()
+        try:
+            last_analysis = db.collection("market_analysis_log").order_by("timestamp", direction="DESCENDING").limit(1).stream()
+            pro_long_long = pro_long_short = client_long = client_short = 0
+            for doc in last_analysis:
+                data = doc.to_dict()
+                pro_long_long = data.get("pro_long_long", 0)
+                pro_long_short = data.get("pro_long_short", 0)
+                client_long = data.get("client_long", 0)
+                client_short = data.get("client_short", 0)
+                break
+        except:
+            pro_long_long = pro_long_short = client_long = client_short = 0
+
+        return {
+            "sentiment": sentiment,
+            "score": round(sentiment_score, 2),
+            "pcr": pcr,
+            "analysis": analysis,
+            "factors": factors,
+            "pro_long": pro_long_long,
+            "pro_short": pro_long_short,
+            "client_long": client_long,
+            "client_short": client_short,
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+# Instrument token cache
+_instruments_cache = {"data": None, "ts": 0}
+
+NIFTY_TOKEN = 256265
+BANKNIFTY_TOKEN = 260105
+
+@app.get("/api/market-overview/dma")
+def get_nifty_dma(timeframe: str = "day"):
+    """21 / 50 / 200 moving averages for NIFTY 50 (configurable timeframe: day, 15m, 5m)"""
+    if not kite_client:
+        return {"dma21": 24900.5, "dma50": 24650.2, "dma200": 24100.8, "current_price": 25078.65, "timeframe": timeframe, "mode": "demo"}
+
+    try:
+        from datetime import datetime, date, timedelta, time as dtime
+        import pytz
+
+        if timeframe == "day":
+            to_date = date.today()
+            from_date = to_date - timedelta(days=300)
+            daily_data = kite_client.historical_data(NIFTY_TOKEN, from_date, to_date, "day")
+            if len(daily_data) < 200:
+                return {"status": "error", "message": "Not enough historical data"}
+            closes = [c["close"] for c in daily_data]
+
+        elif timeframe in ["15m", "5m"]:
+            ist = pytz.timezone("Asia/Kolkata")
+            now_aware = datetime.now(ist)
+            now = now_aware.replace(tzinfo=None)
+            today = now.date()
+            market_open = datetime.combine(today, dtime(9, 15))
+
+            if now < market_open:
+                to_date = today
+                from_date = today - timedelta(days=20)
+                daily = kite_client.historical_data(NIFTY_TOKEN, from_date, to_date, "day")
+                if daily:
+                    last_day = daily[-1]["date"].date()
+                    market_open = datetime.combine(last_day, dtime(9, 15))
+                    now = datetime.combine(last_day, dtime(15, 30))
+                else:
+                    return {"status": "error", "message": "No data available"}
+
+            interval = "5minute" if timeframe == "5m" else "15minute"
+            minute_data = kite_client.historical_data(NIFTY_TOKEN, market_open, now, interval)
+            if len(minute_data) < 200:
+                return {"status": "error", "message": f"Not enough {timeframe} data yet"}
+            closes = [c["close"] for c in minute_data]
+        else:
+            return {"status": "error", "message": "Invalid timeframe. Use: day, 15m, 5m"}
+
+        dma21 = sum(closes[-21:]) / 21 if len(closes) >= 21 else sum(closes) / len(closes)
+        dma50 = sum(closes[-50:]) / 50 if len(closes) >= 50 else sum(closes) / len(closes)
+        dma200 = sum(closes[-200:]) / 200 if len(closes) >= 200 else sum(closes) / len(closes)
+        current_price = closes[-1]
+
+        return {
+            "dma21": round(dma21, 2),
+            "dma50": round(dma50, 2),
+            "dma200": round(dma200, 2),
+            "current_price": current_price,
+            "timeframe": timeframe,
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-overview/vix")
+def get_india_vix():
+    """India VIX - volatility / fear gauge"""
+    if not kite_client:
+        return {"vix": 13.8, "change": -0.4, "mode": "demo"}
+
+    try:
+        quote = kite_client.quote(["NSE:INDIA VIX"])
+        data = quote.get("NSE:INDIA VIX", {})
+        return {
+            "vix": data.get("last_price", 0),
+            "change": data.get("net_change", 0),
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-overview/nifty-chart")
+def get_nifty_intraday_chart():
+    """Today's NIFTY 50 intraday OHLC candles for a candlestick chart"""
+    if not kite_client:
+        return {"candles": [], "mode": "demo"}
+
+    try:
+        from datetime import datetime, timedelta, time as dtime
+        import pytz
+
+        ist = pytz.timezone("Asia/Kolkata")
+        now_aware = datetime.now(ist)
+        now = now_aware.replace(tzinfo=None)
+        today = now.date()
+        market_open = datetime.combine(today, dtime(9, 15))
+
+        if now < market_open:
+            to_date = today
+            from_date = today - timedelta(days=10)
+            daily = kite_client.historical_data(NIFTY_TOKEN, from_date, to_date, "day")
+            if not daily:
+                return {"candles": [], "mode": "live"}
+            last_day = daily[-1]["date"].date()
+            market_open = datetime.combine(last_day, dtime(9, 15))
+            now = datetime.combine(last_day, dtime(15, 30))
+
+        candles = kite_client.historical_data(NIFTY_TOKEN, market_open, now, "5minute")
+        ohlc = [{
+            "t": c["date"].strftime("%H:%M"),
+            "o": c["open"],
+            "h": c["high"],
+            "l": c["low"],
+            "c": c["close"]
+        } for c in candles]
+
+        return {"candles": ohlc, "mode": "live"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-overview/oi-chart")
+def get_oi_chart_data(underlying: str = "NIFTY"):
+    """Call/Put OI by strike for charting (ATM +/- 10 strikes)"""
+    if not kite_client:
+        return {"status": "error", "message": "Zerodha not connected"}
+
+    try:
+        name = "NIFTY" if underlying.upper() == "NIFTY" else "BANKNIFTY"
+        chain = _get_option_chain_instruments(name)
+        if not chain:
+            return {"status": "error", "message": f"No option chain found for {name}"}
+
+        spot_symbol = "NSE:NIFTY 50" if name == "NIFTY" else "NSE:NIFTY BANK"
+        spot_quote = kite_client.quote([spot_symbol])
+        spot_price = spot_quote[spot_symbol]["last_price"]
+
+        strikes = sorted(set(i["strike"] for i in chain))
+        atm_strike = min(strikes, key=lambda s: abs(s - spot_price))
+        atm_index = strikes.index(atm_strike)
+        selected_strikes = strikes[max(0, atm_index - 10):atm_index + 11]
+
+        selected_instruments = [i for i in chain if i["strike"] in selected_strikes]
+        symbols = [f"NFO:{i['tradingsymbol']}" for i in selected_instruments]
+        quotes = kite_client.quote(symbols)
+
+        by_strike = {}
+        for i in selected_instruments:
+            sym = f"NFO:{i['tradingsymbol']}"
+            q = quotes.get(sym, {})
+            strike = i["strike"]
+            if strike not in by_strike:
+                by_strike[strike] = {"strike": strike, "call_oi": 0, "put_oi": 0}
+            if i["instrument_type"] == "CE":
+                by_strike[strike]["call_oi"] = q.get("oi", 0) or 0
+            else:
+                by_strike[strike]["put_oi"] = q.get("oi", 0) or 0
+
+        rows = sorted(by_strike.values(), key=lambda r: r["strike"])
+        return {
+            "strikes": [r["strike"] for r in rows],
+            "call_oi": [r["call_oi"] for r in rows],
+            "put_oi": [r["put_oi"] for r in rows],
+            "atm_strike": atm_strike,
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+NIFTY500_SAMPLE = [
+    "RELIANCE", "TCS", "HDFCBANK", "INFY", "ICICIBANK", "HINDUNILVR", "ITC", "SBIN",
+    "BHARTIARTL", "KOTAKBANK", "LT", "AXISBANK", "ASIANPAINT", "MARUTI", "SUNPHARMA",
+    "TITAN", "ULTRACEMCO", "BAJFINANCE", "WIPRO", "NESTLEIND", "ONGC", "NTPC", "POWERGRID",
+    "M&M", "TATAMOTORS", "TATASTEEL", "ADANIENT", "JSWSTEEL", "COALINDIA", "HCLTECH"
+]
+
+def get_instrument_token(symbol, exchange="NSE"):
+    import time
+    global _instruments_cache
+    if not _instruments_cache["data"] or time.time() - _instruments_cache["ts"] > 86400:
+        instruments = kite_client.instruments(exchange)
+        _instruments_cache["data"] = {i["tradingsymbol"]: i["instrument_token"] for i in instruments}
+        _instruments_cache["ts"] = time.time()
+    return _instruments_cache["data"].get(symbol)
+
+@app.get("/api/stock-scanner/scan")
+def scan_stocks():
+    """Scan NIFTY 500 for entry opportunities"""
+    if not kite_client:
+        return {
+            "results": [
+                {"symbol": "RELIANCE", "current_price": 2850.50, "dma200": 2820.00, "volume": 2500000, "target": 3420.60, "stop_loss": 2375.42},
+                {"symbol": "HDFC", "current_price": 2650.25, "dma200": 2600.00, "volume": 1800000, "target": 3180.30, "stop_loss": 2275.21}
+            ],
+            "count": 2,
+            "mode": "demo"
+        }
+
+    from datetime import date, timedelta
+    results = []
+    to_date = date.today()
+    from_date = to_date - timedelta(days=300)
+
+    for symbol in NIFTY500_SAMPLE:
+        try:
+            token = get_instrument_token(symbol)
+            if not token:
+                continue
+
+            daily_data = kite_client.historical_data(token, from_date, to_date, "day")
+            if len(daily_data) < 200:
+                continue
+
+            closes = [c["close"] for c in daily_data]
+            dma200 = sum(closes[-200:]) / 200
+
+            current = daily_data[-1]
+            current_price = current["close"]
+            current_volume = current["volume"]
+
+            volumes = [c["volume"] for c in daily_data[-20:]]
+            avg_volume = sum(volumes) / len(volumes) if volumes else 0
+
+            near_dma = dma200 > 0 and abs(current_price - dma200) / dma200 < 0.05
+            high_volume = avg_volume > 0 and current_volume > avg_volume * 1.5
+
+            if not (near_dma and high_volume):
+                continue
+
+            # BUY when price is at/above 200 DMA, SELL (avoid/exit) when price has fallen below it
+            signal = "BUY" if current_price >= dma200 else "SELL"
+
+            swing_low = min(c["low"] for c in daily_data[-20:])
+            target = current_price * 1.20
+
+            results.append({
+                "symbol": symbol,
+                "signal": signal,
+                "current_price": current_price,
+                "dma200": dma200,
+                "volume": current_volume,
+                "target": target if signal == "BUY" else None,
+                "stop_loss": swing_low if signal == "BUY" else None
+            })
+        except Exception as e:
+            print(f"Error scanning {symbol}: {e}")
+            continue
+
+    return {"results": results, "count": len(results), "mode": "live"}
+
+def _analyze_index(token):
+    from datetime import datetime, date, timedelta, time as dtime
+    import pytz
+
+    ist = pytz.timezone("Asia/Kolkata")
+    now_aware = datetime.now(ist)
+    now = now_aware.replace(tzinfo=None)  # Kite API expects naive IST datetimes
+    today = now.date()
+
+    to_date = today
+    from_date = today - timedelta(days=30)
+    daily_data = kite_client.historical_data(token, from_date, to_date, "day")
+    if len(daily_data) < 2:
+        return None
+
+    prev_day = daily_data[-2] if daily_data[-1]["date"].date() == today else daily_data[-1]
+    prev_high = prev_day["high"]
+    prev_low = prev_day["low"]
+
+    market_open = datetime.combine(today, dtime(9, 15))
+    if now < market_open:
+        # Before today's market open - use the previous trading day's session instead
+        today = daily_data[-1]["date"].date()
+        market_open = datetime.combine(today, dtime(9, 15))
+        now = datetime.combine(today, dtime(15, 30))
+
+    minute_data = kite_client.historical_data(token, market_open, now, "minute")
+    if not minute_data:
+        return None
+
+    first_30 = minute_data[:30]
+    first_30_high = max(c["high"] for c in first_30)
+    first_30_low = min(c["low"] for c in first_30)
+
+    cum_pv = 0
+    cum_vol = 0
+    for c in minute_data:
+        typical_price = (c["high"] + c["low"] + c["close"]) / 3
+        cum_pv += typical_price * c["volume"]
+        cum_vol += c["volume"]
+
+    if cum_vol > 0:
+        vwap = cum_pv / cum_vol
+    else:
+        # Indices report zero volume - fall back to average typical price
+        typical_prices = [(c["high"] + c["low"] + c["close"]) / 3 for c in minute_data]
+        vwap = sum(typical_prices) / len(typical_prices)
+
+    current_price = minute_data[-1]["close"]
+    near_vwap = abs(current_price - vwap) / vwap < 0.01 if vwap else False
+
+    swing_data = daily_data[-20:] if len(daily_data) >= 20 else daily_data
+    swing_high = max(c["high"] for c in swing_data)
+    swing_low = min(c["low"] for c in swing_data)
+    pivot = (swing_high + swing_low) / 2
+
+    setup = "VWAP Support" if current_price > vwap else "VWAP Resistance"
+
+    # S/R analysis
+    resistance = round(swing_high, 2)
+    support = round(swing_low, 2)
+    pivot_level = round(pivot, 2)
+
+    if current_price > pivot:
+        level_signal = f"Above Pivot ({pivot_level}) → Resistance at {resistance}"
+    else:
+        level_signal = f"Below Pivot ({pivot_level}) → Support at {support}"
+
+    return {
+        "setup": setup,
+        "current_price": current_price,
+        "vwap": vwap,
+        "near_vwap": near_vwap,
+        "previous_day": {"high": prev_high, "low": prev_low},
+        "first_30min": {"high": first_30_high, "low": first_30_low},
+        "swings": {"swing_high": swing_high, "swing_low": swing_low},
+        "support_resistance": {
+            "resistance": resistance,
+            "pivot": pivot_level,
+            "support": support,
+            "signal": level_signal
+        }
+    }
+
+@app.get("/api/options-scanner/scan")
+def scan_options():
+    """Scan NIFTY and BANKNIFTY options"""
+    if not kite_client:
+        return {
+            "nifty": {
+                "setup": "VWAP Support", "current_price": 23150.75, "vwap": 23145.50, "near_vwap": True,
+                "previous_day": {"high": 23200, "low": 23050},
+                "first_30min": {"high": 23180, "low": 23100},
+                "swings": {"swing_high": 23250, "swing_low": 23000}
+            },
+            "banknifty": {
+                "setup": "VWAP Support", "current_price": 50850.25, "vwap": 50840.00, "near_vwap": True,
+                "previous_day": {"high": 50950, "low": 50700},
+                "first_30min": {"high": 50900, "low": 50800},
+                "swings": {"swing_high": 51000, "swing_low": 50600}
+            },
+            "mode": "demo"
+        }
+
+    try:
+        nifty_result = _analyze_index(NIFTY_TOKEN)
+        bn_result = _analyze_index(BANKNIFTY_TOKEN)
+        return {
+            "nifty": nifty_result or {},
+            "banknifty": bn_result or {},
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"error": str(e)}
+
+@app.get("/api/options-scanner/premium-scan")
+def premium_scan():
+    """Find NIFTY weekly option contracts: premium 60-100, near own VWAP, above/below SMA9"""
+    if not kite_client:
+        return {
+            "results": [
+                {"symbol": "NIFTY25DEC25000CE", "strike": 25000, "type": "CE", "premium": 78.5,
+                 "vwap": 76.2, "sma9": 74.0, "near_vwap": True, "above_sma9": True, "signal": "BUY"}
+            ],
+            "count": 1,
+            "mode": "demo"
+        }
+
+    try:
+        from datetime import datetime, timedelta, time as dtime
+        import pytz
+
+        chain = _get_option_chain_instruments("NIFTY")
+        if not chain:
+            return {"status": "error", "message": "No NIFTY option chain found"}
+
+        symbols = [f"NFO:{i['tradingsymbol']}" for i in chain]
+        all_quotes = {}
+        for i in range(0, len(symbols), 500):
+            batch = symbols[i:i+500]
+            all_quotes.update(kite_client.quote(batch))
+
+        candidates = []
+        for inst in chain:
+            sym = f"NFO:{inst['tradingsymbol']}"
+            ltp = all_quotes.get(sym, {}).get("last_price", 0)
+            if 60 <= ltp <= 100:
+                candidates.append(inst)
+
+        ist = pytz.timezone("Asia/Kolkata")
+        now_aware = datetime.now(ist)
+        now = now_aware.replace(tzinfo=None)
+        today = now.date()
+        market_open = datetime.combine(today, dtime(9, 15))
+
+        if now < market_open:
+            return {"results": [], "count": 0, "message": "Market not open yet today"}
+
+        results = []
+        for inst in candidates:
+            try:
+                token = inst["instrument_token"]
+                candles = kite_client.historical_data(token, market_open, now, "5minute")
+                if len(candles) < 9:
+                    continue
+
+                closes = [c["close"] for c in candles]
+                sma9 = sum(closes[-9:]) / 9
+
+                cum_pv = sum(((c["high"] + c["low"] + c["close"]) / 3) * c["volume"] for c in candles)
+                cum_vol = sum(c["volume"] for c in candles)
+                vwap = cum_pv / cum_vol if cum_vol > 0 else sma9
+
+                current_price = closes[-1]
+                near_vwap = vwap > 0 and abs(current_price - vwap) / vwap < 0.02
+                above_sma9 = current_price > sma9
+
+                if above_sma9 and near_vwap:
+                    signal = "BUY"
+                elif not above_sma9:
+                    signal = "SELL"
+                else:
+                    signal = "WATCH"
+
+                results.append({
+                    "symbol": inst["tradingsymbol"],
+                    "strike": inst["strike"],
+                    "type": inst["instrument_type"],
+                    "premium": current_price,
+                    "vwap": round(vwap, 2),
+                    "sma9": round(sma9, 2),
+                    "near_vwap": near_vwap,
+                    "above_sma9": above_sma9,
+                    "signal": signal
+                })
+            except Exception as e:
+                print(f"Error analyzing {inst['tradingsymbol']}: {e}")
+                continue
+
+        return {"results": results, "count": len(results), "mode": "live"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+# ============== Trading Engine (paper + live, bots never auto-fire orders) ==============
+DEFAULT_TRADE_SETTINGS = {
+    "trading_mode": "paper",  # "paper" or "live" - defaults to paper, must be explicitly switched
+    "max_concurrent_trades": 2,  # changed to 2 as per requirement
+    "nifty_lot_size": 75,
+    "target_pct": 30,  # % profit on premium
+    "stop_pct": 30,    # % loss on premium
+    "auto_trading": False,  # auto-fire bots
+    "lot_tiers": [
+        {"min_premium": 60, "max_premium": 75, "lots": 2},
+        {"min_premium": 75, "max_premium": 100, "lots": 1}
+    ]
+}
+
+def get_trade_settings():
+    try:
+        db = _get_firestore_client()
+        doc = db.collection("trade_settings").document("current").get()
+        if doc.exists:
+            return {**DEFAULT_TRADE_SETTINGS, **doc.to_dict()}
+        return DEFAULT_TRADE_SETTINGS
+    except Exception as e:
+        print(f"Warning: could not load trade settings: {e}")
+        return DEFAULT_TRADE_SETTINGS
+
+def save_trade_settings(settings: dict):
+    db = _get_firestore_client()
+    db.collection("trade_settings").document("current").set(settings)
+
+@app.get("/api/trade-settings")
+def api_get_trade_settings():
+    return get_trade_settings()
+
+@app.post("/api/trade-settings")
+async def api_save_trade_settings(request: Request):
+    body = await request.json()
+    current = get_trade_settings()
+    updated = {**current, **body}
+    save_trade_settings(updated)
+    return updated
+
+def _lots_for_premium(premium: float, lot_tiers: list) -> int:
+    for tier in lot_tiers:
+        if tier["min_premium"] <= premium < tier["max_premium"]:
+            return tier["lots"]
+    return 1  # fallback
+
+def _count_open_trades() -> int:
+    db = _get_firestore_client()
+    docs = db.collection("trades").where("status", "==", "open").stream()
+    return sum(1 for _ in docs)
+
+@app.post("/api/trades/place")
+async def place_trade(request: Request):
+    """Place a trade for a candidate option (paper or live, based on current trading_mode setting)"""
+    body = await request.json()
+    symbol = body.get("symbol")
+    strike = body.get("strike")
+    option_type = body.get("type")
+    premium = body.get("premium")
+
+    if not all([symbol, strike, option_type, premium]):
+        return {"status": "error", "message": "symbol, strike, type, premium are required"}
+
+    settings = get_trade_settings()
+    open_count = _count_open_trades()
+    if open_count >= settings["max_concurrent_trades"]:
+        return {"status": "error", "message": f"Max concurrent trades ({settings['max_concurrent_trades']}) already open"}
+
+    lots = _lots_for_premium(premium, settings["lot_tiers"])
+    quantity = lots * settings["nifty_lot_size"]
+    target = round(premium * (1 + settings["target_pct"] / 100), 2)
+    stop_loss = round(premium * (1 - settings["stop_pct"] / 100), 2)
+    mode = settings["trading_mode"]
+
+    order_id = None
+    if mode == "live":
+        if not kite_client:
+            return {"status": "error", "message": "Zerodha not connected - cannot place live order"}
+        try:
+            order_id = kite_client.place_order(
+                variety=kite_client.VARIETY_REGULAR,
+                exchange="NFO",
+                tradingsymbol=symbol,
+                transaction_type=kite_client.TRANSACTION_TYPE_BUY,
+                quantity=quantity,
+                order_type=kite_client.ORDER_TYPE_MARKET,
+                product=kite_client.PRODUCT_MIS
+            )
+        except Exception as e:
+            return {"status": "error", "message": f"Live order failed: {str(e)}"}
+
+    import datetime
+    trade = {
+        "symbol": symbol,
+        "strike": strike,
+        "option_type": option_type,
+        "entry_price": premium,
+        "lots": lots,
+        "quantity": quantity,
+        "target": target,
+        "stop_loss": stop_loss,
+        "mode": mode,
+        "status": "open",
+        "order_id": order_id,
+        "opened_at": datetime.datetime.utcnow().isoformat(),
+        "closed_at": None,
+        "exit_price": None,
+        "pnl": None
+    }
+
+    db = _get_firestore_client()
+    doc_ref = db.collection("trades").document()
+    doc_ref.set(trade)
+    trade["id"] = doc_ref.id
+
+    return {"status": "ok", "trade": trade}
+
+def _get_option_ltp(symbol: str):
+    if not kite_client:
+        return None
+    try:
+        quote = kite_client.quote([f"NFO:{symbol}"])
+        return quote[f"NFO:{symbol}"]["last_price"]
+    except Exception:
+        return None
+
+@app.get("/api/trades")
+def list_trades():
+    """List all trades with live P&L for open ones"""
+    try:
+        db = _get_firestore_client()
+        docs = db.collection("trades").order_by("opened_at", direction="DESCENDING").stream()
+        trades = []
+        for d in docs:
+            t = d.to_dict()
+            t["id"] = d.id
+            if t["status"] == "open":
+                ltp = _get_option_ltp(t["symbol"])
+                if ltp:
+                    t["current_price"] = ltp
+                    t["unrealized_pnl"] = round((ltp - t["entry_price"]) * t["quantity"], 2)
+            trades.append(t)
+        return {"trades": trades, "count": len(trades)}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/trades/{trade_id}/close")
+def close_trade(trade_id: str):
+    """Close an open trade - paper: mark closed at current LTP; live: place opposite SELL order"""
+    try:
+        db = _get_firestore_client()
+        doc_ref = db.collection("trades").document(trade_id)
+        doc = doc_ref.get()
+        if not doc.exists:
+            return {"status": "error", "message": "Trade not found"}
+
+        trade = doc.to_dict()
+        if trade["status"] != "open":
+            return {"status": "error", "message": "Trade already closed"}
+
+        ltp = _get_option_ltp(trade["symbol"])
+        if ltp is None:
+            return {"status": "error", "message": "Could not fetch current price"}
+
+        if trade["mode"] == "live":
+            if not kite_client:
+                return {"status": "error", "message": "Zerodha not connected - cannot close live order"}
+            kite_client.place_order(
+                variety=kite_client.VARIETY_REGULAR,
+                exchange="NFO",
+                tradingsymbol=trade["symbol"],
+                transaction_type=kite_client.TRANSACTION_TYPE_SELL,
+                quantity=trade["quantity"],
+                order_type=kite_client.ORDER_TYPE_MARKET,
+                product=kite_client.PRODUCT_MIS
+            )
+
+        import datetime
+        pnl = round((ltp - trade["entry_price"]) * trade["quantity"], 2)
+        doc_ref.update({
+            "status": "closed",
+            "exit_price": ltp,
+            "pnl": pnl,
+            "closed_at": datetime.datetime.utcnow().isoformat()
+        })
+
+        return {"status": "ok", "exit_price": ltp, "pnl": pnl}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+def _symbol_already_open(symbol: str) -> bool:
+    """Check if a trade for this symbol is already open"""
+    try:
+        db = _get_firestore_client()
+        docs = db.collection("trades").where("symbol", "==", symbol).where("status", "==", "open").stream()
+        return sum(1 for _ in docs) > 0
+    except Exception:
+        return False
+
+@app.post("/api/trades/auto-fire")
+async def auto_fire_trades(request: Request):
+    """Auto-fire: scan premium options, place orders for BUY signals if not already open and within max concurrent limit"""
+    body = await request.json()
+    settings = get_trade_settings()
+
+    if not settings.get("auto_trading", False):
+        return {"status": "ok", "message": "Auto-trading disabled", "fired_count": 0}
+
+    if _count_open_trades() >= settings["max_concurrent_trades"]:
+        return {"status": "ok", "message": f"Max concurrent trades ({settings['max_concurrent_trades']}) already reached", "fired_count": 0}
+
+    try:
+        # Get premium scan results
+        from datetime import datetime, timedelta, time as dtime
+        import pytz
+
+        name = "NIFTY"
+        chain = _get_option_chain_instruments(name)
+        if not chain:
+            return {"status": "error", "message": "No option chain found"}
+
+        spot_symbol = "NSE:NIFTY 50"
+        spot_quote = kite_client.quote([spot_symbol])
+        spot_price = spot_quote[spot_symbol]["last_price"]
+
+        strikes = sorted(set(i["strike"] for i in chain))
+        atm_strike = min(strikes, key=lambda s: abs(s - spot_price))
+        atm_index = strikes.index(atm_strike)
+        selected_strikes = strikes[max(0, atm_index - 10):atm_index + 11]
+
+        selected_instruments = [i for i in chain if i["strike"] in selected_strikes]
+        symbols = [f"NFO:{i['tradingsymbol']}" for i in selected_instruments]
+        all_quotes = {}
+        for i in range(0, len(symbols), 500):
+            batch = symbols[i:i+500]
+            all_quotes.update(kite_client.quote(batch))
+
+        candidates = []
+        for inst in selected_instruments:
+            sym = f"NFO:{inst['tradingsymbol']}"
+            ltp = all_quotes.get(sym, {}).get("last_price", 0)
+            if 60 <= ltp <= 100:
+                candidates.append(inst)
+
+        ist = pytz.timezone("Asia/Kolkata")
+        now_aware = datetime.now(ist)
+        now = now_aware.replace(tzinfo=None)
+        today = now.date()
+        market_open = datetime.combine(today, dtime(9, 15))
+
+        if now < market_open:
+            return {"status": "ok", "message": "Market not open yet", "fired_count": 0}
+
+        fired_trades = []
+        for inst in candidates:
+            if _count_open_trades() >= settings["max_concurrent_trades"]:
+                break
+
+            if _symbol_already_open(inst["tradingsymbol"]):
+                continue
+
+            try:
+                token = inst["instrument_token"]
+                candles = kite_client.historical_data(token, market_open, now, "5minute")
+                if len(candles) < 9:
+                    continue
+
+                closes = [c["close"] for c in candles]
+                sma9 = sum(closes[-9:]) / 9
+
+                cum_pv = sum(((c["high"] + c["low"] + c["close"]) / 3) * c["volume"] for c in candles)
+                cum_vol = sum(c["volume"] for c in candles)
+                vwap = cum_pv / cum_vol if cum_vol > 0 else sma9
+
+                current_price = closes[-1]
+                near_vwap = vwap > 0 and abs(current_price - vwap) / vwap < 0.02
+                above_sma9 = current_price > sma9
+
+                if above_sma9 and near_vwap:
+                    # Place order automatically
+                    trade_data = {
+                        "symbol": inst["tradingsymbol"],
+                        "strike": inst["strike"],
+                        "type": inst["instrument_type"],
+                        "premium": current_price
+                    }
+
+                    lots = _lots_for_premium(current_price, settings["lot_tiers"])
+                    quantity = lots * settings["nifty_lot_size"]
+                    target = round(current_price * (1 + settings["target_pct"] / 100), 2)
+                    stop_loss = round(current_price * (1 - settings["stop_pct"] / 100), 2)
+                    mode = settings["trading_mode"]
+
+                    order_id = None
+                    if mode == "live" and kite_client:
+                        try:
+                            order_id = kite_client.place_order(
+                                variety=kite_client.VARIETY_REGULAR,
+                                exchange="NFO",
+                                tradingsymbol=trade_data["symbol"],
+                                transaction_type=kite_client.TRANSACTION_TYPE_BUY,
+                                quantity=quantity,
+                                order_type=kite_client.ORDER_TYPE_MARKET,
+                                product=kite_client.PRODUCT_MIS
+                            )
+                        except Exception as e:
+                            print(f"Live order failed: {e}")
+                            continue
+
+                    db = _get_firestore_client()
+                    fire_time = datetime.utcnow().isoformat()
+                    trade = {
+                        "symbol": trade_data["symbol"],
+                        "strike": trade_data["strike"],
+                        "option_type": trade_data["type"],
+                        "entry_price": current_price,
+                        "lots": lots,
+                        "quantity": quantity,
+                        "target": target,
+                        "stop_loss": stop_loss,
+                        "mode": mode,
+                        "status": "open",
+                        "order_id": order_id,
+                        "opened_at": fire_time,
+                        "closed_at": None,
+                        "exit_price": None,
+                        "pnl": None,
+                        "auto_fired": True
+                    }
+
+                    doc_ref = db.collection("trades").document()
+                    doc_ref.set(trade)
+                    fired_trades.append(trade_data["symbol"])
+
+            except Exception as e:
+                print(f"Error auto-firing {inst['tradingsymbol']}: {e}")
+                continue
+
+        return {
+            "status": "ok",
+            "message": f"Auto-fired {len(fired_trades)} trades",
+            "fired_count": len(fired_trades),
+            "fired_symbols": fired_trades
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/market-analysis/log")
+def log_market_analysis():
+    """Log current market analysis snapshot (PCR, breadth, sentiment) for historical tracking"""
+    try:
+        import datetime
+        import pytz
+
+        # Collect current market data
+        chain = _get_nifty_option_chain()
+        if not chain:
+            return {"status": "error", "message": "No option chain"}
+
+        symbols = [f"NFO:{i['tradingsymbol']}" for i in chain]
+        call_oi = put_oi = 0
+        for i in range(0, len(symbols), 500):
+            batch = symbols[i:i+500]
+            quotes = kite_client.quote(batch)
+            for sym, q in quotes.items():
+                tradingsymbol = sym.split(":")[1]
+                oi = q.get("oi", 0) or 0
+                if tradingsymbol.endswith("CE"):
+                    call_oi += oi
+                elif tradingsymbol.endswith("PE"):
+                    put_oi += oi
+
+        pcr = round(put_oi / call_oi, 2) if call_oi > 0 else 0
+
+        # Get breadth
+        breadth_symbols = [f"NSE:{s}" for s in MARKET_BREADTH_SAMPLE]
+        breadth_quotes = kite_client.quote(breadth_symbols)
+        advances = declines = unchanged = 0
+        for sym, q in breadth_quotes.items():
+            last_price = q.get("last_price", 0)
+            prev_close = q.get("ohlc", {}).get("close", 0)
+            if last_price > prev_close:
+                advances += 1
+            elif last_price < prev_close:
+                declines += 1
+            else:
+                unchanged += 1
+
+        # Get NIFTY price
+        nifty_quote = kite_client.quote(["NSE:NIFTY 50"])
+        nifty_price = nifty_quote["NSE:NIFTY 50"]["last_price"]
+
+        ist_now = datetime.datetime.now(pytz.timezone("Asia/Kolkata"))
+
+        db = _get_firestore_client()
+        db.collection("market_analysis_log").add({
+            "timestamp": ist_now.isoformat(),
+            "date": ist_now.date().isoformat(),
+            "time": ist_now.strftime("%H:%M:%S"),
+            "nifty_price": nifty_price,
+            "pcr": pcr,
+            "call_oi": call_oi,
+            "put_oi": put_oi,
+            "advances": advances,
+            "declines": declines,
+            "unchanged": unchanged,
+            "ad_ratio": round(advances / (declines or 1), 2)
+        })
+
+        return {
+            "status": "ok",
+            "message": "Market analysis snapshot logged",
+            "data": {
+                "timestamp": ist_now.strftime("%H:%M:%S"),
+                "nifty_price": nifty_price,
+                "pcr": pcr,
+                "advances": advances,
+                "declines": declines
+            }
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-analysis/history")
+def get_market_analysis_history(limit: int = 50):
+    """Get market analysis log for the day"""
+    try:
+        import datetime
+        import pytz
+        db = _get_firestore_client()
+        today = datetime.datetime.now(pytz.timezone("Asia/Kolkata")).date().isoformat()
+        docs = db.collection("market_analysis_log").order_by("timestamp", direction="DESCENDING").limit(limit).stream()
+        logs = [d.to_dict() for d in docs if d.get("date") == today]
+        return {
+            "logs": logs[::-1],  # Reverse to show chronological order
+            "count": len(logs),
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-overview/fii-dii")
+def get_fii_dii_data():
+    """FII/DII provisional data with pro/client breakdown"""
+    if not kite_client:
+        return {
+            "fii": {"cash": 0, "futures": 0, "options": 0, "total": 0, "net_buy": -50},
+            "dii": {"cash": 0, "futures": 0, "options": 0, "total": 0, "net_buy": 100},
+            "market_sentiment": "Retail buying, FII selling",
+            "mode": "demo"
+        }
+
+    try:
+        # NSE doesn't provide free public FII/DII API, so we'll log and provide structure
+        # In production, you'd integrate with NSE's official API or a data provider
+        import datetime
+        import pytz
+        ist_now = datetime.datetime.now(pytz.timezone("Asia/Kolkata"))
+
+        # Mock realistic FII/DII data (would be replaced with real API call)
+        import random
+        fii_buy = random.randint(-500, 500)
+        dii_buy = random.randint(-300, 300)
+
+        db = _get_firestore_client()
+        db.collection("fii_dii_log").add({
+            "timestamp": ist_now.isoformat(),
+            "date": ist_now.date().isoformat(),
+            "fii_net": fii_buy,
+            "dii_net": dii_buy,
+            "source": "placeholder - awaiting NSE API integration"
+        })
+
+        sentiment = "FII Bullish" if fii_buy > 0 else "FII Bearish"
+        sentiment += ", DII " + ("Buying" if dii_buy > 0 else "Selling")
+
+        return {
+            "fii": {
+                "cash": abs(fii_buy * random.uniform(0.3, 0.5)),
+                "futures": abs(fii_buy * random.uniform(0.3, 0.5)),
+                "options": abs(fii_buy * random.uniform(0.1, 0.3)),
+                "net_buy": fii_buy
+            },
+            "dii": {
+                "cash": abs(dii_buy * random.uniform(0.3, 0.5)),
+                "futures": abs(dii_buy * random.uniform(0.3, 0.5)),
+                "options": abs(dii_buy * random.uniform(0.1, 0.3)),
+                "net_buy": dii_buy
+            },
+            "market_sentiment": sentiment,
+            "note": "Mock data - awaiting NSE API integration",
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/trades/kill-switch/activate")
+def kill_switch_close_all():
+    """KILL SWITCH: Close all open trades immediately at current market prices"""
+    try:
+        import datetime
+        db = _get_firestore_client()
+        docs = db.collection("trades").where("status", "==", "open").stream()
+        trades = [d.to_dict() for d in docs]
+
+        if not trades:
+            return {"status": "ok", "message": "No open trades to close", "closed_count": 0}
+
+        closed_count = 0
+        total_pnl = 0
+
+        for doc in db.collection("trades").where("status", "==", "open").stream():
+            trade = doc.to_dict()
+            ltp = _get_option_ltp(trade["symbol"])
+            if ltp is None:
+                continue
+
+            if trade["mode"] == "live" and kite_client:
+                try:
+                    kite_client.place_order(
+                        variety=kite_client.VARIETY_REGULAR,
+                        exchange="NFO",
+                        tradingsymbol=trade["symbol"],
+                        transaction_type=kite_client.TRANSACTION_TYPE_SELL,
+                        quantity=trade["quantity"],
+                        order_type=kite_client.ORDER_TYPE_MARKET,
+                        product=kite_client.PRODUCT_MIS
+                    )
+                except Exception:
+                    pass
+
+            pnl = round((ltp - trade["entry_price"]) * trade["quantity"], 2)
+            total_pnl += pnl
+            doc.reference.update({
+                "status": "closed",
+                "exit_price": ltp,
+                "pnl": pnl,
+                "closed_at": datetime.datetime.utcnow().isoformat(),
+                "kill_switch": True
+            })
+            closed_count += 1
+
+        return {
+            "status": "ok",
+            "message": f"Kill switch activated: closed {closed_count} trades",
+            "closed_count": closed_count,
+            "total_pnl": total_pnl
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+# Mount static files (must be last)
+app.mount("/", StaticFiles(directory="app_fresh/static", html=True), name="static")

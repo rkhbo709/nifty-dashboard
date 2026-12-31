@@ -1,0 +1,12 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+python-multipart==0.0.20
+kiteconnect==4.2.0
+requests==2.34.2
+itsdangerous==2.2.0
+tzdata==2025.2
+pytz==2025.2
+google-cloud-firestore==2.19.0
+scipy==1.14.0
+numpy==1.26.4
