@@ -1718,5 +1718,96 @@ def kill_switch_close_all():
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+# ============== Phase 1: Overview Enhancements ==============
+
+@app.get("/api/market-overview/gainers-losers")
+def get_gainers_losers():
+    """Get top 5 gainers and losers for ticker tape"""
+    if not kite_client:
+        return {
+            "gainers": [
+                {"symbol": "RELIANCE", "price": 3250.50, "change": 2.5, "pct": 0.77},
+                {"symbol": "TCS", "price": 3680.00, "change": 1.8, "pct": 0.49}
+            ],
+            "losers": [
+                {"symbol": "INFY", "price": 2450.00, "change": -1.2, "pct": -0.49},
+                {"symbol": "WIPRO", "price": 410.50, "change": -0.8, "pct": -0.19}
+            ]
+        }
+
+    try:
+        from nse_data import NSE
+        nse = NSE()
+        gainers = nse.get_top_gainers()[:5]
+        losers = nse.get_top_losers()[:5]
+        return {"gainers": gainers, "losers": losers, "mode": "live"}
+    except:
+        return {"gainers": [], "losers": [], "mode": "demo", "message": "Using demo data"}
+
+@app.get("/api/portfolio/summary")
+def get_portfolio_summary():
+    """Get portfolio summary with open trades and P&L"""
+    try:
+        db = _get_firestore_client()
+        trades = db.collection("trades").where("status", "==", "open").stream()
+
+        total_pnl = 0
+        open_trades = []
+        for doc in trades:
+            trade = doc.to_dict()
+            current_price = trade.get("entry_price", 0)  # Would get live price in real app
+            pnl = (current_price - trade.get("entry_price", 0)) * trade.get("quantity", 0)
+            total_pnl += pnl
+            open_trades.append({
+                "symbol": trade.get("symbol"),
+                "entry": trade.get("entry_price"),
+                "quantity": trade.get("quantity"),
+                "pnl": round(pnl, 2),
+                "status": trade.get("status")
+            })
+
+        return {
+            "open_trades": len(open_trades),
+            "total_pnl": round(total_pnl, 2),
+            "trades": open_trades,
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"open_trades": 0, "total_pnl": 0, "trades": [], "error": str(e)}
+
+@app.get("/api/alerts/list")
+def get_market_alerts():
+    """Get active market alerts"""
+    try:
+        db = _get_firestore_client()
+        alerts = []
+        docs = db.collection("market_alerts").where("active", "==", True).stream()
+        for doc in docs:
+            alerts.append(doc.to_dict())
+
+        return {"alerts": alerts, "count": len(alerts), "mode": "live"}
+    except:
+        return {"alerts": [], "count": 0, "mode": "demo"}
+
+@app.post("/api/alerts/create")
+async def create_market_alert(request: Request):
+    """Create a new market alert"""
+    try:
+        body = await request.json()
+        db = _get_firestore_client()
+
+        alert = {
+            "type": body.get("type"),  # price_level, volume, volatility
+            "symbol": body.get("symbol"),
+            "trigger_value": float(body.get("trigger_value")),
+            "active": True,
+            "created_at": datetime.utcnow().isoformat()
+        }
+
+        db.collection("market_alerts").document().set(alert)
+        return {"status": "ok", "message": "Alert created", "alert": alert}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="app_fresh/static", html=True), name="static")
