@@ -721,6 +721,31 @@
           </div>
         </div>
 
+        <!-- Strategy Analysis Table with LLM Reasoning -->
+        <div class="card">
+          <h2>📊 Strategy Decision Analysis (LLM Powered)</h2>
+          <div style="overflow-x: auto; margin-top: 15px;">
+            <table style="width: 100%; font-size: 11px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">Strategy</th>
+                  <th style="padding: 10px; text-align: center; color: #60a5fa;">Score</th>
+                  <th style="padding: 10px; text-align: center; color: #a78bfa;">Confidence</th>
+                  <th style="padding: 10px; text-align: center; color: #4ade80;">Greeks</th>
+                  <th style="padding: 10px; text-align: center; color: #cbd5e1;">Buy %</th>
+                  <th style="padding: 10px; text-align: center; color: #cbd5e1;">Sell %</th>
+                  <th style="padding: 10px; text-align: center; color: #f59e0b;">Decision</th>
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">LLM Reasoning</th>
+                </tr>
+              </thead>
+              <tbody id="strategy-analysis-table">
+                <tr><td colspan="8" style="text-align: center; padding: 20px; color: #94a3b8;">Loading strategy analysis...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="status-msg" id="strategy-analysis-msg">Analyzing with LLM...</div>
+        </div>
+
         <!-- Trade Details -->
         <div class="card">
           <h2>📋 Trade Entry Details</h2>
@@ -2342,9 +2367,46 @@
       }
     }
 
+    async function loadStrategyAnalysis() {
+      try {
+        const res = await fetch('/api/phase4/strategy-analysis');
+        const data = await res.json();
+
+        if (!data.strategies_table || data.strategies_table.length === 0) {
+          document.getElementById('strategy-analysis-table').innerHTML =
+            '<tr><td colspan="8" style="text-align: center; padding: 20px; color: #94a3b8;">No data available</td></tr>';
+          return;
+        }
+
+        const tbody = document.getElementById('strategy-analysis-table');
+        tbody.innerHTML = data.strategies_table.map(strategy => {
+          const decisionColor = strategy.decision.includes('SELECTED') ? '#22c55e' : '#ef4444';
+          const decisionBg = strategy.decision.includes('SELECTED') ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.1)';
+
+          return `<tr style="border-bottom: 1px solid #334155; background: ${decisionBg};">
+            <td style="padding: 10px; font-weight: 600; color: #cbd5e1;">${strategy.strategy}</td>
+            <td style="padding: 10px; text-align: center; color: #60a5fa; font-weight: 600;">${strategy.score}</td>
+            <td style="padding: 10px; text-align: center; color: #a78bfa;">${strategy.confidence}%</td>
+            <td style="padding: 10px; text-align: center; color: #4ade80;">${strategy.greeks_match}</td>
+            <td style="padding: 10px; text-align: center; color: #cbd5e1;">${strategy.buying_pressure.toFixed(1)}%</td>
+            <td style="padding: 10px; text-align: center; color: #cbd5e1;">${strategy.selling_pressure.toFixed(1)}%</td>
+            <td style="padding: 10px; text-align: center; color: ${decisionColor}; font-weight: 600;">${strategy.decision}</td>
+            <td style="padding: 10px; color: #cbd5e1; font-size: 11px;">${strategy.reasoning}</td>
+          </tr>`;
+        }).join('');
+
+        document.getElementById('strategy-analysis-msg').textContent =
+          `LLM Enabled: ${data.llm_enabled ? '✓' : '✗ Using Rules-Based Analysis'}`;
+      } catch (e) {
+        console.error('Error loading strategy analysis:', e);
+        document.getElementById('strategy-analysis-msg').textContent = 'Error loading analysis';
+      }
+    }
+
     // Load all Phase 4 data
     function loadPhase4Data() {
       loadStrategyDecision();
+      loadStrategyAnalysis();
       loadActiveTrades();
       loadRiskLimits();
     }
@@ -2368,6 +2430,7 @@
     setInterval(loadPhase2Data, 5000);
     setInterval(loadPhase3Data, 3000);
     setInterval(loadPhase4Data, 2000);
+    setInterval(loadStrategyAnalysis, 5000);
     refreshMarket();
     loadTickerTape();
     loadPortfolioSummary();
