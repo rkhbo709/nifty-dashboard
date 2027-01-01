@@ -231,6 +231,7 @@
       <div class="tabs">
         <button class="tab-btn active" data-tab="overview">Market Overview</button>
         <button class="tab-btn" data-tab="phase4">🤖 AI Auto-Fire</button>
+        <button class="tab-btn" data-tab="backtest">📊 Backtest</button>
         <button class="tab-btn" data-tab="paper-trades">📝 Paper Trading</button>
         <button class="tab-btn" data-tab="stocks">Stock Scanner</button>
         <button class="tab-btn" data-tab="trades">Trades</button>
@@ -883,6 +884,56 @@
           <h2>🧠 AI Analysis Details (Claude LLM)</h2>
           <div id="llm-analysis" style="font-size: 13px; color: #cbd5e1; line-height: 1.8; padding: 12px; background: #1e293b; border-radius: 4px;">
             Waiting for market analysis...
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-content" data-tab-panel="backtest">
+        <div class="card">
+          <h2>📊 Strategy Backtest Engine</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+            <div>
+              <label style="color: #94a3b8; font-size: 12px;">Start Date</label>
+              <input type="date" id="backtest-start" style="width: 100%; padding: 10px; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="color: #94a3b8; font-size: 12px;">End Date</label>
+              <input type="date" id="backtest-end" style="width: 100%; padding: 10px; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; border-radius: 4px;">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+            <button class="button" onclick="runBacktest()" style="background: #3b82f6;">▶ Run Backtest</button>
+            <button class="button" onclick="compareStrategies()" style="background: #a78bfa;">⚖ Compare Strategies</button>
+          </div>
+          <div class="status-msg" id="backtest-msg">Ready</div>
+        </div>
+
+        <div class="card">
+          <h2>Backtest Results</h2>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;" id="backtest-results-table">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">Strategy</th>
+                  <th style="padding: 10px; text-align: center; color: #60a5fa;">Total Trades</th>
+                  <th style="padding: 10px; text-align: center; color: #4ade80;">Win Rate</th>
+                  <th style="padding: 10px; text-align: center; color: #f87171;">Max Loss</th>
+                  <th style="padding: 10px; text-align: center; color: #cbd5e1;">Total P&L</th>
+                  <th style="padding: 10px; text-align: center; color: #a78bfa;">ROI %</th>
+                  <th style="padding: 10px; text-align: center; color: #ec4899;">Profit Factor</th>
+                </tr>
+              </thead>
+              <tbody id="backtest-results">
+                <tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">Run backtest to see results</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Strategy Details</h2>
+          <div id="strategy-details" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;">
+            <!-- Strategy cards will be populated here -->
           </div>
         </div>
       </div>
