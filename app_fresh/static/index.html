@@ -320,24 +320,26 @@
         <div class="card">
           <h2>ATM Greeks <span style="font-size: 11px; color: #94a3b8; font-weight: normal;">(auto-refreshes)</span></h2>
           <div style="overflow-x: auto;">
-            <table style="width: 100%; font-size: 11px; border-collapse: collapse;">
+            <table style="width: 100%; font-size: 10px; border-collapse: collapse;">
               <thead>
                 <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
-                  <th style="padding: 8px; text-align: center; color: #cbd5e1;">Strike</th>
-                  <th style="padding: 8px; text-align: center; color: #60a5fa;">Call LTP</th>
-                  <th style="padding: 8px; text-align: center; color: #4ade80;">Call Δ</th>
-                  <th style="padding: 8px; text-align: center; color: #a78bfa;">Call Γ</th>
-                  <th style="padding: 8px; text-align: center; color: #f59e0b;">Call Θ</th>
-                  <th style="padding: 8px; text-align: center; color: #ec4899;">Call ν</th>
-                  <th style="padding: 8px; text-align: center; color: #60a5fa;">Put LTP</th>
-                  <th style="padding: 8px; text-align: center; color: #f87171;">Put Δ</th>
-                  <th style="padding: 8px; text-align: center; color: #a78bfa;">Put Γ</th>
-                  <th style="padding: 8px; text-align: center; color: #f59e0b;">Put Θ</th>
-                  <th style="padding: 8px; text-align: center; color: #ec4899;">Put ν</th>
+                  <th style="padding: 6px; text-align: center; color: #cbd5e1;">Strike</th>
+                  <th style="padding: 6px; text-align: center; color: #4ade80;">Call OI</th>
+                  <th style="padding: 6px; text-align: center; color: #60a5fa;">Call LTP</th>
+                  <th style="padding: 6px; text-align: center; color: #4ade80;">Δ</th>
+                  <th style="padding: 6px; text-align: center; color: #a78bfa;">Γ</th>
+                  <th style="padding: 6px; text-align: center; color: #f59e0b;">Θ</th>
+                  <th style="padding: 6px; text-align: center; color: #ec4899;">ν</th>
+                  <th style="padding: 6px; text-align: center; color: #f87171;">Put OI</th>
+                  <th style="padding: 6px; text-align: center; color: #60a5fa;">Put LTP</th>
+                  <th style="padding: 6px; text-align: center; color: #f87171;">Δ</th>
+                  <th style="padding: 6px; text-align: center; color: #a78bfa;">Γ</th>
+                  <th style="padding: 6px; text-align: center; color: #f59e0b;">Θ</th>
+                  <th style="padding: 6px; text-align: center; color: #ec4899;">ν</th>
                 </tr>
               </thead>
               <tbody id="greeks-table">
-                <tr><td colspan="11" style="text-align: center; padding: 20px; color: #94a3b8;">Loading Greeks...</td></tr>
+                <tr><td colspan="13" style="text-align: center; padding: 20px; color: #94a3b8;">Loading Greeks...</td></tr>
               </tbody>
             </table>
           </div>
@@ -2623,22 +2625,24 @@
 
             html += `
               <tr style="border-bottom: 1px solid #334155;">
-                <td style="padding: 8px; text-align: center; color: #cbd5e1; font-weight: 600;">${strikeLabel}</td>
-                <td style="padding: 8px; text-align: center; color: #60a5fa; font-weight: 600;">${(call.ltp || '-').toFixed(2)}</td>
-                <td style="padding: 8px; text-align: center; color: #4ade80;">${(call.delta || 0).toFixed(3)}</td>
-                <td style="padding: 8px; text-align: center; color: #a78bfa;">${(call.gamma || 0).toFixed(4)}</td>
-                <td style="padding: 8px; text-align: center; color: #f59e0b;">${(call.theta || 0).toFixed(2)}</td>
-                <td style="padding: 8px; text-align: center; color: #ec4899;">${(call.vega || 0).toFixed(2)}</td>
-                <td style="padding: 8px; text-align: center; color: #60a5fa; font-weight: 600;">${(put.ltp || '-').toFixed(2)}</td>
-                <td style="padding: 8px; text-align: center; color: #f87171;">${(put.delta || 0).toFixed(3)}</td>
-                <td style="padding: 8px; text-align: center; color: #a78bfa;">${(put.gamma || 0).toFixed(4)}</td>
-                <td style="padding: 8px; text-align: center; color: #f59e0b;">${(put.theta || 0).toFixed(2)}</td>
-                <td style="padding: 8px; text-align: center; color: #ec4899;">${(put.vega || 0).toFixed(2)}</td>
+                <td style="padding: 6px; text-align: center; color: #cbd5e1; font-weight: 600;">${strikeLabel}</td>
+                <td style="padding: 6px; text-align: center; color: #4ade80; font-weight: 600;">${((row.call_oi || 0) / 1000000).toFixed(2)}M</td>
+                <td style="padding: 6px; text-align: center; color: #60a5fa; font-weight: 600;">${(call.ltp || '-').toFixed(2)}</td>
+                <td style="padding: 6px; text-align: center; color: #4ade80;">${(call.delta || 0).toFixed(3)}</td>
+                <td style="padding: 6px; text-align: center; color: #a78bfa;">${(call.gamma || 0).toFixed(4)}</td>
+                <td style="padding: 6px; text-align: center; color: #f59e0b;">${(call.theta || 0).toFixed(2)}</td>
+                <td style="padding: 6px; text-align: center; color: #ec4899;">${(call.vega || 0).toFixed(2)}</td>
+                <td style="padding: 6px; text-align: center; color: #f87171; font-weight: 600;">${((row.put_oi || 0) / 1000000).toFixed(2)}M</td>
+                <td style="padding: 6px; text-align: center; color: #60a5fa; font-weight: 600;">${(put.ltp || '-').toFixed(2)}</td>
+                <td style="padding: 6px; text-align: center; color: #f87171;">${(put.delta || 0).toFixed(3)}</td>
+                <td style="padding: 6px; text-align: center; color: #a78bfa;">${(put.gamma || 0).toFixed(4)}</td>
+                <td style="padding: 6px; text-align: center; color: #f59e0b;">${(put.theta || 0).toFixed(2)}</td>
+                <td style="padding: 6px; text-align: center; color: #ec4899;">${(put.vega || 0).toFixed(2)}</td>
               </tr>
             `;
           });
         }
-        document.getElementById('greeks-table').innerHTML = html || '<tr><td colspan="11" style="text-align: center; padding: 20px;">No Greeks data</td></tr>';
+        document.getElementById('greeks-table').innerHTML = html || '<tr><td colspan="13" style="text-align: center; padding: 20px;">No Greeks data</td></tr>';
         document.getElementById('greeks-msg').textContent = '✓ Updated';
         document.getElementById('greeks-msg').className = 'status-msg success';
       } catch (e) {

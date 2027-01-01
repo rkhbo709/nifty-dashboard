@@ -2843,11 +2843,11 @@ def get_market_greeks():
     if not kite_client:
         return {
             "greeks": [
-                {"strike": "-200", "call": {"ltp": 80, "delta": 0.85, "gamma": 0.0003, "theta": -0.5, "vega": 0.2}, "put": {"ltp": 30, "delta": -0.15, "gamma": 0.0003, "theta": -0.4, "vega": 0.2}},
-                {"strike": "-100", "call": {"ltp": 102, "delta": 0.72, "gamma": 0.0006, "theta": -0.68, "vega": 0.35}, "put": {"ltp": 52, "delta": -0.28, "gamma": 0.0006, "theta": -0.58, "vega": 0.35}},
-                {"strike": "ATM", "call": {"ltp": 125.50, "delta": 0.65, "gamma": 0.0008, "theta": -0.85, "vega": 0.42}, "put": {"ltp": 115.25, "delta": -0.35, "gamma": 0.0008, "theta": -0.72, "vega": 0.40}},
-                {"strike": "+100", "call": {"ltp": 148, "delta": 0.58, "gamma": 0.0006, "theta": -0.72, "vega": 0.38}, "put": {"ltp": 138, "delta": -0.42, "gamma": 0.0006, "theta": -0.65, "vega": 0.38}},
-                {"strike": "+200", "call": {"ltp": 170, "delta": 0.42, "gamma": 0.0003, "theta": -0.5, "vega": 0.25}, "put": {"ltp": 160, "delta": -0.58, "gamma": 0.0003, "theta": -0.45, "vega": 0.25}}
+                {"strike": "-200", "call_oi": 531115, "call": {"ltp": 80, "delta": 0.85, "gamma": 0.0003, "theta": -0.5, "vega": 0.2}, "put_oi": 4388475, "put": {"ltp": 30, "delta": -0.15, "gamma": 0.0003, "theta": -0.4, "vega": 0.2}},
+                {"strike": "-100", "call_oi": 2109640, "call": {"ltp": 102, "delta": 0.72, "gamma": 0.0006, "theta": -0.68, "vega": 0.35}, "put_oi": 8660405, "put": {"ltp": 52, "delta": -0.28, "gamma": 0.0006, "theta": -0.58, "vega": 0.35}},
+                {"strike": "ATM", "call_oi": 8466575, "call": {"ltp": 125.50, "delta": 0.65, "gamma": 0.0008, "theta": -0.85, "vega": 0.42}, "put_oi": 6514040, "put": {"ltp": 115.25, "delta": -0.35, "gamma": 0.0008, "theta": -0.72, "vega": 0.40}},
+                {"strike": "+100", "call_oi": 4633525, "call": {"ltp": 148, "delta": 0.58, "gamma": 0.0006, "theta": -0.72, "vega": 0.38}, "put_oi": 1610180, "put": {"ltp": 138, "delta": -0.42, "gamma": 0.0006, "theta": -0.65, "vega": 0.38}},
+                {"strike": "+200", "call_oi": 5180955, "call": {"ltp": 170, "delta": 0.42, "gamma": 0.0003, "theta": -0.5, "vega": 0.25}, "put_oi": 354835, "put": {"ltp": 160, "delta": -0.58, "gamma": 0.0003, "theta": -0.45, "vega": 0.25}}
             ],
             "mode": "demo"
         }
@@ -2883,8 +2883,10 @@ def get_market_greeks():
                 quote = kite_client.quote([sym])
                 q = quote.get(sym, {})
                 ltp = q.get("last_price", 0)
+                oi = q.get("oi", 0) or 0
                 iv = q.get("implied_volatility", 0.2) or 0.2
                 call_greeks = calculate_greeks(spot_price, strike, ttm, rate, iv, "CE")
+                strike_data["call_oi"] = oi
                 strike_data["call"] = {"ltp": ltp, "delta": call_greeks["delta"], "gamma": call_greeks["gamma"], "theta": call_greeks["theta"], "vega": call_greeks["vega"]}
 
             if put_instr:
@@ -2892,8 +2894,10 @@ def get_market_greeks():
                 quote = kite_client.quote([sym])
                 q = quote.get(sym, {})
                 ltp = q.get("last_price", 0)
+                oi = q.get("oi", 0) or 0
                 iv = q.get("implied_volatility", 0.2) or 0.2
                 put_greeks = calculate_greeks(spot_price, strike, ttm, rate, iv, "PE")
+                strike_data["put_oi"] = oi
                 strike_data["put"] = {"ltp": ltp, "delta": put_greeks["delta"], "gamma": put_greeks["gamma"], "theta": put_greeks["theta"], "vega": put_greeks["vega"]}
 
             greeks_result.append(strike_data)
