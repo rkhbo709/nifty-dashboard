@@ -2839,27 +2839,16 @@ async def close_paper_trade(request: Request):
 
 @app.get("/api/market-overview/greeks")
 def get_market_greeks():
-    """Get Greeks for ATM Call and Put"""
+    """Get Greeks for ATM and ±5 strikes (±200 points)"""
     if not kite_client:
         return {
-            "greeks": {
-                "atm_call": {
-                    "ltp": 125.50,
-                    "delta": 0.65,
-                    "gamma": 0.0008,
-                    "theta": -0.85,
-                    "vega": 0.42,
-                    "iv": 18.5
-                },
-                "atm_put": {
-                    "ltp": 115.25,
-                    "delta": -0.35,
-                    "gamma": 0.0008,
-                    "theta": -0.72,
-                    "vega": 0.40,
-                    "iv": 18.5
-                }
-            },
+            "greeks": [
+                {"strike": "-200", "call": {"ltp": 80, "delta": 0.85, "gamma": 0.0003, "theta": -0.5, "vega": 0.2}, "put": {"ltp": 30, "delta": -0.15, "gamma": 0.0003, "theta": -0.4, "vega": 0.2}},
+                {"strike": "-100", "call": {"ltp": 102, "delta": 0.72, "gamma": 0.0006, "theta": -0.68, "vega": 0.35}, "put": {"ltp": 52, "delta": -0.28, "gamma": 0.0006, "theta": -0.58, "vega": 0.35}},
+                {"strike": "ATM", "call": {"ltp": 125.50, "delta": 0.65, "gamma": 0.0008, "theta": -0.85, "vega": 0.42}, "put": {"ltp": 115.25, "delta": -0.35, "gamma": 0.0008, "theta": -0.72, "vega": 0.40}},
+                {"strike": "+100", "call": {"ltp": 148, "delta": 0.58, "gamma": 0.0006, "theta": -0.72, "vega": 0.38}, "put": {"ltp": 138, "delta": -0.42, "gamma": 0.0006, "theta": -0.65, "vega": 0.38}},
+                {"strike": "+200", "call": {"ltp": 170, "delta": 0.42, "gamma": 0.0003, "theta": -0.5, "vega": 0.25}, "put": {"ltp": 160, "delta": -0.58, "gamma": 0.0003, "theta": -0.45, "vega": 0.25}}
+            ],
             "mode": "demo"
         }
 
@@ -2874,49 +2863,40 @@ def get_market_greeks():
         strikes = sorted(set(i["strike"] for i in chain))
         atm_strike = min(strikes, key=lambda s: abs(s - spot_price))
 
-        atm_instruments = [i for i in chain if i["strike"] == atm_strike]
-        atm_call = next((i for i in atm_instruments if i["instrument_type"] == "CE"), None)
-        atm_put = next((i for i in atm_instruments if i["instrument_type"] == "PE"), None)
-
         from datetime import datetime
-        ttm = 1 / 365  # 1 day to expiry
+        ttm = 1 / 365
         rate = 0.07
 
-        greeks_result = {"atm_call": {}, "atm_put": {}}
+        greeks_result = []
+        strike_offsets = [-200, -100, 0, 100, 200]
 
-        if atm_call:
-            sym = f"NFO:{atm_call['tradingsymbol']}"
-            quote = kite_client.quote([sym])
-            q = quote.get(sym, {})
-            ltp = q.get("last_price", 0)
-            iv = q.get("implied_volatility", 0.2) or 0.2
+        for offset in strike_offsets:
+            strike = atm_strike + offset
+            instruments = [i for i in chain if i["strike"] == strike]
+            call_instr = next((i for i in instruments if i["instrument_type"] == "CE"), None)
+            put_instr = next((i for i in instruments if i["instrument_type"] == "PE"), None)
 
-            call_greeks = calculate_greeks(spot_price, atm_strike, ttm, rate, iv, "CE")
-            greeks_result["atm_call"] = {
-                "ltp": ltp,
-                "delta": call_greeks["delta"],
-                "gamma": call_greeks["gamma"],
-                "theta": call_greeks["theta"],
-                "vega": call_greeks["vega"],
-                "iv": call_greeks["iv"]
-            }
+            strike_data = {"strike": f"{offset:+d}" if offset != 0 else "ATM", "call": {}, "put": {}}
 
-        if atm_put:
-            sym = f"NFO:{atm_put['tradingsymbol']}"
-            quote = kite_client.quote([sym])
-            q = quote.get(sym, {})
-            ltp = q.get("last_price", 0)
-            iv = q.get("implied_volatility", 0.2) or 0.2
+            if call_instr:
+                sym = f"NFO:{call_instr['tradingsymbol']}"
+                quote = kite_client.quote([sym])
+                q = quote.get(sym, {})
+                ltp = q.get("last_price", 0)
+                iv = q.get("implied_volatility", 0.2) or 0.2
+                call_greeks = calculate_greeks(spot_price, strike, ttm, rate, iv, "CE")
+                strike_data["call"] = {"ltp": ltp, "delta": call_greeks["delta"], "gamma": call_greeks["gamma"], "theta": call_greeks["theta"], "vega": call_greeks["vega"]}
 
-            put_greeks = calculate_greeks(spot_price, atm_strike, ttm, rate, iv, "PE")
-            greeks_result["atm_put"] = {
-                "ltp": ltp,
-                "delta": put_greeks["delta"],
-                "gamma": put_greeks["gamma"],
-                "theta": put_greeks["theta"],
-                "vega": put_greeks["vega"],
-                "iv": put_greeks["iv"]
-            }
+            if put_instr:
+                sym = f"NFO:{put_instr['tradingsymbol']}"
+                quote = kite_client.quote([sym])
+                q = quote.get(sym, {})
+                ltp = q.get("last_price", 0)
+                iv = q.get("implied_volatility", 0.2) or 0.2
+                put_greeks = calculate_greeks(spot_price, strike, ttm, rate, iv, "PE")
+                strike_data["put"] = {"ltp": ltp, "delta": put_greeks["delta"], "gamma": put_greeks["gamma"], "theta": put_greeks["theta"], "vega": put_greeks["vega"]}
+
+            greeks_result.append(strike_data)
 
         return {"greeks": greeks_result, "mode": "live"}
     except Exception as e:
