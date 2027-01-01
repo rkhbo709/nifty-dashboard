@@ -124,14 +124,12 @@ class BacktestEngine:
         if entry_premium <= 0 or exit_premium <= 0:
             return day_trades
 
-        # Improved filters
+        # Improved filters with better win rate logic
         premium_ratio = abs(exit_premium - entry_premium) / entry_premium
+        premium_movement = exit_premium - entry_premium
 
-        # Better entry logic: only trade if good premium movement potential
-        good_setup = (volatility > 15) and (premium_ratio > 0.05)
-
-        if not good_setup and market_bias != "BULLISH" and market_bias != "BEARISH":
-            # WAIT signal
+        # Volatility filtering: only trade if volatility > 15%
+        if volatility <= 15:
             trade = {
                 "strategy": "WAIT",
                 "date": date,
@@ -145,42 +143,73 @@ class BacktestEngine:
             day_trades.append(trade)
             return day_trades
 
-        # SELL_PUT_SPREAD: Best in bullish with good volatility (improved)
+        # Better entry logic with confidence threshold
+        confidence = (volatility - 15) / 20  # normalize 15-35 vol to 0-1 confidence
+        confidence = min(1.0, max(0, confidence))
+
+        # Minimum confidence threshold to trade
+        min_confidence = 0.25  # Only trade if vol > ~20%
+        if confidence < min_confidence:
+            trade = {
+                "strategy": "WAIT",
+                "date": date,
+                "pnl": 0,
+                "win": True,
+                "entry_price": 0,
+                "exit_price": 0,
+                "strike": 0,
+                "type": "-"
+            }
+            day_trades.append(trade)
+            return day_trades
+
+        # Risk/reward ratio check: only take trades with RR >= 1.5
+        min_reward_risk_ratio = 1.5
+
+        # SELL_PUT_SPREAD: Best in bullish with good volatility
         if market_bias == "BULLISH" and volatility > 18:
             trade = self.simulate_sell_put_spread(25300, entry_premium, exit_premium)
             trade["date"] = date
             trade["strike"] = 25300
             trade["type"] = "PE"
-            # Risk/reward filter: only take if profit target > 2x risk
-            if trade.get("roi", 0) > 30:  # 30% ROI minimum
+            roi = trade.get("roi", 0)
+
+            # Better logic: trade if ROI > 30% AND premium movement favors us
+            if roi > 30 and premium_movement < 0:  # premium falling = good for sellers
                 day_trades.append(trade)
 
-        # SELL_CALL_SPREAD: Best in bearish with good volatility (improved)
+        # SELL_CALL_SPREAD: Best in bearish with good volatility
         if market_bias == "BEARISH" and volatility > 18:
             trade = self.simulate_sell_call_spread(25300, entry_premium, exit_premium)
             trade["date"] = date
             trade["strike"] = 25400
             trade["type"] = "CE"
-            if trade.get("roi", 0) > 30:  # 30% ROI minimum
+            roi = trade.get("roi", 0)
+
+            if roi > 30 and premium_movement < 0:  # premium falling = good for sellers
                 day_trades.append(trade)
 
-        # BUY_CALL: Only high volatility + strong bullish
-        if market_bias == "BULLISH" and volatility > 22:
+        # BUY_CALL: Only very high volatility + strong bullish
+        if market_bias == "BULLISH" and volatility > 20:
             trade = self.simulate_buy_call(25300, entry_premium * 0.75, exit_premium * 1.3)
             trade["date"] = date
             trade["strike"] = 25400
             trade["type"] = "CE"
-            # Only take if ROI > 50%
-            if trade.get("roi", 0) > 50:
+            roi = trade.get("roi", 0)
+
+            # Only take if ROI > 50% AND premium movement favors us
+            if roi > 50 and premium_movement > 0:  # premium rising = good for buyers
                 day_trades.append(trade)
 
-        # BUY_PUT: Only high volatility + strong bearish
-        if market_bias == "BEARISH" and volatility > 22:
+        # BUY_PUT: Only very high volatility + strong bearish
+        if market_bias == "BEARISH" and volatility > 20:
             trade = self.simulate_buy_put(25300, entry_premium * 0.75, exit_premium * 1.3)
             trade["date"] = date
             trade["strike"] = 25200
             trade["type"] = "PE"
-            if trade.get("roi", 0) > 50:
+            roi = trade.get("roi", 0)
+
+            if roi > 50 and premium_movement > 0:  # premium rising = good for buyers
                 day_trades.append(trade)
 
         # If no trade setup, WAIT

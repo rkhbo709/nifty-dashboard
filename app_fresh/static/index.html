@@ -230,9 +230,9 @@
 
       <div class="tabs">
         <button class="tab-btn active" data-tab="overview">Market Overview</button>
-        <button class="tab-btn" data-tab="analysis">📊 Options Analysis</button>
         <button class="tab-btn" data-tab="phase3">🔥 Pro Suite</button>
         <button class="tab-btn" data-tab="phase4">🤖 AI Auto-Fire</button>
+        <button class="tab-btn" data-tab="paper-trades">📝 Paper Trading</button>
         <button class="tab-btn" data-tab="stocks">Stock Scanner</button>
         <button class="tab-btn" data-tab="options">Options Bot</button>
         <button class="tab-btn" data-tab="trades">Trades</button>
@@ -241,226 +241,231 @@
       </div>
 
       <div class="tab-content active" data-tab-panel="overview">
+        <!-- Header with Kill Switch -->
         <div class="card">
-          <h2>Live Market</h2>
-          <div class="grid">
-            <div class="stat-box">
-              <div class="stat-label">NIFTY 50</div>
-              <div class="stat-value" id="nifty-price">-</div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2 style="margin: 0;">Options Market Dashboard</h2>
+            <button onclick="activateKillSwitch()" style="background: #dc2626; padding: 12px 20px; border: none; border-radius: 6px; color: white; font-weight: 600; cursor: pointer; font-size: 14px;">🛑 KILL SWITCH</button>
+          </div>
+        </div>
+
+        <!-- Live Market + P&L Tile -->
+        <div class="card">
+          <h2>Market Status</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div>
+              <div class="grid">
+                <div class="stat-box">
+                  <div class="stat-label">NIFTY 50</div>
+                  <div class="stat-value" id="nifty-price">-</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Bank NIFTY</div>
+                  <div class="stat-value" id="bn-price">-</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">India VIX</div>
+                  <div class="stat-value" id="vix-value">-</div>
+                  <div style="font-size: 12px; margin-top: 5px;" id="vix-change">-</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Status</div>
+                  <div class="stat-value" id="market-status" style="color: #facc15;">-</div>
+                </div>
+              </div>
             </div>
-            <div class="stat-box">
-              <div class="stat-label">Bank NIFTY</div>
-              <div class="stat-value" id="bn-price">-</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">Status</div>
-              <div class="stat-value" id="market-status" style="color: #facc15;">-</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">India VIX</div>
-              <div class="stat-value" id="vix-value">-</div>
-              <div style="font-size: 12px; margin-top: 5px;" id="vix-change">-</div>
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px;">
+              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">Total P&L</div>
+              <div style="font-size: 32px; font-weight: 700; margin-bottom: 10px;" id="total-pnl-value">₹0.00</div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div>
+                  <div style="font-size: 11px; color: #94a3b8;">Daily P&L</div>
+                  <div style="font-size: 18px; font-weight: 600;" id="daily-pnl-value">₹0.00</div>
+                </div>
+                <div>
+                  <div style="font-size: 11px; color: #94a3b8;">Status</div>
+                  <div style="font-size: 18px; font-weight: 600; color: #4ade80;" id="pnl-status">READY</div>
+                </div>
+              </div>
             </div>
           </div>
           <button class="button" onclick="refreshMarket()" style="margin-top: 15px;">Refresh</button>
           <div class="status-msg" id="market-msg">Ready</div>
         </div>
 
+        <!-- Bullish/Bearish Scenarios -->
         <div class="card">
-          <h2>NIFTY 50 — Moving Averages</h2>
-          <div style="margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap;">
-            <label style="font-size: 12px; color: #cbd5e1; display: flex; align-items: center;">Timeframe:</label>
-            <select id="dma-timeframe" onchange="refreshDMA()" style="background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; padding: 6px; font-size: 12px;">
-              <option value="day">Day (Closes)</option>
-              <option value="15m">15 Minutes</option>
-              <option value="5m">5 Minutes</option>
-            </select>
-          </div>
-          <div class="grid">
-            <div class="stat-box">
-              <div class="stat-label">21 DMA</div>
-              <div class="stat-value" id="dma21-value">-</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">50 DMA</div>
-              <div class="stat-value" id="dma50-value">-</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">200 DMA</div>
-              <div class="stat-value" id="dma200-value">-</div>
-            </div>
-          </div>
-          <div class="status-msg" id="dma-msg">Ready</div>
-        </div>
-
-        <div class="card">
-          <h2>NIFTY 50 — Intraday Chart</h2>
-          <canvas id="nifty-chart-canvas" height="80"></canvas>
-          <div class="status-msg" id="nifty-chart-msg">Ready</div>
-        </div>
-
-        <div class="card">
-          <h2>🎯 Ticker Tape - Top Movers</h2>
-          <div id="ticker-tape" style="overflow-x: auto; white-space: nowrap; padding: 10px; background: #0f172a; border-radius: 6px; font-size: 12px;">
-            <span style="color: #94a3b8;">Loading top gainers and losers...</span>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>💼 Portfolio Summary</h2>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
-            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
-              <div style="font-size: 11px; color: #94a3b8;">Open Trades</div>
-              <div style="font-size: 24px; font-weight: 600; color: #60a5fa;" id="portfolio-open-trades">0</div>
-            </div>
-            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
-              <div style="font-size: 11px; color: #94a3b8;">Total P&L</div>
-              <div style="font-size: 24px; font-weight: 600;" id="portfolio-total-pnl">₹0.00</div>
-            </div>
-          </div>
-          <div id="portfolio-trades" style="font-size: 12px; max-height: 150px; overflow-y: auto;"></div>
-        </div>
-
-        <div class="card">
-          <h2>🔔 Market Alerts</h2>
-          <div style="margin-bottom: 15px;">
-            <input type="text" id="alert-symbol" placeholder="Symbol (e.g., NIFTY)" style="width: 48%; padding: 8px; margin-right: 10px; background: #0f172a; border: 1px solid #334155; color: #e2e8f0; border-radius: 4px;">
-            <input type="number" id="alert-trigger" placeholder="Trigger price" style="width: 48%; padding: 8px; background: #0f172a; border: 1px solid #334155; color: #e2e8f0; border-radius: 4px;">
-            <button class="button" onclick="createAlert()" style="width: 100%; margin-top: 10px; padding: 8px;">➕ Add Alert</button>
-          </div>
-          <div id="alerts-list" style="font-size: 12px; max-height: 150px; overflow-y: auto;"></div>
-        </div>
-
-        <div class="card">
-          <h2>PCR &amp; Open Interest <span style="font-size: 11px; color: #94a3b8; font-weight: normal;">(auto-refreshes every 5 min)</span></h2>
-          <div class="grid">
-            <div class="stat-box">
-              <div class="stat-label">PCR (Put/Call Ratio)</div>
-              <div class="stat-value" id="pcr-value">-</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">Call OI</div>
-              <div class="stat-value" id="call-oi">-</div>
-              <div style="font-size: 11px; color: #94a3b8; margin-top: 3px;">Δ last 5 min</div>
-              <div style="font-size: 12px; margin-top: 2px;" id="call-oi-change">-</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">Put OI</div>
-              <div class="stat-value" id="put-oi">-</div>
-              <div style="font-size: 11px; color: #94a3b8; margin-top: 3px;">Δ last 5 min</div>
-              <div style="font-size: 12px; margin-top: 2px;" id="put-oi-change">-</div>
-            </div>
-          </div>
-          <div class="status-msg" id="pcr-msg">Ready</div>
-        </div>
-
-        <div class="card">
-          <h2>PCR History <span style="font-size: 11px; color: #94a3b8; font-weight: normal;">(every 5 min, today)</span></h2>
-          <canvas id="pcr-history-canvas" height="70"></canvas>
-          <div id="pcr-table-container" style="margin-top: 15px; overflow-x: auto; max-height: 200px; overflow-y: auto; border: 1px solid #334155; border-radius: 6px;"></div>
-          <div class="status-msg" id="pcr-history-msg">Ready</div>
-        </div>
-
-        <div class="card">
-          <h2>Open Interest by Strike (NIFTY, ATM ± 10)</h2>
-          <canvas id="oi-chart-canvas" height="90"></canvas>
-          <div class="status-msg" id="oi-chart-msg">Ready</div>
-        </div>
-
-        <div class="card">
-          <h2>Market Breadth</h2>
-          <div class="grid">
-            <div class="stat-box">
-              <div class="stat-label">Advances</div>
-              <div class="stat-value" id="breadth-advances" style="color: #4ade80;">-</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">Declines</div>
-              <div class="stat-value" id="breadth-declines" style="color: #f87171;">-</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">Unchanged</div>
-              <div class="stat-value" id="breadth-unchanged" style="color: #94a3b8;">-</div>
-            </div>
-          </div>
-          <h4>Breadth Trend (5-min updates)</h4>
-          <canvas id="breadth-chart-canvas" height="60" style="margin-top: 10px;"></canvas>
-          <div class="status-msg" id="breadth-msg">Ready</div>
-        </div>
-
-        <div class="card">
-          <h2>🎯 Market Sentiment</h2>
-          <div style="background: #0f172a; padding: 15px; border-radius: 6px; margin-bottom: 15px;">
-            <div style="font-size: 14px; color: #cbd5e1; margin-bottom: 10px;">Analysis</div>
-            <div style="font-size: 20px; font-weight: 600; margin-bottom: 10px;" id="sentiment-label">-</div>
-            <div style="font-size: 12px; color: #94a3b8;" id="sentiment-analysis">Ready</div>
-          </div>
-          <div style="font-size: 12px; color: #cbd5e1; padding: 12px; background: #1e293b; border-radius: 4px; line-height: 1.6;">
-            <div><strong>PCR Trend:</strong> <span id="factor-pcr">-</span></div>
-            <div><strong>Price Trend:</strong> <span id="factor-price">-</span></div>
-            <div><strong>Volume Trend:</strong> <span id="factor-volume">-</span></div>
-            <div style="margin-top: 8px;"><strong>Current PCR:</strong> <span id="sentiment-pcr">-</span></div>
-            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #334155;">
-              <strong>Resistance:</strong> <span id="sr-resistance">-</span><br/>
-              <strong>Pivot:</strong> <span id="sr-pivot">-</span><br/>
-              <strong>Support:</strong> <span id="sr-support">-</span><br/>
-              <div style="margin-top: 5px; color: #94a3b8;" id="sr-signal">-</div>
-            </div>
-            <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #334155; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-              <div>
-                <div style="color: #60a5fa; font-size: 11px;">Pro Traders</div>
-                <div><span style="color: #4ade80;">Longs: </span><span id="pro-longs" style="font-weight: 600;">-</span></div>
-                <div><span style="color: #f87171;">Shorts: </span><span id="pro-shorts" style="font-weight: 600;">-</span></div>
-              </div>
-              <div>
-                <div style="color: #a78bfa; font-size: 11px;">Client Traders</div>
-                <div><span style="color: #4ade80;">Longs: </span><span id="client-longs" style="font-weight: 600;">-</span></div>
-                <div><span style="color: #f87171;">Shorts: </span><span id="client-shorts" style="font-weight: 600;">-</span></div>
+          <h2>Market Scenarios</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div style="border: 2px solid #22c55e; padding: 15px; border-radius: 6px; background: rgba(34, 197, 94, 0.05);">
+              <h3 style="color: #22c55e; margin: 0 0 10px 0;">📈 Bullish</h3>
+              <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
+                <div><strong>If:</strong> <span id="bullish-condition">Sustains above ATM</span></div>
+                <div style="margin-top: 8px;"><strong>Targets:</strong></div>
+                <div style="font-size: 12px; color: #94a3b8;" id="bullish-targets">+100pts, +150pts, +200pts</div>
+                <div style="margin-top: 8px;"><strong>Action:</strong> <span id="bullish-action" style="color: #4ade80;">Sell Put Spread / Buy Call</span></div>
               </div>
             </div>
+            <div style="border: 2px solid #ef4444; padding: 15px; border-radius: 6px; background: rgba(239, 68, 68, 0.05);">
+              <h3 style="color: #ef4444; margin: 0 0 10px 0;">📉 Bearish</h3>
+              <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
+                <div><strong>If:</strong> <span id="bearish-condition">Breaks below ATM</span></div>
+                <div style="margin-top: 8px;"><strong>Targets:</strong></div>
+                <div style="font-size: 12px; color: #94a3b8;" id="bearish-targets">-100pts, -150pts, -200pts</div>
+                <div style="margin-top: 8px;"><strong>Action:</strong> <span id="bearish-action" style="color: #f87171;">Sell Call Spread / Buy Put</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Greeks Table -->
+        <div class="card">
+          <h2>ATM Greeks <span style="font-size: 11px; color: #94a3b8; font-weight: normal;">(auto-refreshes)</span></h2>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">Option</th>
+                  <th style="padding: 10px; text-align: center; color: #60a5fa;">LTP</th>
+                  <th style="padding: 10px; text-align: center; color: #4ade80;">Δ Delta</th>
+                  <th style="padding: 10px; text-align: center; color: #a78bfa;">Γ Gamma</th>
+                  <th style="padding: 10px; text-align: center; color: #f59e0b;">Θ Theta</th>
+                  <th style="padding: 10px; text-align: center; color: #ec4899;">ν Vega</th>
+                  <th style="padding: 10px; text-align: center; color: #94a3b8;">Δ Change</th>
+                </tr>
+              </thead>
+              <tbody id="greeks-table">
+                <tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">Loading Greeks...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="status-msg" id="greeks-msg">Ready</div>
+        </div>
+
+        <!-- PCR + OI Table -->
+        <div class="card">
+          <h2>PCR & Open Interest <span style="font-size: 11px; color: #94a3b8; font-weight: normal;">(updates every 5 min)</span></h2>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">Metric</th>
+                  <th style="padding: 10px; text-align: center; color: #60a5fa;">Value</th>
+                  <th style="padding: 10px; text-align: center; color: #a78bfa;">Change (5min)</th>
+                  <th style="padding: 10px; text-align: center; color: #cbd5e1;">Last Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="border-bottom: 1px solid #334155;">
+                  <td style="padding: 10px; color: #cbd5e1;">PCR (Put/Call Ratio)</td>
+                  <td style="padding: 10px; text-align: center; color: #60a5fa; font-weight: 600;" id="pcr-value-main">-</td>
+                  <td style="padding: 10px; text-align: center;" id="pcr-change-main">-</td>
+                  <td style="padding: 10px; text-align: center; color: #94a3b8;" id="pcr-time">-</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #334155;">
+                  <td style="padding: 10px; color: #cbd5e1;">Call OI</td>
+                  <td style="padding: 10px; text-align: center; color: #4ade80; font-weight: 600;" id="call-oi-main">-</td>
+                  <td style="padding: 10px; text-align: center;" id="call-oi-change-main">-</td>
+                  <td style="padding: 10px; text-align: center; color: #94a3b8;">-</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #334155;">
+                  <td style="padding: 10px; color: #cbd5e1;">Put OI</td>
+                  <td style="padding: 10px; text-align: center; color: #f87171; font-weight: 600;" id="put-oi-main">-</td>
+                  <td style="padding: 10px; text-align: center;" id="put-oi-change-main">-</td>
+                  <td style="padding: 10px; text-align: center; color: #94a3b8;">-</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px; color: #cbd5e1;">Pain Area (Max OI)</td>
+                  <td style="padding: 10px; text-align: center; color: #a78bfa; font-weight: 600;" id="pain-area">-</td>
+                  <td style="padding: 10px; text-align: center;">-</td>
+                  <td style="padding: 10px; text-align: center; color: #94a3b8;">-</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="status-msg" id="pcr-oi-msg">Ready</div>
+        </div>
+
+        <!-- Market Sentiment Table -->
+        <div class="card">
+          <h2>Market Sentiment <span style="font-size: 11px; color: #94a3b8; font-weight: normal;">(updates every 5 min)</span></h2>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">Indicator</th>
+                  <th style="padding: 10px; text-align: center; color: #60a5fa;">Reading</th>
+                  <th style="padding: 10px; text-align: center; color: #cbd5e1;">Interpretation</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="border-bottom: 1px solid #334155;">
+                  <td style="padding: 10px; color: #cbd5e1;">Breadth</td>
+                  <td style="padding: 10px; text-align: center;">
+                    <span id="breadth-advances-value" style="color: #4ade80; font-weight: 600;">-</span>
+                    <span style="color: #94a3b8;"> / </span>
+                    <span id="breadth-declines-value" style="color: #f87171; font-weight: 600;">-</span>
+                  </td>
+                  <td style="padding: 10px; text-align: center; color: #cbd5e1;" id="breadth-signal">-</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #334155;">
+                  <td style="padding: 10px; color: #cbd5e1;">VIX Level</td>
+                  <td style="padding: 10px; text-align: center; font-weight: 600;" id="vix-level">-</td>
+                  <td style="padding: 10px; text-align: center; color: #cbd5e1;" id="vix-signal">-</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #334155;">
+                  <td style="padding: 10px; color: #cbd5e1;">FII/DII Flow</td>
+                  <td style="padding: 10px; text-align: center; font-weight: 600;" id="fii-dii-flow">-</td>
+                  <td style="padding: 10px; text-align: center; color: #cbd5e1;" id="fii-dii-signal">-</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px; color: #cbd5e1;">Overall Trend</td>
+                  <td style="padding: 10px; text-align: center; font-weight: 600; font-size: 14px;" id="overall-trend">-</td>
+                  <td style="padding: 10px; text-align: center; color: #cbd5e1;" id="trend-signal">-</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
           <div class="status-msg" id="sentiment-msg">Ready</div>
         </div>
 
+        <!-- Order Flow -->
         <div class="card">
-          <h2>📊 Market Analysis Log</h2>
-          <button class="button" onclick="loadMarketAnalysisLog()">Load Analysis History</button>
-          <div class="status-msg" id="analysis-log-msg">Ready</div>
-          <div id="analysis-log-results" style="margin-top: 15px; overflow-x: auto; -webkit-overflow-scrolling: touch;"></div>
-        </div>
-
-      </div>
-
-      <div class="tab-content" data-tab-panel="analysis">
-        <!-- Market Bias -->
-        <div class="card">
-          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: center;">
-            <div>
-              <h2 style="margin: 0 0 10px 0;">📈 MARKET BIAS</h2>
-              <div id="bias-display" style="font-size: 36px; font-weight: 700; color: #4ade80; margin-bottom: 10px;">NEUTRAL</div>
-              <div id="bias-signal" style="font-size: 14px; color: #cbd5e1; padding: 12px; background: #1e293b; border-radius: 4px;">WAIT FOR BREAKOUT</div>
+          <h2>Order Flow <span style="font-size: 11px; color: #94a3b8; font-weight: normal;">(updates every 5 min)</span></h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-left: 3px solid #4ade80;">
+              <div style="font-size: 11px; color: #94a3b8;">Buy Volume</div>
+              <div style="font-size: 20px; font-weight: 600; color: #4ade80;" id="buy-volume">-</div>
+              <div style="font-size: 11px; color: #cbd5e1; margin-top: 5px;" id="buy-volume-pct">-</div>
             </div>
-            <div style="text-align: center;">
-              <div style="font-size: 48px; margin: 20px 0;">📊</div>
-              <div style="font-size: 12px; color: #94a3b8;">"Trade the reaction,<br>not just the level."</div>
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Net Flow</div>
+              <div style="font-size: 20px; font-weight: 600;" id="net-flow">-</div>
+              <div style="font-size: 11px; color: #cbd5e1; margin-top: 5px;" id="net-flow-trend">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-left: 3px solid #f87171;">
+              <div style="font-size: 11px; color: #94a3b8;">Sell Volume</div>
+              <div style="font-size: 20px; font-weight: 600; color: #f87171;" id="sell-volume">-</div>
+              <div style="font-size: 11px; color: #cbd5e1; margin-top: 5px;" id="sell-volume-pct">-</div>
             </div>
           </div>
+          <div class="status-msg" id="order-flow-msg">Ready</div>
         </div>
 
-        <!-- Options Chain -->
+        <!-- Option Chain (ATM ± 5 strikes) -->
         <div class="card">
-          <h2>🔗 KEY OPTION CHAIN LEVELS</h2>
+          <h2>Option Chain (ATM ± 5 Strikes)</h2>
           <div style="overflow-x: auto; margin-top: 15px;">
-            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+            <table style="width: 100%; font-size: 11px; border-collapse: collapse;">
               <thead>
                 <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
                   <th style="padding: 10px; text-align: left; color: #94a3b8;">STRIKE</th>
                   <th style="padding: 10px; text-align: center; color: #4ade80;">CALL OI</th>
                   <th style="padding: 10px; text-align: center; color: #4ade80;">CALL LTP</th>
+                  <th style="padding: 10px; text-align: center; color: #60a5fa;">Δ</th>
                   <th style="padding: 10px; text-align: center; color: #f87171;">PUT LTP</th>
                   <th style="padding: 10px; text-align: center; color: #f87171;">PUT OI</th>
                   <th style="padding: 10px; text-align: center; color: #a78bfa;">PCR</th>
-                  <th style="padding: 10px; text-align: center; color: #60a5fa;">Δ</th>
                 </tr>
               </thead>
               <tbody id="options-chain-table">
@@ -471,85 +476,78 @@
           <div class="status-msg" id="chain-msg">Ready</div>
         </div>
 
-        <!-- Scenarios -->
+      </div>
+
+      <!-- Paper Trading Tab -->
+      <div class="tab-content" data-tab-panel="paper-trades">
         <div class="card">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-            <div style="border: 2px solid #22c55e; padding: 15px; border-radius: 6px; background: rgba(34, 197, 94, 0.05);">
-              <h3 style="color: #22c55e; margin: 0 0 10px 0;">📈 BULLISH SCENARIO</h3>
-              <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
-                <div>✓ <span id="bullish-condition">Sustains above 23,500</span></div>
-                <div style="margin-top: 10px; padding: 8px; background: #0f172a; border-radius: 4px;">
-                  <strong>Targets:</strong> <span id="bullish-targets">23,600 - 23,700 - 23,800</span>
-                </div>
-                <div style="margin-top: 8px; font-size: 12px; color: #94a3b8;">
-                  <span id="bullish-setup">A decisive move above 23,600 will confirm strength</span>
-                </div>
-              </div>
+          <h2>Paper Trading Dashboard</h2>
+          <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
+            <button class="button" onclick="loadPaperTrades()">🔄 Refresh</button>
+            <button class="button" onclick="openPaperTradeModal()" style="background: #22c55e;">➕ Open Paper Trade</button>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Active Trades</div>
+              <div style="font-size: 20px; font-weight: 600; color: #60a5fa;" id="paper-active-count">0</div>
             </div>
-            <div style="border: 2px solid #ef4444; padding: 15px; border-radius: 6px; background: rgba(239, 68, 68, 0.05);">
-              <h3 style="color: #ef4444; margin: 0 0 10px 0;">📉 BEARISH SCENARIO</h3>
-              <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
-                <div>✗ <span id="bearish-condition">Fails to hold 23,500</span></div>
-                <div style="margin-top: 10px; padding: 8px; background: #0f172a; border-radius: 4px;">
-                  <strong>Targets:</strong> <span id="bearish-targets">23,300 - 23,200</span>
-                </div>
-                <div style="margin-top: 8px; font-size: 12px; color: #94a3b8;">
-                  <span id="bearish-setup">Below 23,300 = stronger bearish setup</span>
-                </div>
-              </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Total P&L</div>
+              <div style="font-size: 20px; font-weight: 600;" id="paper-total-pnl">₹0.00</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Win Rate</div>
+              <div style="font-size: 20px; font-weight: 600; color: #a78bfa;" id="paper-win-rate">0%</div>
             </div>
           </div>
         </div>
 
-        <!-- Key Levels -->
+        <!-- Open Positions -->
         <div class="card">
-          <h2>🎯 KEY LEVELS FOR TOMORROW</h2>
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-top: 15px;">
-            <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-left: 3px solid #22c55e;">
-              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">SUPPORTS</div>
-              <div id="supports-display" style="font-size: 13px; color: #cbd5e1; line-height: 1.8;">
-                <div>23,400 (Immediate)</div>
-                <div>23,300 (Strong)</div>
-                <div>23,200 (Major)</div>
-              </div>
-            </div>
-            <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-top: 3px solid #a78bfa;">
-              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">PIVOT</div>
-              <div id="pivot-display" style="font-size: 28px; font-weight: 700; color: #60a5fa;">23,500</div>
-            </div>
-            <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-left: 3px solid #ef4444;">
-              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">RESISTANCES</div>
-              <div id="resistances-display" style="font-size: 13px; color: #cbd5e1; line-height: 1.8;">
-                <div>23,600 (Short Term)</div>
-                <div>23,700 (Strong)</div>
-                <div>23,800 (Major)</div>
-              </div>
-            </div>
+          <h2>Open Positions</h2>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">Strategy</th>
+                  <th style="padding: 10px; text-align: center; color: #cbd5e1;">Strike</th>
+                  <th style="padding: 10px; text-align: right; color: #cbd5e1;">Entry</th>
+                  <th style="padding: 10px; text-align: right; color: #cbd5e1;">Current</th>
+                  <th style="padding: 10px; text-align: right; color: #cbd5e1;">P&L</th>
+                  <th style="padding: 10px; text-align: right; color: #cbd5e1;">ROI %</th>
+                  <th style="padding: 10px; text-align: center; color: #cbd5e1;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="paper-open-positions">
+                <tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">No open positions</td></tr>
+              </tbody>
+            </table>
           </div>
+          <div class="status-msg" id="paper-positions-msg">Ready</div>
         </div>
 
-        <!-- Trading Strategy -->
+        <!-- Closed Trades History -->
         <div class="card">
-          <h2>🎯 TRADING STRATEGY</h2>
-          <div id="strategy-display" style="font-size: 13px; color: #cbd5e1; line-height: 2;">
-            <div>✓ Wait for breakout and confirmation</div>
-            <div>✓ Trade the reaction at key levels</div>
-            <div>✓ Avoid random option buying (theta decay risk)</div>
-            <div>✓ Use proper risk management</div>
-            <div>✓ Look for strong price action near 23,400 / 23,500</div>
+          <h2>Closed Trades History</h2>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">Date</th>
+                  <th style="padding: 10px; text-align: left; color: #cbd5e1;">Strategy</th>
+                  <th style="padding: 10px; text-align: center; color: #cbd5e1;">Strike</th>
+                  <th style="padding: 10px; text-align: right; color: #cbd5e1;">Entry</th>
+                  <th style="padding: 10px; text-align: right; color: #cbd5e1;">Exit</th>
+                  <th style="padding: 10px; text-align: right; color: #cbd5e1;">P&L</th>
+                  <th style="padding: 10px; text-align: right; color: #cbd5e1;">ROI %</th>
+                </tr>
+              </thead>
+              <tbody id="paper-closed-trades">
+                <tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">No closed trades</td></tr>
+              </tbody>
+            </table>
           </div>
-        </div>
-
-        <!-- Things to Watch -->
-        <div class="card">
-          <h2>👀 THINGS TO WATCH TOMORROW</h2>
-          <div id="watchlist-display" style="font-size: 13px; color: #cbd5e1; line-height: 2;">
-            <div><strong>①</strong> US inflation data (key market mover)</div>
-            <div><strong>②</strong> Crude oil (still above $100)</div>
-            <div><strong>③</strong> Global market sentiment</div>
-            <div><strong>④</strong> FII/DII flows</div>
-            <div><strong>⑤</strong> Opening OI changes (check 9:15 AM)</div>
-          </div>
+          <div class="status-msg" id="paper-history-msg">Ready</div>
         </div>
       </div>
 
@@ -1141,6 +1139,22 @@
         document.getElementById('market-status').textContent = data.market_status || '-';
         document.getElementById('kite-status').textContent = data.market_status || 'Demo';
         document.getElementById('kite-status').className = 'status-badge ' + (data.market_status === 'Online' ? 'online' : 'demo');
+
+        // Get VIX
+        const vixRes = await fetch('/api/market-overview/vix');
+        const vixData = await vixRes.json();
+        document.getElementById('vix-value').textContent = vixData.vix ? vixData.vix.toFixed(2) : '-';
+        document.getElementById('vix-change').textContent = vixData.change ? (vixData.change > 0 ? '+' : '') + vixData.change.toFixed(2) : '-';
+
+        // Get P&L summary
+        const pnlRes = await fetch('/api/portfolio/pnl-summary');
+        const pnlData = await pnlRes.json();
+        document.getElementById('total-pnl-value').textContent = '₹' + pnlData.total_pnl;
+        document.getElementById('total-pnl-value').style.color = pnlData.total_pnl >= 0 ? '#4ade80' : '#f87171';
+        document.getElementById('daily-pnl-value').textContent = '₹' + pnlData.daily_pnl;
+        document.getElementById('daily-pnl-value').style.color = pnlData.daily_pnl >= 0 ? '#4ade80' : '#f87171';
+        document.getElementById('pnl-status').textContent = pnlData.status;
+
         document.getElementById('market-msg').textContent = '✓ Updated';
         document.getElementById('market-msg').className = 'status-msg success';
       } catch (e) {
@@ -2608,6 +2622,343 @@
         console.error('Auto-fire loop error:', e.message);
       }
     }, 30000); // 30 seconds
+
+    // ============== Market Overview Auto-Refresh ==============
+    async function loadGreeks() {
+      try {
+        const res = await fetch('/api/market-overview/greeks');
+        const data = await res.json();
+        let html = '';
+
+        // Show ATM call and put Greeks
+        if (data.greeks && data.greeks.atm_call) {
+          const call = data.greeks.atm_call;
+          const put = data.greeks.atm_put;
+          html = `
+            <tr style="border-bottom: 1px solid #334155;">
+              <td style="padding: 10px; color: #cbd5e1;">ATM Call</td>
+              <td style="padding: 10px; text-align: center; font-weight: 600;" id="call-ltp">${(call.ltp || '-').toFixed(2)}</td>
+              <td style="padding: 10px; text-align: center; color: #4ade80;">${(call.delta || 0).toFixed(3)}</td>
+              <td style="padding: 10px; text-align: center; color: #a78bfa;">${(call.gamma || 0).toFixed(4)}</td>
+              <td style="padding: 10px; text-align: center; color: #f59e0b;">${(call.theta || 0).toFixed(2)}</td>
+              <td style="padding: 10px; text-align: center; color: #ec4899;">${(call.vega || 0).toFixed(2)}</td>
+              <td style="padding: 10px; text-align: center; color: #cbd5e1;">-</td>
+            </tr>
+            <tr>
+              <td style="padding: 10px; color: #cbd5e1;">ATM Put</td>
+              <td style="padding: 10px; text-align: center; font-weight: 600;" id="put-ltp">${(put.ltp || '-').toFixed(2)}</td>
+              <td style="padding: 10px; text-align: center; color: #f87171;">${(put.delta || 0).toFixed(3)}</td>
+              <td style="padding: 10px; text-align: center; color: #a78bfa;">${(put.gamma || 0).toFixed(4)}</td>
+              <td style="padding: 10px; text-align: center; color: #f59e0b;">${(put.theta || 0).toFixed(2)}</td>
+              <td style="padding: 10px; text-align: center; color: #ec4899;">${(put.vega || 0).toFixed(2)}</td>
+              <td style="padding: 10px; text-align: center; color: #cbd5e1;">-</td>
+            </tr>
+          `;
+        }
+        document.getElementById('greeks-table').innerHTML = html || '<tr><td colspan="7" style="text-align: center; padding: 20px;">No Greeks data</td></tr>';
+        document.getElementById('greeks-msg').textContent = '✓ Updated';
+        document.getElementById('greeks-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('greeks-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('greeks-msg').className = 'status-msg error';
+      }
+    }
+
+    async function loadPCRandOI() {
+      try {
+        const res = await fetch('/api/market-overview/pcr');
+        const data = await res.json();
+
+        if (data.status === 'error') {
+          document.getElementById('pcr-oi-msg').textContent = '✗ ' + data.message;
+          document.getElementById('pcr-oi-msg').className = 'status-msg error';
+          return;
+        }
+
+        document.getElementById('pcr-value-main').textContent = (data.pcr || 0).toFixed(2);
+        document.getElementById('call-oi-main').textContent = ((data.call_oi || 0) / 1000000).toFixed(2) + 'M';
+        document.getElementById('put-oi-main').textContent = ((data.put_oi || 0) / 1000000).toFixed(2) + 'M';
+
+        const callChange = data.call_oi_change || 0;
+        const putChange = data.put_oi_change || 0;
+
+        document.getElementById('call-oi-change-main').innerHTML = `<span style="color: ${callChange >= 0 ? '#4ade80' : '#f87171'};">${callChange >= 0 ? '+' : ''}${(callChange/1000).toFixed(0)}K</span>`;
+        document.getElementById('put-oi-change-main').innerHTML = `<span style="color: ${putChange >= 0 ? '#4ade80' : '#f87171'};">${putChange >= 0 ? '+' : ''}${(putChange/1000).toFixed(0)}K</span>`;
+
+        document.getElementById('pcr-oi-msg').textContent = '✓ Updated';
+        document.getElementById('pcr-oi-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('pcr-oi-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('pcr-oi-msg').className = 'status-msg error';
+      }
+    }
+
+    async function loadMarketSentiment() {
+      try {
+        const res = await fetch('/api/market-overview/sentiment');
+        const data = await res.json();
+
+        if (data.status === 'error') {
+          document.getElementById('sentiment-msg').textContent = '✗ ' + data.message;
+          return;
+        }
+
+        // Breadth
+        document.getElementById('breadth-advances-value').textContent = data.advances || '-';
+        document.getElementById('breadth-declines-value').textContent = data.declines || '-';
+        const advanceDeclineRatio = (data.advances || 0) / (data.declines || 1);
+        document.getElementById('breadth-signal').textContent = advanceDeclineRatio > 1.5 ? 'Strong Bullish' : advanceDeclineRatio > 1 ? 'Bullish' : advanceDeclineRatio < 0.67 ? 'Strong Bearish' : 'Bearish';
+
+        // VIX
+        const vix = data.vix || 0;
+        document.getElementById('vix-level').textContent = vix.toFixed(2);
+        document.getElementById('vix-signal').textContent = vix > 20 ? 'Fear (High)' : vix > 15 ? 'Normal' : 'Complacency (Low)';
+
+        // FII/DII
+        document.getElementById('fii-dii-flow').textContent = data.fii_dii_flow || '-';
+        document.getElementById('fii-dii-signal').textContent = data.fii_dii_sentiment || '-';
+
+        // Overall Trend
+        document.getElementById('overall-trend').textContent = data.sentiment || 'NEUTRAL';
+        document.getElementById('trend-signal').textContent = data.analysis || '-';
+
+        document.getElementById('sentiment-msg').textContent = '✓ Updated';
+        document.getElementById('sentiment-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('sentiment-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('sentiment-msg').className = 'status-msg error';
+      }
+    }
+
+    async function loadOrderFlow() {
+      try {
+        const res = await fetch('/api/market-overview/order-flow');
+        const data = await res.json();
+
+        if (data.status === 'error') {
+          document.getElementById('order-flow-msg').textContent = '✗ ' + data.message;
+          return;
+        }
+
+        const totalVolume = (data.buy_volume || 0) + (data.sell_volume || 0);
+        const buyPct = totalVolume > 0 ? ((data.buy_volume / totalVolume) * 100).toFixed(1) : 0;
+        const sellPct = totalVolume > 0 ? ((data.sell_volume / totalVolume) * 100).toFixed(1) : 0;
+
+        document.getElementById('buy-volume').textContent = ((data.buy_volume || 0) / 1000000).toFixed(2) + 'M';
+        document.getElementById('buy-volume-pct').textContent = buyPct + '% of total';
+
+        document.getElementById('sell-volume').textContent = ((data.sell_volume || 0) / 1000000).toFixed(2) + 'M';
+        document.getElementById('sell-volume-pct').textContent = sellPct + '% of total';
+
+        const netFlow = (data.buy_volume || 0) - (data.sell_volume || 0);
+        document.getElementById('net-flow').textContent = (netFlow / 1000000).toFixed(2) + 'M';
+        document.getElementById('net-flow').style.color = netFlow >= 0 ? '#4ade80' : '#f87171';
+        document.getElementById('net-flow-trend').textContent = netFlow >= 0 ? 'Buying Pressure' : 'Selling Pressure';
+
+        document.getElementById('order-flow-msg').textContent = '✓ Updated';
+        document.getElementById('order-flow-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('order-flow-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('order-flow-msg').className = 'status-msg error';
+      }
+    }
+
+    // Paper Trading functions
+    async function loadPaperTrades() {
+      try {
+        const res = await fetch('/api/phase4/paper-trade/active');
+        const data = await res.json();
+
+        if (data.status === 'error') {
+          document.getElementById('paper-positions-msg').textContent = '✗ ' + data.message;
+          return;
+        }
+
+        // Update summary
+        document.getElementById('paper-active-count').textContent = data.trades ? data.trades.length : 0;
+        document.getElementById('paper-total-pnl').textContent = '₹' + ((data.total_pnl || 0).toFixed(2));
+        document.getElementById('paper-total-pnl').style.color = (data.total_pnl || 0) >= 0 ? '#4ade80' : '#f87171';
+
+        // Calculate win rate
+        if (data.closed_trades && data.closed_trades.length > 0) {
+          const wins = data.closed_trades.filter(t => (t.pnl || 0) > 0).length;
+          const winRate = ((wins / data.closed_trades.length) * 100).toFixed(1);
+          document.getElementById('paper-win-rate').textContent = winRate + '%';
+        }
+
+        // Open positions table
+        let html = '';
+        if (data.trades && data.trades.length > 0) {
+          html = data.trades.map(t => `
+            <tr style="border-bottom: 1px solid #334155;">
+              <td style="padding: 10px; color: #cbd5e1;">${t.symbol || '-'}</td>
+              <td style="padding: 10px; text-align: center; color: #cbd5e1;">${t.strike || '-'}</td>
+              <td style="padding: 10px; text-align: right; font-weight: 600;">₹${(t.entry_price || 0).toFixed(2)}</td>
+              <td style="padding: 10px; text-align: right; font-weight: 600;">₹${(t.current_price || t.entry_price).toFixed(2)}</td>
+              <td style="padding: 10px; text-align: right; font-weight: 600; color: ${(t.unrealized_pnl || 0) >= 0 ? '#4ade80' : '#f87171'};">₹${(t.unrealized_pnl || 0).toFixed(2)}</td>
+              <td style="padding: 10px; text-align: right; color: ${(t.unrealized_pnl || 0) >= 0 ? '#4ade80' : '#f87171'};">${((t.unrealized_pnl / (t.entry_price * t.quantity)) * 100).toFixed(1)}%</td>
+              <td style="padding: 10px; text-align: center;"><button class="button" onclick="closePaperTrade('${t.id}')" style="padding: 4px 8px; font-size: 11px; background: #ef4444;">Close</button></td>
+            </tr>
+          `).join('');
+        } else {
+          html = '<tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">No open positions</td></tr>';
+        }
+        document.getElementById('paper-open-positions').innerHTML = html;
+
+        // Closed trades history
+        let closedHtml = '';
+        if (data.closed_trades && data.closed_trades.length > 0) {
+          closedHtml = data.closed_trades.map(t => `
+            <tr style="border-bottom: 1px solid #334155;">
+              <td style="padding: 10px; color: #94a3b8;">${t.closed_at ? new Date(t.closed_at).toLocaleDateString() : '-'}</td>
+              <td style="padding: 10px; color: #cbd5e1;">${t.symbol || '-'}</td>
+              <td style="padding: 10px; text-align: center; color: #cbd5e1;">${t.strike || '-'}</td>
+              <td style="padding: 10px; text-align: right; font-weight: 600;">₹${(t.entry_price || 0).toFixed(2)}</td>
+              <td style="padding: 10px; text-align: right; font-weight: 600;">₹${(t.exit_price || 0).toFixed(2)}</td>
+              <td style="padding: 10px; text-align: right; font-weight: 600; color: ${(t.pnl || 0) >= 0 ? '#4ade80' : '#f87171'};">₹${(t.pnl || 0).toFixed(2)}</td>
+              <td style="padding: 10px; text-align: right; color: ${(t.pnl || 0) >= 0 ? '#4ade80' : '#f87171'};">${((t.pnl / (t.entry_price * t.quantity)) * 100).toFixed(1)}%</td>
+            </tr>
+          `).join('');
+        } else {
+          closedHtml = '<tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">No closed trades</td></tr>';
+        }
+        document.getElementById('paper-closed-trades').innerHTML = closedHtml;
+
+        document.getElementById('paper-positions-msg').textContent = '✓ Updated';
+        document.getElementById('paper-positions-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('paper-positions-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('paper-positions-msg').className = 'status-msg error';
+      }
+    }
+
+    async function closePaperTrade(tradeId) {
+      if (!confirm('Close this position?')) return;
+      try {
+        const res = await fetch(`/api/phase4/paper-trade/close`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ trade_id: tradeId })
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+          loadPaperTrades(); // refresh
+        } else {
+          alert('Error: ' + data.message);
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
+    async function openPaperTradeModal() {
+      const symbol = prompt('Enter symbol (e.g., NIFTY24DEC25000CE):');
+      if (!symbol) return;
+      const strike = prompt('Enter strike:');
+      if (!strike) return;
+      const type = prompt('Enter type (CE/PE):');
+      if (!type) return;
+      const premium = prompt('Enter entry premium:');
+      if (!premium) return;
+
+      try {
+        const res = await fetch('/api/phase4/paper-trade/open', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol, strike, type, premium: parseFloat(premium) })
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+          loadPaperTrades();
+        } else {
+          alert('Error: ' + data.message);
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
+    // Kill Switch
+    async function activateKillSwitch() {
+      if (!confirm('⚠️ Close ALL open trades immediately?')) return;
+      try {
+        const res = await fetch('/api/trades/kill-switch/activate', { method: 'POST' });
+        const data = await res.json();
+        alert(data.message);
+        if (data.status === 'ok') {
+          refreshMarket();
+          if (document.querySelector('[data-tab="overview"]').classList.contains('active')) {
+            loadMarketOverview();
+          }
+        }
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
+    // Main Market Overview loader
+    async function loadMarketOverview() {
+      await Promise.all([
+        refreshMarket(),
+        loadGreeks(),
+        loadPCRandOI(),
+        loadMarketSentiment(),
+        loadOrderFlow(),
+        (async () => {
+          try {
+            const res = await fetch('/api/options-scanner/chain');
+            const data = await res.json();
+            let html = '';
+            if (data.rows) {
+              html = data.rows.map(r => `
+                <tr style="border-bottom: 1px solid #334155;">
+                  <td style="padding: 10px; text-align: center; font-weight: 600; color: #60a5fa;">${r.strike}</td>
+                  <td style="padding: 10px; text-align: center; color: #4ade80;">${r.ce_oi ? (r.ce_oi/1000000).toFixed(2)+'M' : '-'}</td>
+                  <td style="padding: 10px; text-align: center; color: #4ade80;">${r.ce_ltp ? '₹'+r.ce_ltp.toFixed(2) : '-'}</td>
+                  <td style="padding: 10px; text-align: center; color: #60a5fa;">${r.ce_greeks?.delta?.toFixed(3) || '-'}</td>
+                  <td style="padding: 10px; text-align: center; color: #f87171;">${r.pe_ltp ? '₹'+r.pe_ltp.toFixed(2) : '-'}</td>
+                  <td style="padding: 10px; text-align: center; color: #f87171;">${r.pe_oi ? (r.pe_oi/1000000).toFixed(2)+'M' : '-'}</td>
+                  <td style="padding: 10px; text-align: center; color: #a78bfa;">${r.ce_oi && r.pe_oi ? (r.pe_oi/r.ce_oi).toFixed(2) : '-'}</td>
+                </tr>
+              `).join('');
+            }
+            document.getElementById('options-chain-table').innerHTML = html || '<tr><td colspan="7" style="text-align: center; padding: 20px;">No data</td></tr>';
+            document.getElementById('chain-msg').textContent = '✓ Updated';
+            document.getElementById('chain-msg').className = 'status-msg success';
+          } catch (e) {
+            document.getElementById('chain-msg').textContent = '✗ Error: ' + e.message;
+            document.getElementById('chain-msg').className = 'status-msg error';
+          }
+        })()
+      ]);
+    }
+
+    // Auto-refresh Market Overview every 10 seconds
+    loadMarketOverview();
+    setInterval(() => {
+      const overviewTab = document.querySelector('[data-tab-panel="overview"]');
+      if (overviewTab && overviewTab.classList.contains('active')) {
+        loadGreeks();
+        loadOrderFlow();
+      }
+    }, 10000); // Every 10 seconds for Greeks
+
+    // Auto-refresh PCR/OI and Sentiment every 5 minutes
+    setInterval(() => {
+      const overviewTab = document.querySelector('[data-tab-panel="overview"]');
+      if (overviewTab && overviewTab.classList.contains('active')) {
+        loadPCRandOI();
+        loadMarketSentiment();
+      }
+    }, 300000); // Every 5 minutes
+
+    // Auto-refresh Paper Trades every 5 seconds
+    setInterval(() => {
+      const paperTab = document.querySelector('[data-tab-panel="paper-trades"]');
+      if (paperTab && paperTab.classList.contains('active')) {
+        loadPaperTrades();
+      }
+    }, 5000); // Every 5 seconds
   </script>
 </body>
 </html>

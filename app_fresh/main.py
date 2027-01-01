@@ -481,7 +481,7 @@ def get_pcr_history():
 
 @app.get("/api/market-overview/pcr")
 def get_pcr_oi_data():
-    """Get PCR, Open Interest, Change in OI for NIFTY options"""
+    """Get PCR, Open Interest, Change in OI, and Pain Area for NIFTY options"""
     global _oi_baseline
 
     if not kite_client:
@@ -491,6 +491,7 @@ def get_pcr_oi_data():
             "put_oi": 14375000,
             "call_oi_change": 250000,
             "put_oi_change": -120000,
+            "pain_area": 25300,
             "mode": "demo"
         }
 
@@ -504,21 +505,37 @@ def get_pcr_oi_data():
         # Kite quote() supports max 500 instruments per call
         call_oi = 0
         put_oi = 0
+        strike_oi = {}  # Track OI by strike for pain area
+
         for i in range(0, len(symbols), 500):
             batch = symbols[i:i+500]
             quotes = kite_client.quote(batch)
             for sym, q in quotes.items():
                 tradingsymbol = sym.split(":")[1]
                 oi = q.get("oi", 0) or 0
-                if tradingsymbol.endswith("CE"):
-                    call_oi += oi
-                elif tradingsymbol.endswith("PE"):
-                    put_oi += oi
+
+                # Find strike from chain
+                matching = next((c for c in chain if c["tradingsymbol"] == tradingsymbol), None)
+                if matching:
+                    strike = matching["strike"]
+                    if strike not in strike_oi:
+                        strike_oi[strike] = {"call": 0, "put": 0, "total": 0}
+
+                    if tradingsymbol.endswith("CE"):
+                        call_oi += oi
+                        strike_oi[strike]["call"] += oi
+                    elif tradingsymbol.endswith("PE"):
+                        put_oi += oi
+                        strike_oi[strike]["put"] += oi
+
+                    strike_oi[strike]["total"] = strike_oi[strike]["call"] + strike_oi[strike]["put"]
 
         pcr = round(put_oi / call_oi, 2) if call_oi > 0 else 0
 
-        # Rolling change vs the previous snapshot (this endpoint is polled every 5 min,
-        # so this reflects change since the last 5-minute refresh, not since session start)
+        # Calculate pain area (strike with max total OI)
+        pain_area = max(strike_oi, key=lambda s: strike_oi[s]["total"]) if strike_oi else 0
+
+        # Rolling change vs the previous snapshot
         import datetime
         prev_call_oi = _oi_baseline["call_oi"]
         prev_put_oi = _oi_baseline["put_oi"]
@@ -539,6 +556,7 @@ def get_pcr_oi_data():
             "put_oi": put_oi,
             "call_oi_change": call_oi_change,
             "put_oi_change": put_oi_change,
+            "pain_area": pain_area,
             "change_since": prev_ts,
             "mode": "live"
         }
@@ -2697,28 +2715,34 @@ async def open_paper_trade(request: Request):
     """Open a paper trade for testing strategies"""
     try:
         body = await request.json()
-        strategy = body.get("strategy", "SELL_PUT_SPREAD")
-        entry_premium = body.get("entry_premium", 50)
-        strike = body.get("strike", 25300)
+        symbol = body.get("symbol", "NIFTY25000CE")
+        strike = body.get("strike", 25000)
+        option_type = body.get("type", "CE")
+        premium = body.get("premium", 50)
         quantity = body.get("quantity", 1)
 
-        trade_id = f"PAPER_{strategy}_{int(time.time())}"
+        trade_id = f"PAPER_{symbol}_{int(time.time())}"
 
+        import datetime
         paper_trades[trade_id] = {
             "id": trade_id,
-            "strategy": strategy,
+            "symbol": symbol,
             "strike": strike,
-            "entry_premium": entry_premium,
-            "current_premium": entry_premium,
+            "type": option_type,
+            "entry_price": premium,
+            "current_price": premium,
             "quantity": quantity,
             "entry_time": time.time(),
             "exit_time": None,
-            "exit_premium": None,
-            "pnl": 0,
-            "status": "open"
+            "exit_price": None,
+            "unrealized_pnl": 0,
+            "pnl": None,
+            "status": "open",
+            "opened_at": datetime.datetime.utcnow().isoformat(),
+            "closed_at": None
         }
 
-        return {"status": "success", "trade_id": trade_id}
+        return {"status": "ok", "trade_id": trade_id}
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
@@ -2726,36 +2750,51 @@ async def open_paper_trade(request: Request):
 def get_active_paper_trades():
     """Get all active paper trades with live P&L"""
     try:
-        active = []
+        trades = []
+        closed_trades = []
+
         for trade_id, trade in paper_trades.items():
+            # Calculate live P&L (simulate premium movement)
+            time_elapsed = (time.time() - trade["entry_time"]) / 3600  # hours
+            premium_change = time_elapsed * 2  # Premium decays ~2 points/hour
+            current_price = max(0, trade["entry_price"] - premium_change)
+
+            # P&L for bought options
+            unrealized_pnl = (current_price - trade["entry_price"]) * trade["quantity"] * 75
+
             if trade["status"] == "open":
-                # Calculate live P&L (simulate premium movement)
-                spot = get_live_nifty_price()
-                # For demo: P&L moves based on time elapsed
-                time_elapsed = (time.time() - trade["entry_time"]) / 3600  # hours
-                premium_change = time_elapsed * 2  # Premium decays ~2 points/hour
-                current_premium = max(0, trade["entry_premium"] - premium_change)
-
-                # For spreads: profit when premium goes down
-                pnl = (trade["entry_premium"] - current_premium) * trade["quantity"] * 65
-
-                active.append({
+                trades.append({
                     "id": trade_id,
-                    "strategy": trade["strategy"],
+                    "symbol": trade["symbol"],
                     "strike": trade["strike"],
-                    "entry_premium": trade["entry_premium"],
-                    "current_premium": round(current_premium, 2),
-                    "pnl": round(pnl, 2),
-                    "pnl_percentage": round((pnl / (trade["entry_premium"] * trade["quantity"] * 65)) * 100, 2) if trade["entry_premium"] > 0 else 0,
-                    "time_elapsed": round(time_elapsed * 60, 1),  # minutes
-                    "status": "open"
+                    "type": trade["type"],
+                    "entry_price": trade["entry_price"],
+                    "current_price": round(current_price, 2),
+                    "quantity": trade["quantity"],
+                    "unrealized_pnl": round(unrealized_pnl, 2),
+                    "status": "open",
+                    "opened_at": trade["opened_at"]
+                })
+            elif trade["status"] == "closed":
+                closed_trades.append({
+                    "id": trade_id,
+                    "symbol": trade["symbol"],
+                    "strike": trade["strike"],
+                    "type": trade["type"],
+                    "entry_price": trade["entry_price"],
+                    "exit_price": trade.get("exit_price", 0),
+                    "quantity": trade["quantity"],
+                    "pnl": trade.get("pnl", 0),
+                    "closed_at": trade.get("closed_at", "")
                 })
 
+        total_pnl = sum(t["unrealized_pnl"] for t in trades)
         return {
-            "status": "success",
-            "active_trades": active,
-            "total_pnl": sum(t["pnl"] for t in active),
-            "open_count": len(active)
+            "status": "ok",
+            "trades": trades,
+            "closed_trades": closed_trades,
+            "total_pnl": round(total_pnl, 2),
+            "trade_count": len(trades)
         }
     except Exception as e:
         return {"status": "error", "message": str(e)}
@@ -2766,22 +2805,29 @@ async def close_paper_trade(request: Request):
     try:
         body = await request.json()
         trade_id = body.get("trade_id")
-        exit_premium = body.get("exit_premium")
 
         if trade_id not in paper_trades:
             return {"status": "error", "message": "Trade not found"}
 
         trade = paper_trades[trade_id]
-        trade["exit_premium"] = exit_premium
-        trade["exit_time"] = time.time()
         trade["status"] = "closed"
+        trade["exit_time"] = time.time()
+
+        # Use current market price or get from request
+        exit_premium = body.get("exit_premium")
+        if exit_premium is None:
+            # Simulate: premium movement based on time elapsed
+            time_elapsed = (time.time() - trade["entry_time"]) / 3600
+            exit_premium = max(0, trade["entry_premium"] - (time_elapsed * 2))
+
+        trade["exit_premium"] = exit_premium
 
         # Calculate realized P&L
         pnl = (trade["entry_premium"] - exit_premium) * trade["quantity"] * 65
         trade["pnl"] = pnl
 
         return {
-            "status": "success",
+            "status": "ok",
             "trade_id": trade_id,
             "entry_premium": trade["entry_premium"],
             "exit_premium": exit_premium,
@@ -2790,6 +2836,213 @@ async def close_paper_trade(request: Request):
         }
     except Exception as e:
         return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-overview/greeks")
+def get_market_greeks():
+    """Get Greeks for ATM Call and Put"""
+    if not kite_client:
+        return {
+            "greeks": {
+                "atm_call": {
+                    "ltp": 125.50,
+                    "delta": 0.65,
+                    "gamma": 0.0008,
+                    "theta": -0.85,
+                    "vega": 0.42,
+                    "iv": 18.5
+                },
+                "atm_put": {
+                    "ltp": 115.25,
+                    "delta": -0.35,
+                    "gamma": 0.0008,
+                    "theta": -0.72,
+                    "vega": 0.40,
+                    "iv": 18.5
+                }
+            },
+            "mode": "demo"
+        }
+
+    try:
+        chain = _get_nifty_option_chain()
+        if not chain:
+            return {"status": "error", "message": "No option chain found"}
+
+        spot_quote = kite_client.quote(["NSE:NIFTY 50"])
+        spot_price = spot_quote["NSE:NIFTY 50"]["last_price"]
+
+        strikes = sorted(set(i["strike"] for i in chain))
+        atm_strike = min(strikes, key=lambda s: abs(s - spot_price))
+
+        atm_instruments = [i for i in chain if i["strike"] == atm_strike]
+        atm_call = next((i for i in atm_instruments if i["instrument_type"] == "CE"), None)
+        atm_put = next((i for i in atm_instruments if i["instrument_type"] == "PE"), None)
+
+        from datetime import datetime
+        ttm = 1 / 365  # 1 day to expiry
+        rate = 0.07
+
+        greeks_result = {"atm_call": {}, "atm_put": {}}
+
+        if atm_call:
+            sym = f"NFO:{atm_call['tradingsymbol']}"
+            quote = kite_client.quote([sym])
+            q = quote.get(sym, {})
+            ltp = q.get("last_price", 0)
+            iv = q.get("implied_volatility", 0.2) or 0.2
+
+            call_greeks = calculate_greeks(spot_price, atm_strike, ttm, rate, iv, "CE")
+            greeks_result["atm_call"] = {
+                "ltp": ltp,
+                "delta": call_greeks["delta"],
+                "gamma": call_greeks["gamma"],
+                "theta": call_greeks["theta"],
+                "vega": call_greeks["vega"],
+                "iv": call_greeks["iv"]
+            }
+
+        if atm_put:
+            sym = f"NFO:{atm_put['tradingsymbol']}"
+            quote = kite_client.quote([sym])
+            q = quote.get(sym, {})
+            ltp = q.get("last_price", 0)
+            iv = q.get("implied_volatility", 0.2) or 0.2
+
+            put_greeks = calculate_greeks(spot_price, atm_strike, ttm, rate, iv, "PE")
+            greeks_result["atm_put"] = {
+                "ltp": ltp,
+                "delta": put_greeks["delta"],
+                "gamma": put_greeks["gamma"],
+                "theta": put_greeks["theta"],
+                "vega": put_greeks["vega"],
+                "iv": put_greeks["iv"]
+            }
+
+        return {"greeks": greeks_result, "mode": "live"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/market-overview/order-flow")
+def get_order_flow():
+    """Get order flow - Buy/Sell volumes"""
+    if not kite_client:
+        return {
+            "buy_volume": 2500000,
+            "sell_volume": 2200000,
+            "net_flow": 300000,
+            "mode": "demo"
+        }
+
+    try:
+        # Get NIFTY historical data for order flow analysis
+        from datetime import datetime, timedelta, time as dtime
+        import pytz
+
+        ist = pytz.timezone("Asia/Kolkata")
+        now_aware = datetime.now(ist)
+        now = now_aware.replace(tzinfo=None)
+        today = now.date()
+        market_open = datetime.combine(today, dtime(9, 15))
+
+        if now < market_open:
+            to_date = today
+            from_date = today - timedelta(days=10)
+            daily = kite_client.historical_data(NIFTY_TOKEN, from_date, to_date, "day")
+            if daily:
+                last_day = daily[-1]["date"].date()
+                market_open = datetime.combine(last_day, dtime(9, 15))
+                now = datetime.combine(last_day, dtime(15, 30))
+
+        minute_data = kite_client.historical_data(NIFTY_TOKEN, market_open, now, "5minute")
+        if not minute_data:
+            return {"buy_volume": 0, "sell_volume": 0, "net_flow": 0, "mode": "live"}
+
+        # Calculate buy/sell pressure based on volume and price
+        buy_volume = sum(c["volume"] for c in minute_data if c["close"] > c["open"])
+        sell_volume = sum(c["volume"] for c in minute_data if c["close"] < c["open"])
+        total_volume = buy_volume + sell_volume
+
+        net_flow = buy_volume - sell_volume
+
+        return {
+            "buy_volume": buy_volume,
+            "sell_volume": sell_volume,
+            "net_flow": net_flow,
+            "total_volume": total_volume,
+            "mode": "live"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/portfolio/pnl-summary")
+def get_pnl_summary():
+    """Get P&L summary from all trades (paper + live)"""
+    try:
+        db = _get_firestore_client()
+
+        # Get all trades
+        all_trades = list(db.collection("trades").stream())
+
+        total_pnl = 0
+        daily_pnl = 0
+        open_count = 0
+
+        import datetime
+        import pytz
+        ist = pytz.timezone("Asia/Kolkata")
+        today = datetime.datetime.now(ist).date()
+
+        for doc in all_trades:
+            trade = doc.to_dict()
+            if trade.get("pnl"):
+                total_pnl += trade["pnl"]
+
+                # Check if closed today
+                closed_at = trade.get("closed_at", "")
+                if closed_at:
+                    try:
+                        closed_date = datetime.datetime.fromisoformat(closed_at).date()
+                        if closed_date == today:
+                            daily_pnl += trade["pnl"]
+                    except:
+                        pass
+
+            if trade.get("status") == "open":
+                open_count += 1
+
+        # Also include paper trades
+        for trade_id, trade in paper_trades.items():
+            if trade["status"] == "open":
+                open_count += 1
+            elif trade["status"] == "closed" and trade.get("pnl"):
+                total_pnl += trade.get("pnl", 0)
+
+                closed_at = trade.get("closed_at", "")
+                if closed_at:
+                    try:
+                        closed_date = datetime.datetime.fromisoformat(closed_at).date()
+                        if closed_date == today:
+                            daily_pnl += trade.get("pnl", 0)
+                    except:
+                        pass
+
+        status = "READY" if open_count == 0 else f"TRADING ({open_count} open)"
+
+        return {
+            "total_pnl": round(total_pnl, 2),
+            "daily_pnl": round(daily_pnl, 2),
+            "status": status,
+            "open_trades": open_count,
+            "mode": "live"
+        }
+    except Exception as e:
+        return {
+            "total_pnl": 0,
+            "daily_pnl": 0,
+            "status": "ERROR",
+            "open_trades": 0,
+            "error": str(e)
+        }
 
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="app_fresh/static", html=True), name="static")
