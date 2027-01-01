@@ -612,3 +612,90 @@ table.criteria-table td.crit-no { color: var(--critical); font-weight: 600; }
 .pivot-tile.pivot .stat-value { color: var(--text-primary); }
 
 .hint-text { font-size: 11px; font-weight: 400; color: var(--text-muted); }
+
+/* Position Manager Styles */
+.capacity-section {
+  background: var(--surface-1);
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+}
+
+.capacity-bar {
+  display: flex;
+  align-items: center;
+  margin: 10px 0;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.capacity-bar-fill {
+  flex: 1;
+  max-width: 300px;
+  height: 20px;
+  background: var(--page);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--gridline);
+}
+
+.capacity-bar-progress {
+  height: 100%;
+  background: linear-gradient(90deg, var(--series-2), var(--series-2));
+  transition: width 0.3s ease;
+}
+
+.positions-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--gridline);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.positions-table th {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--gridline);
+  font-weight: 600;
+  background: var(--surface-1);
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.positions-table td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--gridline);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.positions-table tr:hover {
+  background: var(--page);
+}
+
+.positions-table button {
+  background: var(--critical);
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+.positions-table button:hover {
+  background: #c03030;
+  opacity: 0.9;
+}
+
+.positions-table button:active {
+  transform: scale(0.98);
+}

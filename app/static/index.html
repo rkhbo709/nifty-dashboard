@@ -20,6 +20,7 @@
   <main class="viz-root">
     <nav class="tab-bar" id="main-tab-bar">
       <button type="button" class="tab-btn active" data-tab="overview">Market Overview</button>
+      <button type="button" class="tab-btn" data-tab="position-manager">Position Manager</button>
       <button type="button" class="tab-btn" data-tab="stock-scanner">Stock Scanner</button>
       <button type="button" class="tab-btn" data-tab="options-bot">Options Bot</button>
     </nav>
@@ -1932,6 +1933,81 @@
       </section>
     </div>
 
+    <div class="tab-panel" data-tab-panel="position-manager">
+      <section class="card">
+        <h2>Position Manager</h2>
+
+        <div class="capacity-section">
+          <h3>Position Capacity Status</h3>
+          <div class="capacity-bar">
+            <label style="min-width: 80px;">Swing:</label>
+            <span style="min-width: 60px;"><span id="swing-active">0</span> / <span id="swing-max">1</span></span>
+            <div class="capacity-bar-fill">
+              <div class="capacity-bar-progress" id="swing-bar" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="capacity-bar">
+            <label style="min-width: 80px;">Intraday:</label>
+            <span style="min-width: 60px;"><span id="intraday-active">0</span> / <span id="intraday-max">1</span></span>
+            <div class="capacity-bar-fill">
+              <div class="capacity-bar-progress" id="intraday-bar" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="capacity-bar">
+            <label style="min-width: 80px;">Total:</label>
+            <span style="min-width: 60px;"><span id="total-active">0</span> / <span id="total-max">2</span></span>
+            <div class="capacity-bar-fill">
+              <div class="capacity-bar-progress" id="total-bar" style="width: 0%"></div>
+            </div>
+          </div>
+          <div style="margin-top: 15px; font-weight: bold; color: #333;">
+            <span id="position-status">Status: Ready (2 of 2 slots free)</span>
+          </div>
+        </div>
+
+        <h3>Active Positions</h3>
+        <div class="strategy-warning" id="no-active-positions" style="display: none;">
+          No active positions. Ready to trade.
+        </div>
+        <div class="criteria-table-wrap">
+          <table class="positions-table" id="active-positions-table">
+            <thead>
+              <tr>
+                <th>Mode</th>
+                <th>Strike</th>
+                <th>Entry Premium</th>
+                <th>Current Premium</th>
+                <th>P&L</th>
+                <th>Time Since Entry</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <h3>Closed Positions (Last 10)</h3>
+        <div class="criteria-table-wrap">
+          <table class="positions-table" id="closed-positions-table">
+            <thead>
+              <tr>
+                <th>Mode</th>
+                <th>Strike</th>
+                <th>Entry Premium</th>
+                <th>Exit Premium</th>
+                <th>P&L (₹)</th>
+                <th>ROI %</th>
+                <th>Closed At</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="updated-at" id="position-manager-updated-at"></div>
+      </section>
+    </div>
+
   </main>
 
   <script src="/js/vendor/lightweight-charts.standalone.production.js"></script>
@@ -1943,5 +2019,6 @@
   <script src="/js/market-snapshot.js"></script>
   <script src="/js/stock-scanner.js"></script>
   <script src="/js/options-bot.js"></script>
+  <script src="/js/position-manager.js"></script>
 </body>
 </html>
