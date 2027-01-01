@@ -12,8 +12,15 @@ from scipy.stats import norm
 from anthropic import Anthropic
 from backtest_engine import BacktestEngine
 from datetime import datetime
-from twilio.rest import Client
 from dotenv import load_dotenv
+
+# Optional Twilio import
+try:
+    from twilio.rest import Client
+    TWILIO_AVAILABLE = True
+except ImportError:
+    TWILIO_AVAILABLE = False
+    Client = None
 
 # Load environment variables
 load_dotenv()
@@ -45,7 +52,9 @@ USER_WHATSAPP_TO = os.getenv('USER_WHATSAPP_TO', 'whatsapp:+919560333547')
 twilio_client = None
 _last_notification = None
 
-if TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN:
+if not TWILIO_AVAILABLE:
+    print("⚠ Twilio module not installed - WhatsApp notifications disabled (install: pip install twilio==8.10.0)")
+elif TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN:
     try:
         twilio_client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
         print("✓ Twilio WhatsApp notifications enabled")
