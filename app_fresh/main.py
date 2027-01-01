@@ -2710,16 +2710,37 @@ def get_swing_strategy():
             return {"strategy": "WAIT", "confidence": 0, "mode": "swing"}
 
         top_strategy = max(llm_strategies.items(), key=lambda x: x[1]["score"])
+
+        # Select strike based on strategy
+        strategy_name = top_strategy[0]
+        if "PUT" in strategy_name or strategy_name in ["SELL_PUT_SPREAD", "BEAR_PUT_SPREAD"]:
+            strike = spot - 100  # Sell 100 points below ATM (bullish)
+        elif "CALL" in strategy_name or strategy_name in ["SELL_CALL_SPREAD", "BEAR_CALL_SPREAD"]:
+            strike = spot + 100  # Sell 100 points above ATM (bearish)
+        else:
+            strike = round(spot / 100) * 100  # ATM strike
+
+        entry_premium = spot * 0.02  # ~2% of spot price
+        profit_target = entry_premium * 0.4  # 40% of premium
+        stop_loss = entry_premium * 0.8  # 80% stop loss
+
         return {
-            "strategy": top_strategy[0],
+            "strategy": strategy_name,
             "score": top_strategy[1]["score"],
             "confidence": top_strategy[1]["score"],
             "reasoning": top_strategy[1]["reasoning"],
+            "strike": strike,
+            "spot_price": spot,
+            "entry_premium": round(entry_premium, 2),
+            "profit_target": round(profit_target, 2),
+            "stop_loss": round(stop_loss, 2),
+            "expected_pnl": round(profit_target * 65, 0),  # 65 contracts per lot
             "mode": "swing",
             "position_limit": 1,
             "time_horizon": "4-8 hours",
             "profit_target_pct": 40,
-            "stop_loss_pct": 80
+            "stop_loss_pct": 80,
+            "auto_fire_enabled": True
         }
     except Exception as e:
         return {"strategy": "WAIT", "confidence": 0, "mode": "swing", "error": str(e)}
@@ -2747,16 +2768,33 @@ def get_intraday_strategies():
 
         strategies = []
         for idx, (name, data) in enumerate(top_3):
+            # Select strike based on strategy
+            if "PUT" in name or name in ["SELL_PUT_SPREAD", "BEAR_PUT_SPREAD"]:
+                strike = spot - 100
+            elif "CALL" in name or name in ["SELL_CALL_SPREAD", "BEAR_CALL_SPREAD"]:
+                strike = spot + 100
+            else:
+                strike = round(spot / 100) * 100
+
+            entry_premium = spot * 0.02
+            profit_target = entry_premium * 0.25  # 25% for intraday
+
             strategies.append({
                 "index": idx,
                 "strategy": name,
                 "score": data["score"],
                 "confidence": data["score"],
                 "reasoning": data["reasoning"],
+                "strike": strike,
+                "spot_price": spot,
+                "entry_premium": round(entry_premium, 2),
+                "profit_target": round(profit_target, 2),
+                "expected_pnl": round(profit_target * 65, 0),
                 "position_limit": 3,
                 "time_horizon": "30min-4 hours",
                 "profit_target_pct": 25,
-                "stop_loss_pct": 10
+                "stop_loss_pct": 10,
+                "auto_fire_enabled": True
             })
 
         return {

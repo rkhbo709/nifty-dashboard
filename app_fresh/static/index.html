@@ -1272,8 +1272,19 @@
         const data = await res.json();
         document.getElementById('swing-strategy').textContent = data.strategy || 'WAIT';
         document.getElementById('swing-confidence').textContent = (data.confidence || 0).toFixed(0) + '%';
-        document.getElementById('swing-reason').textContent = data.reasoning || 'Analyzing market...';
-        document.getElementById('swing-pnl').textContent = '₹0.00';
+
+        // Show strike details
+        let details = data.reasoning || 'Analyzing market...';
+        if (data.strike) {
+          details += `\n\nStrike: ${data.strike} | Entry: ₹${data.entry_premium} | Target: ₹${data.profit_target} | Expected P&L: ₹${data.expected_pnl}`;
+        }
+        document.getElementById('swing-reason').textContent = details;
+        document.getElementById('swing-pnl').textContent = data.expected_pnl ? '₹' + data.expected_pnl : '₹0.00';
+
+        // Auto-fire if confidence > 70%
+        if (data.confidence > 70 && data.auto_fire_enabled) {
+          fireSwingTrade();
+        }
       } catch (e) {
         console.error('Error loading swing strategy:', e);
       }
@@ -1291,20 +1302,27 @@
           const card = document.createElement('div');
           card.style.cssText = 'background: #0f172a; padding: 15px; margin-bottom: 10px; border-radius: 6px; border-left: 3px solid #60a5fa;';
           card.innerHTML = `
-            <div style="display: grid; grid-template-columns: 1fr 1fr 100px; gap: 15px; align-items: center;">
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr 120px; gap: 15px; align-items: center;">
               <div>
-                <div style="font-size: 12px; color: #94a3b8;">Strategy ${idx + 1}</div>
+                <div style="font-size: 12px; color: #94a3b8;">Strategy ${idx + 1} - Strike: ${strat.strike}</div>
                 <div style="font-size: 16px; font-weight: 600; color: #60a5fa;">${strat.strategy}</div>
-                <div style="font-size: 12px; color: #cbd5e1; margin-top: 5px;">${strat.reasoning}</div>
+                <div style="font-size: 11px; color: #cbd5e1; margin-top: 5px;">Entry: ₹${strat.entry_premium} | Target: ₹${strat.profit_target} | P&L: ₹${strat.expected_pnl}</div>
+                <div style="font-size: 12px; color: #94a3b8; margin-top: 8px;">${strat.reasoning}</div>
               </div>
               <div style="text-align: center;">
                 <div style="font-size: 12px; color: #94a3b8;">Confidence</div>
                 <div style="font-size: 20px; font-weight: 600; color: #4ade80;">${(strat.confidence || 0).toFixed(0)}%</div>
+                <div style="font-size: 11px; color: #cbd5e1; margin-top: 5px;">Max P&L: ₹${strat.expected_pnl}</div>
               </div>
-              <button class="button" onclick="fireIntraidayTrade(${idx})" style="background: #22c55e; padding: 10px;">Fire #${idx + 1}</button>
+              <button class="button" onclick="fireIntraidayTrade(${idx})" style="background: #22c55e; padding: 10px; font-size: 12px;">Fire<br>#${idx + 1}</button>
             </div>
           `;
           container.appendChild(card);
+
+          // Auto-fire if confidence > 70%
+          if (strat.confidence > 70 && strat.auto_fire_enabled) {
+            fireIntraidayTrade(idx);
+          }
         });
       } catch (e) {
         console.error('Error loading intraday strategies:', e);
