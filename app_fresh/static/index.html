@@ -2467,6 +2467,62 @@
       }
     }
 
+    async function runBacktest() {
+      const startDate = document.getElementById('backtest-start').value;
+      const endDate = document.getElementById('backtest-end').value;
+
+      if (!startDate || !endDate) {
+        alert('Please select both start and end dates');
+        return;
+      }
+
+      document.getElementById('backtest-msg').textContent = '⏳ Running backtest...';
+      document.getElementById('backtest-msg').className = 'status-msg';
+
+      try {
+        const res = await fetch('/api/backtest/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ start_date: startDate, end_date: endDate })
+        });
+        const data = await res.json();
+
+        if (data.status === 'success') {
+          displayBacktestResults(data.summary);
+          document.getElementById('backtest-msg').textContent = '✓ Backtest complete';
+          document.getElementById('backtest-msg').className = 'status-msg success';
+        } else {
+          document.getElementById('backtest-msg').textContent = '✗ ' + data.message;
+          document.getElementById('backtest-msg').className = 'status-msg error';
+        }
+      } catch (e) {
+        document.getElementById('backtest-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('backtest-msg').className = 'status-msg error';
+      }
+    }
+
+    function displayBacktestResults(summary) {
+      let html = '';
+      Object.entries(summary).forEach(([strategy, stats]) => {
+        html += `
+          <tr style="border-bottom: 1px solid #334155;">
+            <td style="padding: 10px; color: #cbd5e1;">${strategy}</td>
+            <td style="padding: 10px; text-align: center;">${stats.total_trades || 0}</td>
+            <td style="padding: 10px; text-align: center; color: ${stats.win_rate > 50 ? '#4ade80' : '#f87171'};">${(stats.win_rate || 0).toFixed(1)}%</td>
+            <td style="padding: 10px; text-align: center; color: #f87171;">₹${(stats.max_loss || 0).toLocaleString()}</td>
+            <td style="padding: 10px; text-align: center; color: ${stats.total_pnl > 0 ? '#4ade80' : '#f87171'};">₹${(stats.total_pnl || 0).toLocaleString()}</td>
+            <td style="padding: 10px; text-align: center; color: ${stats.roi > 0 ? '#4ade80' : '#f87171'};">${(stats.roi || 0).toFixed(1)}%</td>
+            <td style="padding: 10px; text-align: center;">${(stats.profit_factor || 0).toFixed(2)}</td>
+          </tr>
+        `;
+      });
+      document.getElementById('backtest-results').innerHTML = html || '<tr><td colspan="7" style="text-align: center;">No results</td></tr>';
+    }
+
+    async function compareStrategies() {
+      alert('Strategy comparison coming soon! Will show win rates, ROI, and Sharpe ratio side-by-side.');
+    }
+
     async function loadRiskLimits() {
       try {
         const res = await fetch('/api/phase4/risk-limits');
