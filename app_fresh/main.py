@@ -10,6 +10,7 @@ from fastapi.responses import RedirectResponse, JSONResponse
 import asyncio
 from scipy.stats import norm
 from anthropic import Anthropic
+from backtest_engine import BacktestEngine
 
 app = FastAPI()
 
@@ -2663,6 +2664,22 @@ def get_risk_limits():
         "risk_level": "LOW",
         "can_trade": True
     }
+
+@app.post("/api/phase4/backtest")
+async def run_backtest(request: Request):
+    """Run backtest on all strategies for date range"""
+    try:
+        body = await request.json()
+        start_date = body.get("start_date", "2024-01-01")  # Default: 1 year ago
+        end_date = body.get("end_date", "2024-12-31")
+        initial_capital = body.get("initial_capital", 100000)
+
+        engine = BacktestEngine(kite_client=kite_client)
+        results = engine.run_backtest(start_date, end_date, initial_capital)
+
+        return results
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
 
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="app_fresh/static", html=True), name="static")
