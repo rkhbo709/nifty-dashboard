@@ -198,6 +198,14 @@
       .tab-btn { padding: 12px 14px; }
       input, select, textarea { font-size: 16px; }
     }
+
+    /* Mode-specific display styles */
+    .mode-swing { display: none; }
+    .mode-intraday { display: none; }
+    .mode-both .mode-swing { display: block; }
+    .mode-both .mode-intraday { display: block; }
+    .mode-swing-only .mode-swing { display: block; }
+    .mode-intraday-only .mode-intraday { display: block; }
   </style>
 </head>
 <body>
@@ -687,25 +695,119 @@
       </div>
 
       <div class="tab-content" data-tab-panel="phase4">
-        <!-- Strategy Decision Dashboard -->
+        <!-- Mode Selector -->
         <div class="card">
-          <h2>🤖 AI Strategy Decision Engine</h2>
+          <h2>🎯 Trading Mode</h2>
+          <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px;">
+              <input type="radio" name="trading-mode" value="swing" onchange="updateModeDisplay()" style="cursor: pointer; width: 18px; height: 18px;">
+              <span>Swing Only</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px;">
+              <input type="radio" name="trading-mode" value="intraday" onchange="updateModeDisplay()" style="cursor: pointer; width: 18px; height: 18px;">
+              <span>Intraday Only</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px;">
+              <input type="radio" name="trading-mode" value="both" checked onchange="updateModeDisplay()" style="cursor: pointer; width: 18px; height: 18px;">
+              <span>Both Modes</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Swing Mode Section -->
+        <div class="card mode-swing" id="swing-mode-section">
+          <h2>📈 Swing Mode Strategy</h2>
           <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: center; margin-bottom: 20px;">
             <div>
-              <div style="font-size: 14px; color: #94a3b8; margin-bottom: 8px;">RECOMMENDED STRATEGY</div>
-              <div id="strategy-name" style="font-size: 36px; font-weight: 700; color: #22c55e; margin-bottom: 10px;">WAIT</div>
-              <div id="strategy-reason" style="font-size: 13px; color: #cbd5e1; padding: 12px; background: #1e293b; border-radius: 4px; line-height: 1.6;">
-                Analyzing market data...
+              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 6px;">STRATEGY</div>
+              <div id="swing-strategy" style="font-size: 28px; font-weight: 700; color: #22c55e; margin-bottom: 8px;">-</div>
+              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 4px;">Reason</div>
+              <div id="swing-reason" style="font-size: 12px; color: #cbd5e1; padding: 10px; background: #1e293b; border-radius: 4px; line-height: 1.6; min-height: 50px;">
+                Analyzing...
               </div>
             </div>
             <div style="text-align: center;">
-              <div style="font-size: 14px; color: #94a3b8; margin-bottom: 8px;">CONFIDENCE</div>
-              <div id="confidence-score" style="font-size: 48px; font-weight: 700; color: #60a5fa; margin-bottom: 10px;">0%</div>
-              <button class="button" onclick="fireAutoTrade()" style="width: 100%; background: #22c55e; border: none; cursor: pointer;">🚀 AUTO-FIRE</button>
-              <div style="font-size: 11px; color: #94a3b8; margin-top: 8px;">Click to execute strategy</div>
+              <div style="font-size: 12px; color: #94a3b8; margin-bottom: 6px;">CONFIDENCE</div>
+              <div id="swing-confidence" style="font-size: 36px; font-weight: 700; color: #60a5fa; margin-bottom: 8px;">0%</div>
+              <button class="button" onclick="fireSwingTrade()" style="width: 100%; background: #22c55e; border: none; cursor: pointer; padding: 12px;">🚀 FIRE SWING</button>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 6px;">Max 1 position</div>
+            </div>
+          </div>
+          <div style="padding: 12px; background: #0f172a; border-radius: 6px; margin-top: 15px;">
+            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 6px;">Active Position</div>
+            <div id="swing-position" style="font-size: 12px; color: #cbd5e1;">
+              <div style="padding: 8px; text-align: center; color: #94a3b8;">No active swing position</div>
+            </div>
+            <div style="font-size: 11px; color: #94a3b8; margin-top: 10px; margin-bottom: 6px;">Swing P&L</div>
+            <div id="swing-pnl" style="font-size: 20px; font-weight: 600; color: #60a5fa;">₹0.00</div>
+          </div>
+        </div>
+
+        <!-- Intraday Mode Section -->
+        <div class="card mode-intraday" id="intraday-mode-section">
+          <h2>⚡ Intraday Mode Strategies (Top 3)</h2>
+          <div id="intraday-strategies" style="display: grid; gap: 15px; margin-bottom: 20px;">
+            <div style="text-align: center; padding: 20px; color: #94a3b8;">Loading strategies...</div>
+          </div>
+          <div style="padding: 12px; background: #0f172a; border-radius: 6px; margin-bottom: 15px;">
+            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">Active Positions (Max 3)</div>
+            <div id="intraday-positions" style="font-size: 12px; color: #cbd5e1;">
+              <div style="padding: 8px; text-align: center; color: #94a3b8;">No active intraday positions</div>
+            </div>
+            <div style="font-size: 11px; color: #94a3b8; margin-top: 10px; margin-bottom: 6px;">Intraday P&L</div>
+            <div id="intraday-pnl" style="font-size: 20px; font-weight: 600; color: #60a5fa;">₹0.00</div>
+          </div>
+        </div>
+
+        <!-- Combined Dashboard -->
+        <div class="card" id="combined-dashboard">
+          <h2>📊 Combined Trading Dashboard</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 15px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #22c55e;">
+              <div style="font-size: 11px; color: #94a3b8;">Total P&L</div>
+              <div id="total-pnl" style="font-size: 20px; font-weight: 600; color: #22c55e;">₹0.00</div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 5px;">Swing + Intraday</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #60a5fa;">
+              <div style="font-size: 11px; color: #94a3b8;">Active Positions</div>
+              <div style="font-size: 20px; font-weight: 600; color: #60a5fa;">
+                <span id="swing-position-count">0</span>/<span id="intraday-position-count">0</span>
+              </div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 5px;">Swing/Intraday</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #4ade80;">
+              <div style="font-size: 11px; color: #94a3b8;">Swing Win Rate</div>
+              <div id="swing-win-rate" style="font-size: 20px; font-weight: 600; color: #4ade80;">0%</div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 5px;">Closed trades</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #a78bfa;">
+              <div style="font-size: 11px; color: #94a3b8;">Intraday Win Rate</div>
+              <div id="intraday-win-rate" style="font-size: 20px; font-weight: 600; color: #a78bfa;">0%</div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 5px;">Closed trades</div>
             </div>
           </div>
         </div>
+
+        <!-- Intraday Strategy Cards Template (hidden) -->
+        <template id="intraday-strategy-template">
+          <div style="background: #1e293b; padding: 15px; border-radius: 8px; border-left: 4px solid #60a5fa;">
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 15px; align-items: center;">
+              <div>
+                <div style="font-size: 11px; color: #94a3b8; margin-bottom: 4px;">STRATEGY</div>
+                <div class="strategy-name" style="font-size: 20px; font-weight: 700; color: #60a5fa; margin-bottom: 6px;">-</div>
+                <div style="font-size: 11px; color: #94a3b8; margin-bottom: 3px;">Reason</div>
+                <div class="strategy-reason" style="font-size: 11px; color: #cbd5e1; line-height: 1.4; min-height: 35px;">-</div>
+              </div>
+              <div style="text-align: center; display: flex; flex-direction: column; gap: 8px;">
+                <div>
+                  <div style="font-size: 10px; color: #94a3b8; margin-bottom: 3px;">CONFIDENCE</div>
+                  <div class="strategy-confidence" style="font-size: 24px; font-weight: 700; color: #60a5fa;">0%</div>
+                </div>
+                <button class="fire-intraday-btn button" style="background: #22c55e; border: none; cursor: pointer; padding: 10px; font-size: 13px;">🚀 FIRE</button>
+              </div>
+            </div>
+          </div>
+        </template>
 
         <!-- Strategy Analysis Table with LLM Reasoning -->
         <div class="card">
@@ -1114,6 +1216,159 @@
         btn.classList.add('active');
         document.querySelector(`[data-tab-panel="${btn.dataset.tab}"]`).classList.add('active');
       });
+    });
+
+    // Phase 4 Mode Management
+    function updateModeDisplay() {
+      const mode = document.querySelector('input[name="trading-mode"]:checked').value;
+      const phase4Tab = document.querySelector('[data-tab-panel="phase4"]');
+
+      // Remove all mode classes
+      phase4Tab.classList.remove('mode-swing-only', 'mode-intraday-only', 'mode-both');
+
+      // Add appropriate class
+      switch(mode) {
+        case 'swing':
+          phase4Tab.classList.add('mode-swing-only');
+          break;
+        case 'intraday':
+          phase4Tab.classList.add('mode-intraday-only');
+          break;
+        case 'both':
+          phase4Tab.classList.add('mode-both');
+          break;
+      }
+
+      localStorage.setItem('trading-mode', mode);
+    }
+
+    function populateIntraidayStrategies(strategies) {
+      const container = document.getElementById('intraday-strategies');
+      const template = document.getElementById('intraday-strategy-template');
+
+      if (!strategies || strategies.length === 0) {
+        container.innerHTML = '<div style="text-align: center; padding: 20px; color: #94a3b8;">No strategies available</div>';
+        return;
+      }
+
+      // Clear container and add strategy cards (max 3)
+      container.innerHTML = '';
+      strategies.slice(0, 3).forEach((strategy, index) => {
+        const clone = template.content.cloneNode(true);
+        clone.querySelector('.strategy-name').textContent = strategy.name || '-';
+        clone.querySelector('.strategy-reason').textContent = strategy.reason || '-';
+        clone.querySelector('.strategy-confidence').textContent = (strategy.confidence || 0) + '%';
+
+        const fireBtn = clone.querySelector('.fire-intraday-btn');
+        fireBtn.onclick = () => fireIntraidayTrade(index);
+
+        container.appendChild(clone);
+      });
+    }
+
+    async function loadSwingStrategy() {
+      try {
+        const res = await fetch('/api/phase4/strategies-swing');
+        const data = await res.json();
+        document.getElementById('swing-strategy').textContent = data.strategy || 'WAIT';
+        document.getElementById('swing-confidence').textContent = (data.confidence || 0).toFixed(0) + '%';
+        document.getElementById('swing-reason').textContent = data.reasoning || 'Analyzing market...';
+        document.getElementById('swing-pnl').textContent = '₹0.00';
+      } catch (e) {
+        console.error('Error loading swing strategy:', e);
+      }
+    }
+
+    async function loadIntraidayStrategies() {
+      try {
+        const res = await fetch('/api/phase4/strategies-intraday');
+        const data = await res.json();
+
+        const container = document.getElementById('intraday-strategies');
+        container.innerHTML = '';
+
+        (data.strategies || []).forEach((strat, idx) => {
+          const card = document.createElement('div');
+          card.style.cssText = 'background: #0f172a; padding: 15px; margin-bottom: 10px; border-radius: 6px; border-left: 3px solid #60a5fa;';
+          card.innerHTML = `
+            <div style="display: grid; grid-template-columns: 1fr 1fr 100px; gap: 15px; align-items: center;">
+              <div>
+                <div style="font-size: 12px; color: #94a3b8;">Strategy ${idx + 1}</div>
+                <div style="font-size: 16px; font-weight: 600; color: #60a5fa;">${strat.strategy}</div>
+                <div style="font-size: 12px; color: #cbd5e1; margin-top: 5px;">${strat.reasoning}</div>
+              </div>
+              <div style="text-align: center;">
+                <div style="font-size: 12px; color: #94a3b8;">Confidence</div>
+                <div style="font-size: 20px; font-weight: 600; color: #4ade80;">${(strat.confidence || 0).toFixed(0)}%</div>
+              </div>
+              <button class="button" onclick="fireIntraidayTrade(${idx})" style="background: #22c55e; padding: 10px;">Fire #${idx + 1}</button>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      } catch (e) {
+        console.error('Error loading intraday strategies:', e);
+      }
+    }
+
+    async function fireSwingTrade() {
+      const strategyName = document.getElementById('swing-strategy').textContent;
+      if (strategyName === '-' || strategyName === 'WAIT') {
+        alert('No valid strategy to fire. Wait for better signal.');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/phase4/auto-fire', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ strategy: strategyName, mode: 'swing' })
+        });
+        const data = await res.json();
+        alert('✓ Swing trade fired: ' + strategyName);
+        loadSwingStrategy();
+      } catch (e) {
+        alert('Error firing swing trade: ' + e.message);
+      }
+    }
+
+    async function fireIntraidayTrade(index) {
+      try {
+        const container = document.getElementById('intraday-strategies');
+        const cards = container.querySelectorAll('div[style*="border-left"]');
+        if (index >= cards.length) {
+          alert('Strategy not found');
+          return;
+        }
+
+        const stratText = cards[index].textContent;
+        const res = await fetch('/api/phase4/auto-fire', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ strategy: stratText.match(/(\w+)/)[0], mode: 'intraday', position_index: index })
+        });
+        const data = await res.json();
+        alert('✓ Intraday trade #' + (index + 1) + ' fired');
+        loadIntraidayStrategies();
+      } catch (e) {
+        alert('Error firing intraday trade: ' + e.message);
+      }
+    }
+
+    // Initialize mode on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedMode = localStorage.getItem('trading-mode') || 'both';
+      const modeRadio = document.querySelector(`input[name="trading-mode"][value="${savedMode}"]`);
+      if (modeRadio) {
+        modeRadio.checked = true;
+      }
+      updateModeDisplay();
+      loadSwingStrategy();
+      loadIntraidayStrategies();
+
+      // Auto-refresh strategies every 30 seconds
+      setInterval(loadSwingStrategy, 30000);
+      setInterval(loadIntraidayStrategies, 30000);
     });
 
     // Handle OAuth callback redirect params
@@ -2480,7 +2735,7 @@
       document.getElementById('backtest-msg').className = 'status-msg';
 
       try {
-        const res = await fetch('/api/backtest/run', {
+        const res = await fetch('/api/phase4/backtest', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ start_date: startDate, end_date: endDate })
