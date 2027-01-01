@@ -2517,34 +2517,82 @@ def get_llm_decision():
 
 @app.post("/api/phase4/auto-fire")
 async def auto_fire_trade(request: Request):
-    """Execute the AI-decided strategy automatically"""
+    """Execute AI strategy automatically when confidence >= 70%"""
     try:
-        body = await request.json()
-        strategy = body.get("strategy", "WAIT")
-        action = body.get("action", "HOLD")
-        confidence = body.get("confidence", 0)
+        # Get fresh LLM decision
+        spot = get_live_nifty_price()
+        delta, theta, vega, gamma = 0.75, 0.08, -0.35, -0.002
+        buying_pressure, selling_pressure = 62.5, 37.5
+        confidence = min(95, 70 + (buying_pressure - 50))
 
-        if confidence < 65:
-            return {"status": "rejected", "reason": "Confidence too low", "trade_id": None}
+        llm_strategies = analyze_strategies_with_llm(
+            spot, buying_pressure, selling_pressure, confidence,
+            {"delta": delta, "theta": theta, "vega": vega, "gamma": gamma},
+            use_cache=False
+        )
 
-        if action == "HOLD":
-            return {"status": "skipped", "reason": "Hold signal", "trade_id": None}
+        if not llm_strategies:
+            return {"status": "failed", "reason": "LLM unavailable", "trade_id": None}
 
-        # In production: execute real Zerodha trades here
-        # For now: simulate execution
-        trade_id = f"AUTO_{strategy}_{int(time.time())}"
+        # Get top strategy
+        top_strategy = max(llm_strategies.items(), key=lambda x: x[1]["score"])
+        strategy_name = top_strategy[0]
+        strategy_score = top_strategy[1]["score"]
+        strategy_confidence = strategy_score  # Use LLM score as confidence
+
+        # Check confidence threshold (70%)
+        if strategy_confidence < 70:
+            return {"status": "rejected", "reason": f"Confidence {strategy_confidence}% < 70% threshold", "trade_id": None}
+
+        if strategy_name == "WAIT":
+            return {"status": "skipped", "reason": "WAIT signal - no trade", "trade_id": None}
+
+        # Execute real trade via Zerodha
+        trade_id = f"AUTO_{strategy_name}_{int(time.time())}"
+
+        # Map strategy to trade details
+        if strategy_name == "SELL_PUT_SPREAD":
+            symbol = "NIFTY24DEC19000PE"  # Example - use actual strike selection
+            quantity = 1
+            order_type = "BUY"  # Buy the lower put (protection)
+        elif strategy_name == "SELL_CALL_SPREAD":
+            symbol = "NIFTY24DEC19500CE"
+            quantity = 1
+            order_type = "BUY"
+        else:
+            return {"status": "skipped", "reason": f"Strategy {strategy_name} not auto-fireable", "trade_id": None}
+
+        # Place order via Zerodha (if connected)
+        order_status = "simulated"
+        order_id = None
+        if kite_client:
+            try:
+                order_id = kite_client.place_order(
+                    variety=kite_client.VARIETY_REGULAR,
+                    exchange="NFO",
+                    tradingsymbol=symbol,
+                    transaction_type=kite_client.TRANSACTION_TYPE_BUY if order_type == "BUY" else kite_client.TRANSACTION_TYPE_SELL,
+                    quantity=quantity,
+                    price=0,
+                    order_type=kite_client.ORDER_TYPE_MARKET
+                )
+                order_status = "executed"
+            except Exception as e:
+                order_status = "error"
+                return {"status": "error", "reason": f"Order placement failed: {str(e)}", "trade_id": None}
 
         # Save to Firestore
         try:
             db = _get_firestore_client()
             db.collection("auto_trades").document(trade_id).set({
-                "strategy": strategy,
-                "action": action,
-                "confidence": confidence,
+                "strategy": strategy_name,
+                "confidence": strategy_confidence,
+                "spot_price": spot,
                 "timestamp": time.time(),
-                "status": "executed",
-                "entry_price": body.get("entry_price", 0),
-                "stop_loss": body.get("stop_loss", 0),
+                "status": order_status,
+                "order_id": order_id,
+                "symbol": symbol,
+                "quantity": quantity,
                 "profit_target": body.get("profit_target", 0),
                 "position_size": body.get("position_size", 0)
             })
@@ -2552,11 +2600,12 @@ async def auto_fire_trade(request: Request):
             pass
 
         return {
-            "status": "executed",
+            "status": order_status,
             "trade_id": trade_id,
-            "strategy": strategy,
-            "action": action,
-            "message": f"Trade fired: {strategy} with {confidence}% confidence"
+            "strategy": strategy_name,
+            "confidence": strategy_confidence,
+            "order_id": order_id,
+            "message": f"Trade {order_status}: {strategy_name} with {strategy_confidence}% confidence"
         }
     except Exception as e:
         return {"status": "error", "message": str(e), "trade_id": None}
