@@ -2953,7 +2953,9 @@ def get_market_greeks():
             call_instr = next((i for i in instruments if i["instrument_type"] == "CE"), None)
             put_instr = next((i for i in instruments if i["instrument_type"] == "PE"), None)
 
-            strike_data = {"strike": f"{offset:+d}" if offset != 0 else "ATM", "call": {}, "put": {}}
+            # Show actual strike with offset label
+            offset_label = f"{offset:+d}" if offset != 0 else "ATM"
+            strike_data = {"strike": f"{strike} ({offset_label})", "actual_strike": strike, "call": {}, "put": {}}
 
             if call_instr:
                 sym = f"NFO:{call_instr['tradingsymbol']}"
