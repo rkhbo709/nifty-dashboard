@@ -2691,6 +2691,83 @@ def get_risk_limits():
         "can_trade": True
     }
 
+@app.get("/api/phase4/strategies-swing")
+def get_swing_strategy():
+    """Get best strategy for SWING mode (1 position, 4-8 hour hold)"""
+    try:
+        spot = get_live_nifty_price()
+        delta, theta, vega, gamma = 0.75, 0.08, -0.35, -0.002
+        buying_pressure, selling_pressure = 62.5, 37.5
+        confidence = min(95, 70 + (buying_pressure - 50))
+
+        llm_strategies = analyze_strategies_with_llm(
+            spot, buying_pressure, selling_pressure, confidence,
+            {"delta": delta, "theta": theta, "vega": vega, "gamma": gamma},
+            use_cache=True
+        )
+
+        if not llm_strategies:
+            return {"strategy": "WAIT", "confidence": 0, "mode": "swing"}
+
+        top_strategy = max(llm_strategies.items(), key=lambda x: x[1]["score"])
+        return {
+            "strategy": top_strategy[0],
+            "score": top_strategy[1]["score"],
+            "confidence": top_strategy[1]["score"],
+            "reasoning": top_strategy[1]["reasoning"],
+            "mode": "swing",
+            "position_limit": 1,
+            "time_horizon": "4-8 hours",
+            "profit_target_pct": 40,
+            "stop_loss_pct": 80
+        }
+    except Exception as e:
+        return {"strategy": "WAIT", "confidence": 0, "mode": "swing", "error": str(e)}
+
+@app.get("/api/phase4/strategies-intraday")
+def get_intraday_strategies():
+    """Get top 3 strategies for INTRADAY mode (multiple positions, quick exits)"""
+    try:
+        spot = get_live_nifty_price()
+        delta, theta, vega, gamma = 0.75, 0.08, -0.35, -0.002
+        buying_pressure, selling_pressure = 62.5, 37.5
+        confidence = min(95, 70 + (buying_pressure - 50))
+
+        llm_strategies = analyze_strategies_with_llm(
+            spot, buying_pressure, selling_pressure, confidence,
+            {"delta": delta, "theta": theta, "vega": vega, "gamma": gamma},
+            use_cache=True
+        )
+
+        if not llm_strategies:
+            return {"strategies": [], "mode": "intraday", "max_positions": 3}
+
+        # Get top 3 strategies sorted by score
+        top_3 = sorted(llm_strategies.items(), key=lambda x: x[1]["score"], reverse=True)[:3]
+
+        strategies = []
+        for idx, (name, data) in enumerate(top_3):
+            strategies.append({
+                "index": idx,
+                "strategy": name,
+                "score": data["score"],
+                "confidence": data["score"],
+                "reasoning": data["reasoning"],
+                "position_limit": 3,
+                "time_horizon": "30min-4 hours",
+                "profit_target_pct": 25,
+                "stop_loss_pct": 10
+            })
+
+        return {
+            "strategies": strategies,
+            "mode": "intraday",
+            "max_positions": 3,
+            "active_positions": 0
+        }
+    except Exception as e:
+        return {"strategies": [], "mode": "intraday", "max_positions": 3, "error": str(e)}
+
 @app.post("/api/phase4/backtest")
 async def run_backtest(request: Request):
     """Run backtest on all strategies for date range"""
