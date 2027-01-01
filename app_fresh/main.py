@@ -26,10 +26,17 @@ try:
 except Exception as e:
     print(f"❌ LLM Initialization error: {e}")
 
-def analyze_strategies_with_llm(spot, buying_pressure, selling_pressure, confidence, greeks):
-    """Use Claude LLM to analyze and score strategies"""
+# LLM caching (30 second TTL)
+llm_cache = {"result": None, "timestamp": 0, "ttl": 30}
+
+def analyze_strategies_with_llm(spot, buying_pressure, selling_pressure, confidence, greeks, use_cache=True):
+    """Use Claude LLM to analyze and score strategies with optional caching"""
     if not llm_client:
         return None  # Fallback to rules if LLM not available
+
+    # Check cache (30 second TTL)
+    if use_cache and llm_cache["result"] and (time.time() - llm_cache["timestamp"]) < llm_cache["ttl"]:
+        return llm_cache["result"]
 
     try:
         prompt = f"""Analyze these market conditions and score trading strategies:
@@ -79,6 +86,9 @@ Only return 5 lines, one per strategy."""
                         "reasoning": reasoning
                     }
 
+        # Cache result
+        llm_cache["result"] = strategies
+        llm_cache["timestamp"] = time.time()
         return strategies
     except Exception as e:
         print(f"LLM Analysis error: {str(e)}")
@@ -2386,18 +2396,14 @@ def get_strategy_analysis():
         selling_pressure = 37.5
         confidence = min(95, 70 + (buying_pressure - 50))
 
-        # Get LLM analysis
-        llm_strategies = analyze_strategies_with_llm(spot, buying_pressure, selling_pressure, confidence, {
-            "delta": delta,
-            "theta": theta,
-            "vega": vega,
-            "gamma": gamma
-        })
+        # On-demand only: skip LLM for regular display (rules-based instead)
+        # LLM called only when auto-firing for fresh analysis
+        llm_strategies = None
 
         # Build decision table
         strategies_table = []
 
-        if llm_strategies:
+        if False:  # Skip LLM for display - rules-based only
             # LLM provided scores
             for strategy_name, data in llm_strategies.items():
                 strategies_table.append({
@@ -2477,6 +2483,37 @@ def get_strategy_analysis():
             "strategies_table": [],
             "llm_enabled": False
         }
+
+@app.get("/api/phase4/llm-decision")
+def get_llm_decision():
+    """On-demand: Get fresh LLM strategy analysis for auto-firing (bypasses cache)"""
+    try:
+        spot = get_live_nifty_price()
+        delta, theta, vega, gamma = 0.75, 0.08, -0.35, -0.002
+        buying_pressure, selling_pressure = 62.5, 37.5
+        confidence = min(95, 70 + (buying_pressure - 50))
+
+        # Call LLM fresh (bypass cache)
+        llm_strategies = analyze_strategies_with_llm(
+            spot, buying_pressure, selling_pressure, confidence,
+            {"delta": delta, "theta": theta, "vega": vega, "gamma": gamma},
+            use_cache=False  # Fresh analysis for decisions
+        )
+
+        if not llm_strategies:
+            return {"status": "failed", "reason": "LLM unavailable", "strategy": "WAIT"}
+
+        # Get top strategy
+        top_strategy = max(llm_strategies.items(), key=lambda x: x[1]["score"])
+        return {
+            "status": "ok",
+            "strategy": top_strategy[0],
+            "score": top_strategy[1]["score"],
+            "reasoning": top_strategy[1]["reasoning"],
+            "llm_enabled": True
+        }
+    except Exception as e:
+        return {"status": "error", "reason": str(e), "strategy": "WAIT", "llm_enabled": False}
 
 @app.post("/api/phase4/auto-fire")
 async def auto_fire_trade(request: Request):
