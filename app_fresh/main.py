@@ -3045,4 +3045,4 @@ def get_pnl_summary():
         }
 
 # Mount static files (must be last)
-app.mount("/", StaticFiles(directory="app_fresh/static", html=True), name="static")
+app.mount("/", StaticFiles(directory="./static", html=True), name="static")
