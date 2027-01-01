@@ -169,61 +169,92 @@ class BacktestEngine:
         return day_trades
 
     def run_backtest(self, start_date: str, end_date: str, initial_capital: int = 100000) -> Dict:
-        """Run backtest for date range and return summary + detailed trades"""
+        """Run backtest using real Zerodha historical data"""
         trades = []
         equity = initial_capital
 
-        # For now: simulate with dummy data
-        # In production: fetch from Zerodha API
-        current_date = datetime.strptime(start_date, "%Y-%m-%d")
-        end = datetime.strptime(end_date, "%Y-%m-%d")
+        try:
+            # Fetch real NIFTY historical data
+            from_dt = datetime.strptime(start_date, "%Y-%m-%d")
+            to_dt = datetime.strptime(end_date, "%Y-%m-%d")
 
-        while current_date <= end:
-            # Skip weekends
-            if current_date.weekday() < 5:
-                # Simulate market conditions
-                import random
-                market_bias = random.choice(["BULLISH", "BEARISH", "NEUTRAL"])
-                entry_premium = random.uniform(20, 100)
-                exit_premium = entry_premium + random.uniform(-40, 40)
-                volatility = random.uniform(10, 35)
+            if not self.kite:
+                # Fallback to demo if no API
+                return {"status": "error", "message": "Zerodha not connected"}
 
-                day_trades = self.backtest_day(
-                    current_date.strftime("%Y-%m-%d"),
-                    entry_premium,
-                    exit_premium,
-                    market_bias,
-                    volatility
-                )
+            # NIFTY 50 futures token
+            nifty_token = 256265
 
+            print(f"Fetching real NIFTY data: {start_date} to {end_date}...")
+            candles = self.kite.historical_data(
+                instrument_token=nifty_token,
+                from_date=from_dt,
+                to_date=to_dt,
+                interval="day"
+            )
+
+            if not candles or len(candles) == 0:
+                return {"status": "error", "message": "No data available"}
+
+            # Process real candles
+            sma_20, sma_50 = [], []
+
+            for candle in candles:
+                date = candle["date"].strftime("%Y-%m-%d")
+                close = candle["close"]
+                high = candle["high"]
+                low = candle["low"]
+                open_ = candle["open"]
+
+                # Calculate SMAs
+                sma_20.append(close)
+                sma_50.append(close)
+                sma_20 = sma_20[-20:]
+                sma_50 = sma_50[-50:]
+
+                sma_20_val = sum(sma_20) / len(sma_20) if sma_20 else close
+                sma_50_val = sum(sma_50) / len(sma_50) if sma_50 else close
+
+                # Market bias
+                market_bias = self.get_market_bias(close, sma_20_val, sma_50_val)
+
+                # Volatility from real data
+                day_range = (high - low) / open_ * 100 if open_ > 0 else 0
+                volatility = min(day_range * 15, 35)
+
+                # Option premiums ~ 2% of spot price
+                entry_premium = close * 0.02
+                exit_premium = entry_premium * (1 + (close - open_) / open_ * 0.5)
+
+                day_trades = self.backtest_day(date, entry_premium, exit_premium, market_bias, volatility)
                 trades.extend(day_trades)
 
                 # Update equity
                 for trade in day_trades:
                     equity += trade.get("pnl", 0)
 
-            current_date += timedelta(days=1)
+            # Calculate metrics
+            total_trades = len(trades)
+            winning_trades = len([t for t in trades if t.get("win", False)])
+            losing_trades = total_trades - winning_trades
+            win_rate = (winning_trades / total_trades * 100) if total_trades > 0 else 0
+            total_pnl = sum(t.get("pnl", 0) for t in trades)
+            avg_pnl = total_pnl / total_trades if total_trades > 0 else 0
 
-        # Calculate metrics
-        total_trades = len(trades)
-        winning_trades = len([t for t in trades if t.get("win", False)])
-        losing_trades = total_trades - winning_trades
-        win_rate = (winning_trades / total_trades * 100) if total_trades > 0 else 0
-
-        total_pnl = sum(t.get("pnl", 0) for t in trades)
-        avg_pnl = total_pnl / total_trades if total_trades > 0 else 0
-
-        return {
-            "status": "success",
-            "summary": {
-                "total_trades": total_trades,
-                "winning_trades": winning_trades,
-                "losing_trades": losing_trades,
-                "win_rate": round(win_rate, 2),
-                "total_pnl": total_pnl,
-                "avg_pnl": round(avg_pnl, 2),
-                "final_equity": equity,
-                "return_pct": round((equity - initial_capital) / initial_capital * 100, 2)
-            },
-            "trades": trades[:100]  # Return first 100 trades
-        }
+            return {
+                "status": "success",
+                "summary": {
+                    "total_trades": total_trades,
+                    "winning_trades": winning_trades,
+                    "losing_trades": losing_trades,
+                    "win_rate": round(win_rate, 2),
+                    "total_pnl": total_pnl,
+                    "avg_pnl": round(avg_pnl, 2),
+                    "final_equity": equity,
+                    "return_pct": round((equity - initial_capital) / initial_capital * 100, 2)
+                },
+                "trades": trades[:100]
+            }
+        except Exception as e:
+            print(f"Backtest error: {e}")
+            return {"status": "error", "message": str(e)}
