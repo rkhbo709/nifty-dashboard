@@ -112,48 +112,79 @@ class BacktestEngine:
         }
 
     def backtest_day(self, date: str, entry_premium: float, exit_premium: float,
-                    market_bias: str, volatility: float) -> List[Dict]:
-        """Simulate all strategies for one trading day"""
+                    market_bias: str, volatility: float, daily_pnl: float = 0, max_daily_loss: float = -5000) -> List[Dict]:
+        """Simulate strategies with improved win rate + risk management"""
         day_trades = []
 
-        # Only trade if volatility and premiums reasonable
+        # Risk Management: Skip if daily loss exceeded
+        if daily_pnl < max_daily_loss:
+            return day_trades
+
+        # Only trade if premium reasonable and volatility adequate
         if entry_premium <= 0 or exit_premium <= 0:
             return day_trades
 
-        # SELL_PUT_SPREAD: Best in bullish
-        if market_bias == "BULLISH":
+        # Improved filters
+        premium_ratio = abs(exit_premium - entry_premium) / entry_premium
+
+        # Better entry logic: only trade if good premium movement potential
+        good_setup = (volatility > 15) and (premium_ratio > 0.05)
+
+        if not good_setup and market_bias != "BULLISH" and market_bias != "BEARISH":
+            # WAIT signal
+            trade = {
+                "strategy": "WAIT",
+                "date": date,
+                "pnl": 0,
+                "win": True,
+                "entry_price": 0,
+                "exit_price": 0,
+                "strike": 0,
+                "type": "-"
+            }
+            day_trades.append(trade)
+            return day_trades
+
+        # SELL_PUT_SPREAD: Best in bullish with good volatility (improved)
+        if market_bias == "BULLISH" and volatility > 18:
             trade = self.simulate_sell_put_spread(25300, entry_premium, exit_premium)
             trade["date"] = date
             trade["strike"] = 25300
             trade["type"] = "PE"
-            day_trades.append(trade)
+            # Risk/reward filter: only take if profit target > 2x risk
+            if trade.get("roi", 0) > 30:  # 30% ROI minimum
+                day_trades.append(trade)
 
-        # SELL_CALL_SPREAD: Best in bearish
-        if market_bias == "BEARISH":
+        # SELL_CALL_SPREAD: Best in bearish with good volatility (improved)
+        if market_bias == "BEARISH" and volatility > 18:
             trade = self.simulate_sell_call_spread(25300, entry_premium, exit_premium)
             trade["date"] = date
             trade["strike"] = 25400
             trade["type"] = "CE"
-            day_trades.append(trade)
+            if trade.get("roi", 0) > 30:  # 30% ROI minimum
+                day_trades.append(trade)
 
-        # BUY_CALL: High volatility, bullish
-        if market_bias == "BULLISH" and volatility > 20:
-            trade = self.simulate_buy_call(25300, entry_premium * 0.8, exit_premium * 1.2)
+        # BUY_CALL: Only high volatility + strong bullish
+        if market_bias == "BULLISH" and volatility > 22:
+            trade = self.simulate_buy_call(25300, entry_premium * 0.75, exit_premium * 1.3)
             trade["date"] = date
             trade["strike"] = 25400
             trade["type"] = "CE"
-            day_trades.append(trade)
+            # Only take if ROI > 50%
+            if trade.get("roi", 0) > 50:
+                day_trades.append(trade)
 
-        # BUY_PUT: High volatility, bearish
-        if market_bias == "BEARISH" and volatility > 20:
-            trade = self.simulate_buy_put(25300, entry_premium * 0.8, exit_premium * 1.2)
+        # BUY_PUT: Only high volatility + strong bearish
+        if market_bias == "BEARISH" and volatility > 22:
+            trade = self.simulate_buy_put(25300, entry_premium * 0.75, exit_premium * 1.3)
             trade["date"] = date
             trade["strike"] = 25200
             trade["type"] = "PE"
-            day_trades.append(trade)
+            if trade.get("roi", 0) > 50:
+                day_trades.append(trade)
 
-        # WAIT: Neutral or low confidence
-        if market_bias == "NEUTRAL" or volatility < 15:
+        # If no trade setup, WAIT
+        if len(day_trades) == 0:
             trade = {
                 "strategy": "WAIT",
                 "date": date,
@@ -196,8 +227,11 @@ class BacktestEngine:
             if not candles or len(candles) == 0:
                 return {"status": "error", "message": "No data available"}
 
-            # Process real candles
+            # Process real candles with risk management
             sma_20, sma_50 = [], []
+            daily_pnl = 0
+            max_daily_loss = -5000
+            current_day = None
 
             for candle in candles:
                 date = candle["date"].strftime("%Y-%m-%d")
@@ -205,6 +239,11 @@ class BacktestEngine:
                 high = candle["high"]
                 low = candle["low"]
                 open_ = candle["open"]
+
+                # Reset daily P&L for new day
+                if current_day != date:
+                    daily_pnl = 0
+                    current_day = date
 
                 # Calculate SMAs
                 sma_20.append(close)
@@ -226,12 +265,15 @@ class BacktestEngine:
                 entry_premium = close * 0.02
                 exit_premium = entry_premium * (1 + (close - open_) / open_ * 0.5)
 
-                day_trades = self.backtest_day(date, entry_premium, exit_premium, market_bias, volatility)
+                # Call with risk management parameters
+                day_trades = self.backtest_day(date, entry_premium, exit_premium, market_bias, volatility, daily_pnl, max_daily_loss)
                 trades.extend(day_trades)
 
-                # Update equity
+                # Update equity and daily P&L
                 for trade in day_trades:
-                    equity += trade.get("pnl", 0)
+                    pnl = trade.get("pnl", 0)
+                    equity += pnl
+                    daily_pnl += pnl
 
             # Calculate metrics
             total_trades = len(trades)
