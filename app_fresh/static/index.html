@@ -1393,7 +1393,7 @@
     async function fireSwingTrade() {
       const strategyName = document.getElementById('swing-strategy').textContent;
       if (strategyName === '-' || strategyName === 'WAIT') {
-        alert('No valid strategy to fire. Wait for better signal.');
+        console.log('No valid strategy to fire. Wait for better signal.');
         return;
       }
 
@@ -1404,10 +1404,10 @@
           body: JSON.stringify({ strategy: strategyName, mode: 'swing' })
         });
         const data = await res.json();
-        alert('✓ Swing trade fired: ' + strategyName);
+        console.log('✓ Swing trade fired: ' + strategyName);
         loadSwingStrategy();
       } catch (e) {
-        alert('Error firing swing trade: ' + e.message);
+        console.error('Error firing swing trade: ' + e.message);
       }
     }
 
@@ -1416,7 +1416,7 @@
         const container = document.getElementById('intraday-strategies');
         const cards = container.querySelectorAll('div[style*="border-left"]');
         if (index >= cards.length) {
-          alert('Strategy not found');
+          console.warn('Strategy not found');
           return;
         }
 
@@ -1427,10 +1427,10 @@
           body: JSON.stringify({ strategy: stratText.match(/(\w+)/)[0], mode: 'intraday', position_index: index })
         });
         const data = await res.json();
-        alert('✓ Intraday trade #' + (index + 1) + ' fired');
+        console.log('Intraday trade #' + (index + 1) + ' fired');
         loadIntraidayStrategies();
       } catch (e) {
-        alert('Error firing intraday trade: ' + e.message);
+        console.error('Error firing intraday trade: ' + e.message);
       }
     }
 
