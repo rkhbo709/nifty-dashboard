@@ -71,6 +71,21 @@ def _refresh_once() -> None:
         if not kite_client.is_authenticated():
             return
 
+        # Update market signals (ORB and swing breakout tracking) before fetching quotes
+        # so that when quotes arrive, signals are based on the same pricing snapshot
+        try:
+            from app.services import market_signals
+            market_signals.update_market_signals()
+        except Exception as e:
+            logger.error(f"Failed to update market signals: {e}")
+
+        # Update multi-timeframe signals (FVG detection, swings, order flow)
+        try:
+            from app.services import multi_timeframe_signals
+            multi_timeframe_signals.update_multi_timeframe_signals()
+        except Exception as e:
+            logger.error(f"Failed to update multi-timeframe signals: {e}")
+
         # Batch the index quote in with the 50 constituents - one extra key in a
         # call that already fetches 50, so contribution math gets the current
         # index level for free.
