@@ -2505,20 +2505,29 @@
           let html = '';
           if (data.trades && data.trades.length > 0) {
             data.trades.forEach(trade => {
-              const pnlColor = trade.pnl >= 0 ? '#22c55e' : '#ef4444';
-              const pnlSymbol = trade.pnl >= 0 ? '+' : '';
-              html += `
-                <tr style="border-bottom: 1px solid #334155;">
-                  <td style="padding: 10px; color: #cbd5e1;">${trade.date}</td>
-                  <td style="padding: 10px; color: #60a5fa; font-weight: 500;">${trade.strategy}</td>
-                  <td style="padding: 10px; text-align: center; color: #cbd5e1;">${trade.strike}</td>
-                  <td style="padding: 10px; text-align: center; color: #cbd5e1;">${trade.type}</td>
-                  <td style="padding: 10px; text-align: right; color: #cbd5e1;">₹${trade.entry_price.toFixed(2)}</td>
-                  <td style="padding: 10px; text-align: right; color: #cbd5e1;">₹${trade.exit_price.toFixed(2)}</td>
-                  <td style="padding: 10px; text-align: right; color: ${pnlColor}; font-weight: 600;">${pnlSymbol}₹${trade.pnl.toLocaleString()}</td>
-                  <td style="padding: 10px; text-align: center; color: ${trade.roi >= 0 ? '#4ade80' : '#ef4444'};">${trade.roi.toFixed(2)}%</td>
-                </tr>
-              `;
+              try {
+                const entryPrice = trade.entry_price || 0;
+                const exitPrice = trade.exit_price || 0;
+                const pnl = trade.pnl || 0;
+                const roi = trade.roi || 0;
+                const pnlColor = pnl >= 0 ? '#22c55e' : '#ef4444';
+                const pnlSymbol = pnl >= 0 ? '+' : '';
+
+                html += `
+                  <tr style="border-bottom: 1px solid #334155;">
+                    <td style="padding: 10px; color: #cbd5e1;">${trade.date || '-'}</td>
+                    <td style="padding: 10px; color: #60a5fa; font-weight: 500;">${trade.strategy || '-'}</td>
+                    <td style="padding: 10px; text-align: center; color: #cbd5e1;">${trade.strike || '-'}</td>
+                    <td style="padding: 10px; text-align: center; color: #cbd5e1;">${trade.type || '-'}</td>
+                    <td style="padding: 10px; text-align: right; color: #cbd5e1;">₹${parseFloat(entryPrice).toFixed(2)}</td>
+                    <td style="padding: 10px; text-align: right; color: #cbd5e1;">₹${parseFloat(exitPrice).toFixed(2)}</td>
+                    <td style="padding: 10px; text-align: right; color: ${pnlColor}; font-weight: 600;">${pnlSymbol}₹${parseInt(pnl).toLocaleString()}</td>
+                    <td style="padding: 10px; text-align: center; color: ${roi >= 0 ? '#4ade80' : '#ef4444'};">${parseFloat(roi).toFixed(2)}%</td>
+                  </tr>
+                `;
+              } catch (e) {
+                console.error('Error rendering trade:', trade, e);
+              }
             });
           }
           document.getElementById('backtest-results-table').innerHTML = html || '<tr><td colspan="8" style="text-align: center; padding: 20px; color: #94a3b8;">No trades in backtest period</td></tr>';
