@@ -2689,5 +2689,107 @@ async def run_backtest(request: Request):
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+# Paper Trading - In-memory storage (use Firestore for persistence)
+paper_trades = {}
+
+@app.post("/api/phase4/paper-trade/open")
+async def open_paper_trade(request: Request):
+    """Open a paper trade for testing strategies"""
+    try:
+        body = await request.json()
+        strategy = body.get("strategy", "SELL_PUT_SPREAD")
+        entry_premium = body.get("entry_premium", 50)
+        strike = body.get("strike", 25300)
+        quantity = body.get("quantity", 1)
+
+        trade_id = f"PAPER_{strategy}_{int(time.time())}"
+
+        paper_trades[trade_id] = {
+            "id": trade_id,
+            "strategy": strategy,
+            "strike": strike,
+            "entry_premium": entry_premium,
+            "current_premium": entry_premium,
+            "quantity": quantity,
+            "entry_time": time.time(),
+            "exit_time": None,
+            "exit_premium": None,
+            "pnl": 0,
+            "status": "open"
+        }
+
+        return {"status": "success", "trade_id": trade_id}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/phase4/paper-trade/active")
+def get_active_paper_trades():
+    """Get all active paper trades with live P&L"""
+    try:
+        active = []
+        for trade_id, trade in paper_trades.items():
+            if trade["status"] == "open":
+                # Calculate live P&L (simulate premium movement)
+                spot = get_live_nifty_price()
+                # For demo: P&L moves based on time elapsed
+                time_elapsed = (time.time() - trade["entry_time"]) / 3600  # hours
+                premium_change = time_elapsed * 2  # Premium decays ~2 points/hour
+                current_premium = max(0, trade["entry_premium"] - premium_change)
+
+                # For spreads: profit when premium goes down
+                pnl = (trade["entry_premium"] - current_premium) * trade["quantity"] * 65
+
+                active.append({
+                    "id": trade_id,
+                    "strategy": trade["strategy"],
+                    "strike": trade["strike"],
+                    "entry_premium": trade["entry_premium"],
+                    "current_premium": round(current_premium, 2),
+                    "pnl": round(pnl, 2),
+                    "pnl_percentage": round((pnl / (trade["entry_premium"] * trade["quantity"] * 65)) * 100, 2) if trade["entry_premium"] > 0 else 0,
+                    "time_elapsed": round(time_elapsed * 60, 1),  # minutes
+                    "status": "open"
+                })
+
+        return {
+            "status": "success",
+            "active_trades": active,
+            "total_pnl": sum(t["pnl"] for t in active),
+            "open_count": len(active)
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/phase4/paper-trade/close")
+async def close_paper_trade(request: Request):
+    """Close a paper trade and realize P&L"""
+    try:
+        body = await request.json()
+        trade_id = body.get("trade_id")
+        exit_premium = body.get("exit_premium")
+
+        if trade_id not in paper_trades:
+            return {"status": "error", "message": "Trade not found"}
+
+        trade = paper_trades[trade_id]
+        trade["exit_premium"] = exit_premium
+        trade["exit_time"] = time.time()
+        trade["status"] = "closed"
+
+        # Calculate realized P&L
+        pnl = (trade["entry_premium"] - exit_premium) * trade["quantity"] * 65
+        trade["pnl"] = pnl
+
+        return {
+            "status": "success",
+            "trade_id": trade_id,
+            "entry_premium": trade["entry_premium"],
+            "exit_premium": exit_premium,
+            "pnl": round(pnl, 2),
+            "pnl_percentage": round((pnl / (trade["entry_premium"] * trade["quantity"] * 65)) * 100, 2) if trade["entry_premium"] > 0 else 0
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="app_fresh/static", html=True), name="static")
