@@ -2575,7 +2575,8 @@ async def auto_fire_trade(request: Request):
                     transaction_type=kite_client.TRANSACTION_TYPE_BUY if order_type == "BUY" else kite_client.TRANSACTION_TYPE_SELL,
                     quantity=quantity,
                     price=0,
-                    order_type=kite_client.ORDER_TYPE_MARKET
+                    order_type=kite_client.ORDER_TYPE_MARKET,
+                    product=kite_client.PRODUCT_MIS  # Margin Intraday Square off
                 )
                 order_status = "executed"
             except Exception as e:
