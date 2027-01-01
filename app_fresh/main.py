@@ -11,6 +11,12 @@ import asyncio
 from scipy.stats import norm
 from anthropic import Anthropic
 from backtest_engine import BacktestEngine
+from datetime import datetime
+from twilio.rest import Client
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 app = FastAPI()
 
@@ -29,6 +35,56 @@ except Exception as e:
 
 # LLM caching (30 second TTL)
 llm_cache = {"result": None, "timestamp": 0, "ttl": 30}
+
+# Twilio WhatsApp Integration
+TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID')
+TWILIO_AUTH_TOKEN = os.getenv('TWILIO_AUTH_TOKEN')
+TWILIO_WHATSAPP_FROM = os.getenv('TWILIO_WHATSAPP_FROM', 'whatsapp:+14155238886')
+USER_WHATSAPP_TO = os.getenv('USER_WHATSAPP_TO', 'whatsapp:+919560333547')
+
+twilio_client = None
+_last_notification = None
+
+if TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN:
+    try:
+        twilio_client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
+        print("✓ Twilio WhatsApp notifications enabled")
+    except Exception as e:
+        print(f"⚠ Twilio setup failed: {e}")
+else:
+    print("⚠ Twilio credentials not configured - WhatsApp notifications disabled")
+
+def send_whatsapp_notification(message_text: str):
+    """Send WhatsApp notification via Twilio"""
+    global _last_notification
+
+    if not twilio_client:
+        print(f"[WhatsApp Fallback] {message_text}")  # Fallback to console
+        return None
+
+    try:
+        message = twilio_client.messages.create(
+            from_=TWILIO_WHATSAPP_FROM,
+            body=message_text,
+            to=USER_WHATSAPP_TO
+        )
+        _last_notification = {
+            "timestamp": datetime.now().isoformat(),
+            "message": message_text,
+            "message_id": message.sid,
+            "status": "sent"
+        }
+        print(f"✓ WhatsApp sent (SID: {message.sid})")
+        return message.sid
+    except Exception as e:
+        _last_notification = {
+            "timestamp": datetime.now().isoformat(),
+            "message": message_text,
+            "status": "failed",
+            "error": str(e)
+        }
+        print(f"✗ WhatsApp error: {e}")
+        return None
 
 def analyze_strategies_with_llm(spot, buying_pressure, selling_pressure, confidence, greeks, use_cache=True):
     """Use Claude LLM to analyze and score strategies with optional caching"""
@@ -1892,6 +1948,22 @@ async def auto_fire_trades(request: Request):
                     doc_ref.set(trade)
                     fired_trades.append(trade_data["symbol"])
 
+                    # Send WhatsApp notification
+                    notification_msg = f"""🟢 ORDER PLACED
+
+Strike: ₹{trade['strike']}
+Premium: ₹{trade['entry_price']}
+Mode: {mode.upper()}
+Type: {trade['option_type']}
+
+Entry: ₹{trade['entry_price']}
+Target: ₹{trade['target']}
+SL: ₹{trade['stop_loss']}
+
+Quantity: {quantity}
+Time: {datetime.now().strftime('%H:%M:%S')}"""
+                    send_whatsapp_notification(notification_msg)
+
             except Exception as e:
                 print(f"Error auto-firing {inst['tradingsymbol']}: {e}")
                 continue
@@ -3527,6 +3599,32 @@ def close_position(request: dict):
 
         _closed_positions.append(pos)
 
+        # Send WhatsApp notification
+        pnl = pos['pnl']
+        roi = (pnl / (pos.get('entry_premium', 1) * pos.get('quantity', 1) * 65)) * 100 if pos.get('entry_premium', 0) > 0 else 0
+
+        if pnl > 0:
+            emoji = "📈"
+            status_text = "TARGET HIT!"
+        else:
+            emoji = "📉"
+            status_text = "STOP LOSS HIT!"
+
+        notification_msg = f"""{emoji} {status_text}
+
+Strike: ₹{pos['strike']}
+Mode: {pos['mode'].upper()}
+Type: {pos['option_type']}
+
+Entry: ₹{pos['entry_premium']}
+Exit: ₹{exit_premium}
+
+P&L: ₹{pnl:.2f}
+ROI: {roi:.1f}%
+
+Time: {datetime.now().strftime('%H:%M:%S')}"""
+        send_whatsapp_notification(notification_msg)
+
         return {
             "status": "success",
             "pnl": pos['pnl'],
@@ -3573,6 +3671,36 @@ def open_position(request: dict):
         return {"status": "success", "position_id": pos_id, "position": position}
     except Exception as e:
         return {"status": "error", "message": str(e)}
+
+# Notification Endpoints
+@app.get("/api/notifications/status")
+def get_notification_status():
+    """Check if notifications are enabled and get last alert"""
+    return {
+        "whatsapp_enabled": twilio_client is not None,
+        "phone": USER_WHATSAPP_TO.replace("whatsapp:", "") if USER_WHATSAPP_TO else "Not configured",
+        "from_number": TWILIO_WHATSAPP_FROM.replace("whatsapp:", "") if TWILIO_WHATSAPP_FROM else "Not configured",
+        "last_alert": _last_notification,
+        "account_configured": bool(TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN)
+    }
+
+@app.post("/api/notifications/test")
+def test_notification():
+    """Send test WhatsApp message"""
+    try:
+        test_message = "✓ Test notification from Nifty Dashboard!"
+        msg_id = send_whatsapp_notification(test_message)
+        return {
+            "status": "sent" if msg_id else "failed",
+            "message_id": msg_id,
+            "timestamp": datetime.now().isoformat()
+        }
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": str(e),
+            "timestamp": datetime.now().isoformat()
+        }
 
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="./static", html=True), name="static")

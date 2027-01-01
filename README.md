@@ -43,6 +43,26 @@ This prints a `*.run.app` service URL. Then:
 
 From then on, redeploy anytime with the same command (URL stays stable).
 
+## Twilio WhatsApp Notifications (Optional)
+
+Get real-time WhatsApp alerts for:
+- Order placed (trade fired)
+- Stop Loss hit
+- Target reached
+
+See `TWILIO_WHATSAPP_SETUP.md` for complete setup instructions. Requires:
+1. Free Twilio account (https://www.twilio.com/try-twilio)
+2. WhatsApp Sandbox activation
+3. Environment variables in `.env`:
+   ```env
+   TWILIO_ACCOUNT_SID=your_sid
+   TWILIO_AUTH_TOKEN=your_token
+   TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
+   USER_WHATSAPP_TO=whatsapp:+919560333547
+   ```
+
+Test notifications with: `curl -X POST http://localhost:8000/api/notifications/test`
+
 ## Daily use
 
 - Open the service URL on your phone, enter the dashboard password.
@@ -57,6 +77,8 @@ From then on, redeploy anytime with the same command (URL stays stable).
 - Order sanity limits (`MAX_ORDER_QTY`, `MAX_ORDER_VALUE_INR` in `config.py`,
   overridable via env vars of the same name) reject oversized orders before
   they're even previewed - tune these to your own risk tolerance.
+- WhatsApp alerts (if configured) notify you of trades and position closes in
+  real-time.
 
 ## Local development
 

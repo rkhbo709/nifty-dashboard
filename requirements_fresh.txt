@@ -10,3 +10,5 @@ pytz==2025.2
 google-cloud-firestore==2.19.0
 scipy==1.14.0
 numpy==1.26.4
+twilio==8.10.0
+python-dotenv==1.0.0
