@@ -1,9 +1,31 @@
+import logging
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from app import ist_time, kite_client, state_store
-from app.services import intraday_history_simulate, market_signals, multi_timeframe_signals
+from app.services import intraday_history_simulate, market_signals, multi_timeframe_signals, strike_selector, instruments, market_data
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+class StrikeSelectorRequest(BaseModel):
+    """Request model for strike selector."""
+    spot_price: float
+    direction: str  # "bullish" or "bearish"
+    expiry: str = "weekly"  # "weekly" or "monthly"
+    quantity: int = 65
+
+
+class FireTradeRequest(BaseModel):
+    """Request model for firing a trade based on selected strike."""
+    strike: float
+    option_type: str  # "CE" or "PE"
+    quantity: int = 65
+    order_type: str = "MIS"  # "MIS" for intraday, "CNC" for delivery
+    product: str = "MIS"  # Market/Intraday/Normal order
+    price: float = 0  # 0 for market order
 
 
 @router.get("/api/intraday-history")
@@ -150,3 +172,255 @@ def get_multi_timeframe_signals():
             "error": f"Failed to fetch multi-timeframe signals: {str(e)}",
             "timestamp": ist_time.now_ist().isoformat()
         }
+
+
+@router.get("/api/market-signals/multi-timeframe-with-strikes")
+def get_multi_timeframe_with_strikes():
+    """
+    Get multi-timeframe entry signals with integrated strike selection.
+
+    When a bullish or bearish signal fires, this endpoint automatically
+    selects the best strike to trade using smart strike selection logic.
+
+    Returns the complete analysis including:
+    - Multi-timeframe signals (FVG, swings, order flow)
+    - Entry signal (bullish/bearish/wait)
+    - Strike selection (if signal != wait) with Greeks, liquidity, entry plan
+    """
+    try:
+        return multi_timeframe_signals.get_entry_signal_with_strike_selection()
+    except Exception as e:
+        return {
+            "error": f"Failed to fetch multi-timeframe signals with strikes: {str(e)}",
+            "timestamp": ist_time.now_ist().isoformat()
+        }
+
+
+@router.post("/api/strike-selector/best-strike")
+def select_best_strike(request: StrikeSelectorRequest):
+    """
+    Smart strike selection system for options entry.
+
+    Finds the best option strike based on:
+    1. ATM/OTM candidate strikes
+    2. Premium filtering (70-120 rupees)
+    3. Greeks-based ranking (delta, theta, gamma)
+    4. Liquidity scoring (bid-ask spread, open interest)
+    5. Position management (entry plan with SL/targets)
+
+    Request:
+    {
+        "spot_price": 25330,
+        "direction": "bullish",  # or "bearish"
+        "expiry": "weekly",      # or "monthly"
+        "quantity": 65
+    }
+
+    Returns:
+    {
+        "selected_strike": 25200,
+        "option_type": "CE",
+        "entry_premium": 95.5,
+        "greeks": {
+            "delta": 0.72,
+            "gamma": 0.001,
+            "theta": 0.08,
+            "vega": -0.35,
+            "iv": 0.20
+        },
+        "bid_ask_spread": 1.5,
+        "liquidity_score": 92,
+        "recommendation_strength": 85,
+        "alternatives": [
+            {
+                "strike": 25300,
+                "option_type": "CE",
+                "premium": 45,
+                "delta": 0.60,
+                "recommendation_strength": 78,
+                "reason": "strong theta + tight spread"
+            }
+        ],
+        "entry_plan": {
+            "market_order": "BUY 65 × 25200 CE @ ₹95.50",
+            "quantity": 65,
+            "estimated_cost": 6207,
+            "entry_premium": 95.5,
+            "max_loss_per_lot": 6500,
+            "potential_profit": 1430,
+            "risk_reward": "1:0.22",
+            "stop_loss_delta": 0.50,
+            "target_theta_fraction": 0.30
+        },
+        "reason": "strong theta 0.08 + ideal delta 0.72 + low gamma 0.001 + tight spread ₹1.5 + good OI 150K + ideal premium ₹95.5",
+        "timestamp": "2025-01-02T10:30:00+05:30"
+    }
+    """
+    if not kite_client.is_authenticated():
+        raise HTTPException(status_code=409, detail="Kite not authenticated")
+
+    try:
+        # Validate direction
+        if request.direction not in ["bullish", "bearish"]:
+            raise ValueError(f"Invalid direction: {request.direction}. Must be 'bullish' or 'bearish'")
+
+        # Get option chain
+        kite = kite_client.get_kite()
+        option_meta = instruments.nearest_expiry_nifty_options(kite)
+
+        if not option_meta.get("keys"):
+            raise ValueError("No option chain available")
+
+        # Get quotes for all options in the chain
+        option_quotes = kite.quote(option_meta["keys"])
+
+        # Select best strike
+        current_time = ist_time.now_ist().isoformat()
+        selected = strike_selector.select_best_strike(
+            spot_price=request.spot_price,
+            direction=request.direction,
+            option_chain_data=option_meta,
+            option_quotes=option_quotes,
+            quantity=request.quantity,
+            current_time=current_time,
+        )
+
+        if not selected:
+            return {
+                "error": f"No valid strikes found for {request.direction} signal at spot {request.spot_price}",
+                "recommendation": "Wait for better premium/liquidity setup",
+                "timestamp": current_time,
+            }
+
+        # Convert to dict for JSON response
+        return {
+            "selected_strike": selected.selected_strike,
+            "option_type": selected.option_type,
+            "entry_premium": selected.entry_premium,
+            "greeks": selected.greeks,
+            "bid_ask_spread": selected.bid_ask_spread,
+            "liquidity_score": selected.liquidity_score,
+            "recommendation_strength": selected.recommendation_strength,
+            "alternatives": selected.alternatives,
+            "entry_plan": selected.entry_plan,
+            "reason": selected.reason,
+            "timestamp": selected.timestamp,
+        }
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Strike selection failed: {str(e)}"
+        )
+
+
+@router.post("/api/strike-selector/fire-trade")
+def fire_trade(request: FireTradeRequest):
+    """
+    Fire a trade (place order) for the selected strike.
+
+    This endpoint places an actual market order for the selected option strike.
+    Used after strike selection to execute the trade.
+
+    Request:
+    {
+        "strike": 25200,
+        "option_type": "CE",
+        "quantity": 65,
+        "order_type": "MIS",
+        "product": "MIS",
+        "price": 0
+    }
+
+    Returns:
+    {
+        "order_id": "12345",
+        "status": "PENDING" | "COMPLETE" | "REJECTED",
+        "message": "Order placed successfully",
+        "trade_details": {
+            "strike": 25200,
+            "option_type": "CE",
+            "quantity": 65,
+            "entry_price": 95.5,
+            "entry_timestamp": "2025-01-02T10:30:00+05:30"
+        }
+    }
+    """
+    if not kite_client.is_authenticated():
+        raise HTTPException(status_code=409, detail="Kite not authenticated")
+
+    try:
+        # Validate inputs
+        if request.option_type not in ["CE", "PE"]:
+            raise ValueError(f"Invalid option_type: {request.option_type}")
+
+        if request.quantity <= 0:
+            raise ValueError(f"Invalid quantity: {request.quantity}")
+
+        # Get current NIFTY options chain
+        kite = kite_client.get_kite()
+        option_meta = instruments.nearest_expiry_nifty_options(kite)
+
+        # Find the tradingsymbol for this strike
+        strikes_by_key = option_meta.get("strikes_by_key", {})
+        target_tradingsymbol = None
+
+        for key, meta in strikes_by_key.items():
+            if (meta.get("strike") == request.strike and
+                request.option_type in key):
+                target_tradingsymbol = meta.get("tradingsymbol")
+                break
+
+        if not target_tradingsymbol:
+            raise ValueError(
+                f"Strike {request.strike} {request.option_type} not found in current chain"
+            )
+
+        # Place the order via order service
+        from app.services import order_service
+
+        order_id = order_service.place_nfo_order(
+            kite=kite,
+            tradingsymbol=target_tradingsymbol,
+            quantity=request.quantity,
+            side="BUY",
+            order_type=request.order_type,
+            product=request.product,
+            price=request.price if request.price > 0 else None,
+        )
+
+        if not order_id:
+            return {
+                "status": "FAILED",
+                "message": "Failed to place order",
+                "order_id": None,
+            }
+
+        # Get current LTP for entry price
+        option_quotes = kite.quote([f"NFO:{target_tradingsymbol}"])
+        entry_price = option_quotes.get(f"NFO:{target_tradingsymbol}", {}).get("last_price", 0)
+
+        return {
+            "order_id": order_id,
+            "status": "PENDING",
+            "message": "Order placed successfully",
+            "trade_details": {
+                "tradingsymbol": target_tradingsymbol,
+                "strike": request.strike,
+                "option_type": request.option_type,
+                "quantity": request.quantity,
+                "entry_price": entry_price,
+                "entry_timestamp": ist_time.now_ist().isoformat(),
+            }
+        }
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.exception(f"Failed to fire trade: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fire trade: {str(e)}"
+        )

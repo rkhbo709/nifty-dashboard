@@ -648,3 +648,190 @@ def get_multi_timeframe_signals() -> dict:
         },
         "timestamp": ist_time.now_ist().isoformat()
     }
+
+
+def get_entry_signal_with_strike_selection(
+    spot_price: Optional[float] = None,
+    quantity: int = 65,
+) -> dict:
+    """
+    Get multi-timeframe entry signal integrated with smart strike selection.
+
+    When a bullish or bearish signal is generated, automatically selects
+    the best option strike to trade using strike_selector.
+
+    Args:
+        spot_price: Current NIFTY price (fetched from cache if None)
+        quantity: Quantity per lot (default 65 for NIFTY weekly)
+
+    Returns:
+    {
+        "timeframe_signals": {...},
+        "order_flow": {...},
+        "entry_signal": {
+            "signal_type": "bullish_breakout" | "bearish_breakout" | "wait",
+            "confidence": 0-100,
+            ...
+        },
+        "strike_selection": {  # Added when signal_type != "wait"
+            "selected_strike": 25200,
+            "option_type": "CE",
+            "entry_premium": 95.5,
+            "greeks": {...},
+            "liquidity_score": 92,
+            "recommendation_strength": 85,
+            "entry_plan": {...},
+            "reason": "..."
+        },
+        "timestamp": "ISO8601"
+    }
+    """
+    global _analyzer
+
+    # Get base signals
+    tf_signals = _analyzer.get_timeframe_signals()
+    order_flow = _analyzer.get_order_flow_metrics()
+    entry_signal = _analyzer.get_entry_signal()
+
+    # If no actionable signal, return early
+    if entry_signal.signal_type == "wait":
+        fvg = _analyzer.last_fvg_1min
+        fvg_data = {
+            "fvg_type": fvg.type if fvg else None,
+            "fvg_high": fvg.high if fvg else None,
+            "fvg_low": fvg.low if fvg else None,
+            "formation_time": fvg.time.isoformat() if fvg else None
+        }
+
+        return {
+            "timeframe_signals": {
+                "five_min": {
+                    "swing_high": tf_signals.swing_high,
+                    "swing_low": tf_signals.swing_low,
+                    "direction": tf_signals.direction,
+                    "strength": round(tf_signals.strength, 2)
+                },
+                "one_min": fvg_data
+            },
+            "order_flow": {
+                "buy_volume": order_flow.buy_volume,
+                "sell_volume": order_flow.sell_volume,
+                "oi_change_5min": order_flow.oi_change_5min,
+                "oi_change_pct": round(order_flow.oi_change_pct, 2),
+                "bid_ask_spread": round(order_flow.bid_ask_spread, 2),
+                "liquidity_score": round(order_flow.liquidity_score, 2)
+            },
+            "entry_signal": {
+                "signal_type": "wait",
+                "confidence": 0,
+                "entry_price": None,
+                "entry_premium": None,
+                "stop_loss_price": None,
+                "target_price": None,
+                "time_to_entry": None,
+                "fvg_context": None
+            },
+            "strike_selection": None,
+            "timestamp": ist_time.now_ist().isoformat()
+        }
+
+    # Determine signal direction
+    direction = "bullish" if entry_signal.signal_type == "bullish_breakout" else "bearish"
+
+    # Get strike selection
+    strike_selection_data = None
+    try:
+        from app import kite_client
+        from app.services import strike_selector, instruments
+
+        if not kite_client.is_authenticated():
+            logger.warning("Kite not authenticated, skipping strike selection")
+        else:
+            # Get current spot price if not provided
+            current_spot = spot_price
+            if current_spot is None:
+                try:
+                    cache = get_cache() if 'get_cache' in globals() else {}
+                    quote = cache.get("equity_quotes", {}).get(NIFTY_INDEX_KEY)
+                    if quote:
+                        current_spot = quote.get("last_price")
+                except Exception as e:
+                    logger.warning(f"Failed to get spot price from cache: {e}")
+
+            if current_spot:
+                # Get option chain
+                kite = kite_client.get_kite()
+                option_meta = instruments.nearest_expiry_nifty_options(kite)
+
+                if option_meta.get("keys"):
+                    # Get quotes
+                    option_quotes = kite.quote(option_meta["keys"])
+
+                    # Select best strike
+                    current_time = ist_time.now_ist().isoformat()
+                    selected = strike_selector.select_best_strike(
+                        spot_price=current_spot,
+                        direction=direction,
+                        option_chain_data=option_meta,
+                        option_quotes=option_quotes,
+                        quantity=quantity,
+                        current_time=current_time,
+                    )
+
+                    if selected:
+                        strike_selection_data = {
+                            "selected_strike": selected.selected_strike,
+                            "option_type": selected.option_type,
+                            "entry_premium": selected.entry_premium,
+                            "greeks": selected.greeks,
+                            "bid_ask_spread": selected.bid_ask_spread,
+                            "liquidity_score": selected.liquidity_score,
+                            "recommendation_strength": selected.recommendation_strength,
+                            "alternatives": selected.alternatives,
+                            "entry_plan": selected.entry_plan,
+                            "reason": selected.reason,
+                        }
+
+    except Exception as e:
+        logger.error(f"Failed to select strike: {e}", exc_info=True)
+
+    # Build response
+    fvg = _analyzer.last_fvg_1min
+    fvg_data = {
+        "fvg_type": fvg.type if fvg else None,
+        "fvg_high": fvg.high if fvg else None,
+        "fvg_low": fvg.low if fvg else None,
+        "formation_time": fvg.time.isoformat() if fvg else None
+    }
+
+    return {
+        "timeframe_signals": {
+            "five_min": {
+                "swing_high": tf_signals.swing_high,
+                "swing_low": tf_signals.swing_low,
+                "direction": tf_signals.direction,
+                "strength": round(tf_signals.strength, 2)
+            },
+            "one_min": fvg_data
+        },
+        "order_flow": {
+            "buy_volume": order_flow.buy_volume,
+            "sell_volume": order_flow.sell_volume,
+            "oi_change_5min": order_flow.oi_change_5min,
+            "oi_change_pct": round(order_flow.oi_change_pct, 2),
+            "bid_ask_spread": round(order_flow.bid_ask_spread, 2),
+            "liquidity_score": round(order_flow.liquidity_score, 2)
+        },
+        "entry_signal": {
+            "signal_type": entry_signal.signal_type,
+            "confidence": round(entry_signal.confidence, 2),
+            "entry_price": entry_signal.entry_price,
+            "entry_premium": entry_signal.entry_premium,
+            "stop_loss_price": entry_signal.stop_loss_price,
+            "target_price": entry_signal.target_price,
+            "time_to_entry": entry_signal.time_to_entry,
+            "fvg_context": entry_signal.fvg_context
+        },
+        "strike_selection": strike_selection_data,
+        "timestamp": ist_time.now_ist().isoformat()
+    }
