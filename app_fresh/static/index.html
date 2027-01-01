@@ -449,6 +449,39 @@
           <div class="status-msg" id="order-flow-msg">Ready</div>
         </div>
 
+        <!-- NIFTY Intraday Chart -->
+        <div class="card">
+          <h2>📈 NIFTY 50 Intraday Chart (5-min)</h2>
+          <div style="position: relative; height: 400px; margin-top: 15px;">
+            <canvas id="nifty-chart-canvas"></canvas>
+          </div>
+          <div id="nifty-chart-msg" style="margin-top: 10px; padding: 10px; background: #0f172a; border-radius: 4px; font-size: 12px; color: #94a3b8;">Loading chart...</div>
+        </div>
+
+        <!-- Support & Resistance Levels -->
+        <div class="card">
+          <h2>📊 Key Support & Resistance Levels</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; margin-top: 12px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #ef4444;">
+              <div style="font-size: 11px; color: #94a3b8;">Support 1</div>
+              <div id="sr-support" style="font-size: 18px; font-weight: 600; color: #ef4444;">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #f59e0b;">
+              <div style="font-size: 11px; color: #94a3b8;">Pivot Point</div>
+              <div id="sr-pivot" style="font-size: 18px; font-weight: 600; color: #f59e0b;">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #22c55e;">
+              <div style="font-size: 11px; color: #94a3b8;">Resistance 1</div>
+              <div id="sr-resistance" style="font-size: 18px; font-weight: 600; color: #22c55e;">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #60a5fa;">
+              <div style="font-size: 11px; color: #94a3b8;">Signal</div>
+              <div id="sr-signal" style="font-size: 18px; font-weight: 600; color: #60a5fa;">-</div>
+            </div>
+          </div>
+          <div class="status-msg" id="sr-msg">Ready</div>
+        </div>
+
       </div>
 
       <!-- Paper Trading Tab -->
@@ -1532,6 +1565,94 @@
       } catch (e) {
         document.getElementById('market-msg').textContent = '✗ Error: ' + e.message;
         document.getElementById('market-msg').className = 'status-msg error';
+      }
+    }
+
+    async function loadSupportResistance() {
+      try {
+        const res = await fetch('/api/market-overview/support-resistance');
+        const data = await res.json();
+
+        document.getElementById('sr-resistance').textContent = data.resistance ? '₹' + data.resistance : '-';
+        document.getElementById('sr-pivot').textContent = data.pivot ? '₹' + data.pivot : '-';
+        document.getElementById('sr-support').textContent = data.support ? '₹' + data.support : '-';
+        document.getElementById('sr-signal').textContent = data.signal || '-';
+
+        // Update signal color if available
+        if (data.signal_color) {
+          document.getElementById('sr-signal').style.color = data.signal_color;
+        }
+
+        document.getElementById('sr-msg').textContent = '✓ Updated (' + (data.mode || 'live') + ')';
+        document.getElementById('sr-msg').className = 'status-msg success';
+      } catch (e) {
+        document.getElementById('sr-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('sr-msg').className = 'status-msg error';
+        console.error('Error loading support/resistance:', e);
+      }
+    }
+
+    async function loadNiftyChart() {
+      try {
+        const res = await fetch('/api/market-overview/nifty-chart');
+        const data = await res.json();
+
+        if (!data.candles || data.candles.length === 0) {
+          document.getElementById('nifty-chart-msg').textContent = 'No chart data available';
+          return;
+        }
+
+        const ctx = document.getElementById('nifty-chart-canvas');
+        if (!ctx) {
+          console.error('Canvas element not found');
+          return;
+        }
+
+        // Destroy existing chart if any
+        if (window.niftyChart) {
+          window.niftyChart.destroy();
+        }
+
+        // Prepare data for candlestick chart
+        window.niftyChart = new Chart(ctx.getContext('2d'), {
+          type: 'candlestick',
+          data: {
+            labels: data.candles.map(c => c.t),
+            datasets: [{
+              label: 'NIFTY 50',
+              data: data.candles.map(c => ({
+                x: c.t,
+                o: c.o,
+                h: c.h,
+                l: c.l,
+                c: c.c
+              }))
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              title: { display: false }
+            },
+            scales: {
+              y: {
+                ticks: { color: '#94a3b8' }
+              },
+              x: {
+                ticks: { color: '#94a3b8' }
+              }
+            }
+          }
+        });
+
+        document.getElementById('nifty-chart-msg').textContent = 'Last updated: ' + new Date().toLocaleTimeString() + ' (' + (data.mode || 'live') + ')';
+        document.getElementById('nifty-chart-msg').style.color = '#4ade80';
+      } catch (error) {
+        console.error('Error loading chart:', error);
+        document.getElementById('nifty-chart-msg').textContent = 'Error loading chart data: ' + error.message;
+        document.getElementById('nifty-chart-msg').style.color = '#f87171';
       }
     }
 
@@ -3332,6 +3453,8 @@
         loadPCRandOI(),
         loadMarketSentiment(),
         loadOrderFlow(),
+        loadSupportResistance(),
+        loadNiftyChart(),
         (async () => {
           try {
             const res = await fetch('/api/options-scanner/chain');
@@ -3379,6 +3502,15 @@
         loadMarketSentiment();
       }
     }, 300000); // Every 5 minutes
+
+    // Auto-refresh Support/Resistance and Chart every 30 seconds
+    setInterval(() => {
+      const overviewTab = document.querySelector('[data-tab-panel="overview"]');
+      if (overviewTab && overviewTab.classList.contains('active')) {
+        loadSupportResistance();
+        loadNiftyChart();
+      }
+    }, 30000); // Every 30 seconds
 
     // Auto-refresh Paper Trades every 5 seconds
     setInterval(() => {

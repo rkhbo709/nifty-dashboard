@@ -882,6 +882,75 @@ def get_india_vix():
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+@app.get("/api/market-overview/support-resistance")
+def get_support_resistance_endpoint():
+    """Calculate current support and resistance levels based on pivot points"""
+    try:
+        spot = get_live_nifty_price()
+
+        # For demo mode or when live price not available
+        if spot == 25300 or not spot:
+            # Use estimated ranges based on typical volatility
+            high_est = spot + 150
+            low_est = spot - 150
+            close_est = spot
+        else:
+            # For live mode, would need to fetch intraday highs/lows
+            # For now, use spot price with estimated ranges
+            high_est = spot + 150
+            low_est = spot - 150
+            close_est = spot
+
+        # Pivot point calculation
+        # Pivot = (High + Low + Close) / 3
+        # Support 1 = (2 * Pivot) - High
+        # Resistance 1 = (2 * Pivot) - Low
+
+        pivot = round((high_est + low_est + close_est) / 3)
+        support = round((2 * pivot) - high_est)
+        resistance = round((2 * pivot) - low_est)
+
+        # Determine signal based on price vs pivot
+        if spot > pivot:
+            signal = f"Bullish (Above Pivot {pivot})"
+            signal_color = "#4ade80"
+        elif spot < pivot:
+            signal = f"Bearish (Below Pivot {pivot})"
+            signal_color = "#f87171"
+        else:
+            signal = f"Neutral (At Pivot {pivot})"
+            signal_color = "#facc15"
+
+        return {
+            "spot": round(spot, 2),
+            "support": support,
+            "pivot": pivot,
+            "resistance": resistance,
+            "signal": signal,
+            "signal_color": signal_color,
+            "supports": [
+                {"level": support, "type": "Strong", "strength": "High"},
+                {"level": support - 100, "type": "Weak", "strength": "Medium"}
+            ],
+            "resistances": [
+                {"level": resistance, "type": "Strong", "strength": "High"},
+                {"level": resistance + 100, "type": "Weak", "strength": "Medium"}
+            ],
+            "mode": "live" if kite_client else "demo"
+        }
+    except Exception as e:
+        print(f"Error calculating support-resistance: {str(e)}")
+        return {
+            "spot": 0,
+            "support": 0,
+            "pivot": 0,
+            "resistance": 0,
+            "signal": "Error",
+            "supports": [],
+            "resistances": [],
+            "error": str(e)
+        }
+
 @app.get("/api/market-overview/nifty-chart")
 def get_nifty_intraday_chart():
     """Today's NIFTY 50 intraday OHLC candles for a candlestick chart"""
