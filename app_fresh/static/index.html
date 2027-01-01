@@ -746,6 +746,73 @@
           <div class="status-msg" id="strategy-analysis-msg">Analyzing with LLM...</div>
         </div>
 
+        <!-- Backtesting Engine -->
+        <div class="card">
+          <h2>🧪 Backtesting Engine</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; margin-bottom: 15px; align-items: end;">
+            <div>
+              <label style="display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 5px;">Start Date</label>
+              <input type="date" id="backtest-start-date" value="2024-01-01" style="width: 100%; padding: 8px; background: #0f172a; border: 1px solid #334155; border-radius: 4px; color: #e2e8f0;">
+            </div>
+            <div>
+              <label style="display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 5px;">End Date</label>
+              <input type="date" id="backtest-end-date" value="2024-12-31" style="width: 100%; padding: 8px; background: #0f172a; border: 1px solid #334155; border-radius: 4px; color: #e2e8f0;">
+            </div>
+            <div>
+              <label style="display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 5px;">Initial Capital (₹)</label>
+              <input type="number" id="backtest-capital" value="100000" style="width: 100%; padding: 8px; background: #0f172a; border: 1px solid #334155; border-radius: 4px; color: #e2e8f0;">
+            </div>
+            <button id="run-backtest-btn" onclick="runBacktest()" style="padding: 8px 16px; background: #3b82f6; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600;">Run Backtest</button>
+          </div>
+
+          <!-- Backtest Summary -->
+          <div id="backtest-summary" style="display: none; margin-bottom: 15px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; gap: 10px;">
+              <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+                <div style="font-size: 11px; color: #94a3b8;">Total Trades</div>
+                <div id="backtest-total-trades" style="font-size: 18px; font-weight: 600; color: #60a5fa;">0</div>
+              </div>
+              <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+                <div style="font-size: 11px; color: #94a3b8;">Win Rate</div>
+                <div id="backtest-win-rate" style="font-size: 18px; font-weight: 600; color: #4ade80;">0%</div>
+              </div>
+              <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+                <div style="font-size: 11px; color: #94a3b8;">Total P&L</div>
+                <div id="backtest-total-pnl" style="font-size: 18px; font-weight: 600; color: #22c55e;">₹0</div>
+              </div>
+              <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+                <div style="font-size: 11px; color: #94a3b8;">Avg P&L/Trade</div>
+                <div id="backtest-avg-pnl" style="font-size: 18px; font-weight: 600; color: #60a5fa;">₹0</div>
+              </div>
+              <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+                <div style="font-size: 11px; color: #94a3b8;">Total Return</div>
+                <div id="backtest-return" style="font-size: 18px; font-weight: 600; color: #f59e0b;">0%</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Backtest Results Table -->
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #1e293b; border-bottom: 2px solid #334155;">
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">Date</th>
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">Strategy</th>
+                  <th style="padding: 10px; text-align: center; color: #94a3b8;">Strike</th>
+                  <th style="padding: 10px; text-align: center; color: #94a3b8;">Type</th>
+                  <th style="padding: 10px; text-align: right; color: #94a3b8;">Entry</th>
+                  <th style="padding: 10px; text-align: right; color: #94a3b8;">Exit</th>
+                  <th style="padding: 10px; text-align: right; color: #94a3b8;">P&L</th>
+                  <th style="padding: 10px; text-align: center; color: #94a3b8;">ROI</th>
+                </tr>
+              </thead>
+              <tbody id="backtest-results-table">
+                <tr><td colspan="8" style="text-align: center; padding: 20px; color: #94a3b8;">Run backtest to see results</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <!-- Trade Details -->
         <div class="card">
           <h2>📋 Trade Entry Details</h2>
@@ -2400,6 +2467,70 @@
       } catch (e) {
         console.error('Error loading strategy analysis:', e);
         document.getElementById('strategy-analysis-msg').textContent = 'Error loading analysis';
+      }
+    }
+
+    // Backtest Engine
+    async function runBacktest() {
+      try {
+        const startDate = document.getElementById('backtest-start-date').value;
+        const endDate = document.getElementById('backtest-end-date').value;
+        const capital = parseInt(document.getElementById('backtest-capital').value);
+
+        document.getElementById('run-backtest-btn').textContent = 'Running...';
+        document.getElementById('run-backtest-btn').disabled = true;
+
+        const res = await fetch('/api/phase4/backtest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            start_date: startDate,
+            end_date: endDate,
+            initial_capital: capital
+          })
+        });
+
+        const data = await res.json();
+
+        if (data.status === 'success' && data.summary) {
+          // Show summary
+          document.getElementById('backtest-summary').style.display = 'grid';
+          document.getElementById('backtest-total-trades').textContent = data.summary.total_trades;
+          document.getElementById('backtest-win-rate').textContent = data.summary.win_rate + '%';
+          document.getElementById('backtest-total-pnl').textContent = '₹' + data.summary.total_pnl.toLocaleString();
+          document.getElementById('backtest-avg-pnl').textContent = '₹' + data.summary.avg_pnl.toLocaleString();
+          document.getElementById('backtest-return').textContent = data.summary.return_pct + '%';
+
+          // Show trades table
+          let html = '';
+          if (data.trades && data.trades.length > 0) {
+            data.trades.forEach(trade => {
+              const pnlColor = trade.pnl >= 0 ? '#22c55e' : '#ef4444';
+              const pnlSymbol = trade.pnl >= 0 ? '+' : '';
+              html += `
+                <tr style="border-bottom: 1px solid #334155;">
+                  <td style="padding: 10px; color: #cbd5e1;">${trade.date}</td>
+                  <td style="padding: 10px; color: #60a5fa; font-weight: 500;">${trade.strategy}</td>
+                  <td style="padding: 10px; text-align: center; color: #cbd5e1;">${trade.strike}</td>
+                  <td style="padding: 10px; text-align: center; color: #cbd5e1;">${trade.type}</td>
+                  <td style="padding: 10px; text-align: right; color: #cbd5e1;">₹${trade.entry_price.toFixed(2)}</td>
+                  <td style="padding: 10px; text-align: right; color: #cbd5e1;">₹${trade.exit_price.toFixed(2)}</td>
+                  <td style="padding: 10px; text-align: right; color: ${pnlColor}; font-weight: 600;">${pnlSymbol}₹${trade.pnl.toLocaleString()}</td>
+                  <td style="padding: 10px; text-align: center; color: ${trade.roi >= 0 ? '#4ade80' : '#ef4444'};">${trade.roi.toFixed(2)}%</td>
+                </tr>
+              `;
+            });
+          }
+          document.getElementById('backtest-results-table').innerHTML = html || '<tr><td colspan="8" style="text-align: center; padding: 20px; color: #94a3b8;">No trades in backtest period</td></tr>';
+        } else {
+          document.getElementById('backtest-results-table').innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 20px; color: #ef4444;">Backtest failed: ' + (data.message || 'Unknown error') + '</td></tr>';
+        }
+      } catch (e) {
+        console.error('Backtest error:', e);
+        document.getElementById('backtest-results-table').innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 20px; color: #ef4444;">Error running backtest</td></tr>';
+      } finally {
+        document.getElementById('run-backtest-btn').textContent = 'Run Backtest';
+        document.getElementById('run-backtest-btn').disabled = false;
       }
     }
 
