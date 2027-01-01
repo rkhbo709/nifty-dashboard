@@ -241,6 +241,7 @@
         <button class="tab-btn" data-tab="phase4">🤖 AI Auto-Fire</button>
         <button class="tab-btn" data-tab="backtest">📊 Backtest</button>
         <button class="tab-btn" data-tab="paper-trades">📝 Paper Trading</button>
+        <button class="tab-btn" data-tab="position-mgr">📊 Position Manager</button>
         <button class="tab-btn" data-tab="stocks">Stock Scanner</button>
         <button class="tab-btn" data-tab="trades">Trades</button>
         <button class="tab-btn" data-tab="fii-dii">FII / DII</button>
@@ -520,6 +521,90 @@
             </table>
           </div>
           <div class="status-msg" id="paper-history-msg">Ready</div>
+        </div>
+      </div>
+
+      <div class="tab-content" data-tab-panel="position-mgr">
+        <!-- Position Manager -->
+        <div class="card">
+          <h2>📊 Position Capacity Status</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">SWING POSITIONS</div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="flex: 1;">
+                  <div style="width: 100%; height: 20px; background: #1e293b; border-radius: 10px; overflow: hidden;">
+                    <div id="swing-capacity-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #4CAF50, #45a049); transition: width 0.3s;"></div>
+                  </div>
+                </div>
+                <div id="swing-capacity" style="font-size: 14px; font-weight: 600; color: #60a5fa; min-width: 35px;">0/1</div>
+              </div>
+            </div>
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">INTRADAY POSITIONS</div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="flex: 1;">
+                  <div style="width: 100%; height: 20px; background: #1e293b; border-radius: 10px; overflow: hidden;">
+                    <div id="intraday-capacity-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #2196F3, #1976D2); transition: width 0.3s;"></div>
+                  </div>
+                </div>
+                <div id="intraday-capacity" style="font-size: 14px; font-weight: 600; color: #60a5fa; min-width: 35px;">0/1</div>
+              </div>
+            </div>
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">TOTAL POSITIONS</div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="flex: 1;">
+                  <div style="width: 100%; height: 20px; background: #1e293b; border-radius: 10px; overflow: hidden;">
+                    <div id="total-capacity-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #FF9800, #F57C00); transition: width 0.3s;"></div>
+                  </div>
+                </div>
+                <div id="total-capacity" style="font-size: 14px; font-weight: 600; color: #60a5fa; min-width: 35px;">0/2</div>
+              </div>
+            </div>
+          </div>
+          <div id="position-status-msg" style="padding: 10px; background: #0f172a; border-radius: 4px; font-size: 12px; color: #4ade80;">Ready (2 of 2 slots free)</div>
+        </div>
+
+        <div class="card">
+          <h2>🟢 Active Positions</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Mode</th>
+                <th>Strike</th>
+                <th>Entry Premium</th>
+                <th>Current Premium</th>
+                <th>P&L</th>
+                <th>ROI %</th>
+                <th>Time Held</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="active-positions-tbody">
+              <tr><td colspan="8" style="text-align: center; color: #94a3b8;">No active positions</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>📋 Closed Positions (Last 10)</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Mode</th>
+                <th>Strike</th>
+                <th>Entry</th>
+                <th>Exit</th>
+                <th>P&L</th>
+                <th>ROI %</th>
+                <th>Closed At</th>
+              </tr>
+            </thead>
+            <tbody id="closed-positions-tbody">
+              <tr><td colspan="7" style="text-align: center; color: #94a3b8;">No closed positions</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -3302,6 +3387,146 @@
         loadPaperTrades();
       }
     }, 5000); // Every 5 seconds
+
+    // Position Manager functions
+    async function loadPositionStatus() {
+      try {
+        const response = await fetch('/api/positions/status');
+        const data = await response.json();
+
+        document.getElementById('swing-capacity').textContent = `${data.swing_active}/${data.max_swing}`;
+        document.getElementById('intraday-capacity').textContent = `${data.intraday_active}/${data.max_intraday}`;
+        document.getElementById('total-capacity').textContent = `${data.active_count}/${data.max_total}`;
+
+        document.getElementById('swing-capacity-bar').style.width = `${(data.swing_active / data.max_swing) * 100}%`;
+        document.getElementById('intraday-capacity-bar').style.width = `${(data.intraday_active / data.max_intraday) * 100}%`;
+        document.getElementById('total-capacity-bar').style.width = `${(data.active_count / data.max_total) * 100}%`;
+
+        document.getElementById('position-status-msg').textContent = data.capacity_status;
+      } catch (error) {
+        console.error('Error loading position status:', error);
+      }
+    }
+
+    async function loadActivePositions() {
+      try {
+        const response = await fetch('/api/positions/active');
+        const positions = await response.json();
+        const tbody = document.getElementById('active-positions-tbody');
+
+        if (!positions || positions.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #94a3b8;">No active positions</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = positions.map(pos => {
+          const pnl = (pos.entry_premium - (pos.current_premium || pos.entry_premium)) * pos.quantity * 65;
+          const roi = pos.max_loss > 0 ? ((pnl / pos.max_loss) * 100).toFixed(1) : 0;
+          const timeHeld = pos.entry_time ? getTimeAgo(new Date(pos.entry_time)) : '?';
+          const pnlColor = pnl >= 0 ? '#4ade80' : '#f87171';
+
+          return `<tr>
+            <td>${pos.mode}</td>
+            <td>${pos.strike}</td>
+            <td>₹${(pos.entry_premium || 0).toFixed(1)}</td>
+            <td>₹${(pos.current_premium || pos.entry_premium).toFixed(1)}</td>
+            <td style="color: ${pnlColor};">₹${pnl.toFixed(0)}</td>
+            <td style="color: ${pnlColor};">${roi}%</td>
+            <td>${timeHeld}</td>
+            <td><button class="button" style="padding: 6px 10px; font-size: 11px;" onclick="closePosition('${pos.id}')">Close</button></td>
+          </tr>`;
+        }).join('');
+      } catch (error) {
+        console.error('Error loading active positions:', error);
+      }
+    }
+
+    async function loadClosedPositions() {
+      try {
+        const response = await fetch('/api/positions/history');
+        const positions = await response.json();
+        const tbody = document.getElementById('closed-positions-tbody');
+
+        if (!positions || positions.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #94a3b8;">No closed positions</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = positions.slice(0, 10).map(pos => {
+          const roi = pos.max_loss > 0 ? ((pos.pnl / pos.max_loss) * 100).toFixed(1) : 0;
+          const closedAt = pos.exit_time ? new Date(pos.exit_time).toLocaleString() : '?';
+          const pnlColor = (pos.pnl || 0) >= 0 ? '#4ade80' : '#f87171';
+
+          return `<tr>
+            <td>${pos.mode}</td>
+            <td>${pos.strike}</td>
+            <td>₹${(pos.entry_premium || 0).toFixed(1)}</td>
+            <td>₹${(pos.exit_premium || 0).toFixed(1)}</td>
+            <td style="color: ${pnlColor};">₹${(pos.pnl || 0).toFixed(0)}</td>
+            <td style="color: ${pnlColor};">${roi}%</td>
+            <td>${closedAt}</td>
+          </tr>`;
+        }).join('');
+      } catch (error) {
+        console.error('Error loading closed positions:', error);
+      }
+    }
+
+    async function closePosition(positionId) {
+      const premium = prompt('Enter exit premium:');
+      if (!premium) return;
+
+      try {
+        const response = await fetch('/api/positions/close', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            position_id: positionId,
+            exit_premium: parseFloat(premium),
+            reason: 'manual_close'
+          })
+        });
+
+        const result = await response.json();
+        if (response.ok) {
+          console.log(`Position closed! P&L: ₹${result.pnl}`);
+          loadPositionStatus();
+          loadActivePositions();
+          loadClosedPositions();
+        } else {
+          console.error('Error closing position:', result);
+        }
+      } catch (error) {
+        console.error('Error closing position:', error);
+      }
+    }
+
+    function getTimeAgo(date) {
+      if (!date) return '?';
+      const seconds = Math.floor((new Date() - date) / 1000);
+      if (seconds < 60) return `${seconds}s`;
+      if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+      return `${Math.floor(seconds / 3600)}h`;
+    }
+
+    // Auto-refresh Position Manager every 5 seconds when tab is active
+    setInterval(() => {
+      const posMgrTab = document.querySelector('[data-tab-panel="position-mgr"]');
+      if (posMgrTab && posMgrTab.classList.contains('active')) {
+        loadPositionStatus();
+        loadActivePositions();
+        loadClosedPositions();
+      }
+    }, 5000);
+
+    // Initial load on tab switch
+    document.addEventListener('tabChanged', (e) => {
+      if (e.detail === 'position-mgr') {
+        loadPositionStatus();
+        loadActivePositions();
+        loadClosedPositions();
+      }
+    });
   </script>
 </body>
 </html>
