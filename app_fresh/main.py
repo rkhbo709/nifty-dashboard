@@ -2397,14 +2397,17 @@ def get_strategy_analysis():
         selling_pressure = 37.5
         confidence = min(95, 70 + (buying_pressure - 50))
 
-        # On-demand only: skip LLM for regular display (rules-based instead)
-        # LLM called only when auto-firing for fresh analysis
-        llm_strategies = None
+        # Get LLM analysis for display (with cache)
+        llm_strategies = analyze_strategies_with_llm(
+            spot, buying_pressure, selling_pressure, confidence,
+            {"delta": delta, "theta": theta, "vega": vega, "gamma": gamma},
+            use_cache=True  # Use cache for display to save tokens
+        )
 
         # Build decision table
         strategies_table = []
 
-        if False:  # Skip LLM for display - rules-based only
+        if llm_strategies:  # LLM provided scores
             # LLM provided scores
             for strategy_name, data in llm_strategies.items():
                 strategies_table.append({
@@ -2532,14 +2535,18 @@ async def auto_fire_trade(request: Request):
             use_cache=False
         )
 
-        if not llm_strategies:
-            return {"status": "failed", "reason": "LLM unavailable", "trade_id": None}
+        if not llm_strategies or len(llm_strategies) == 0:
+            return {"status": "failed", "reason": "LLM returned no strategies", "trade_id": None}
 
         # Get top strategy
-        top_strategy = max(llm_strategies.items(), key=lambda x: x[1]["score"])
-        strategy_name = top_strategy[0]
-        strategy_score = top_strategy[1]["score"]
-        strategy_confidence = strategy_score  # Use LLM score as confidence
+        try:
+            top_strategy = max(llm_strategies.items(), key=lambda x: x[1]["score"])
+        except (ValueError, KeyError) as e:
+            return {"status": "failed", "reason": f"LLM format error: {str(e)}", "trade_id": None}
+
+        strategy_name = top_strategy[0].strip()
+        strategy_score = float(top_strategy[1].get("score", 0))
+        strategy_confidence = strategy_score
 
         # Check confidence threshold (70%)
         if strategy_confidence < 70:
@@ -2553,13 +2560,13 @@ async def auto_fire_trade(request: Request):
 
         # Map strategy to trade details
         if strategy_name == "SELL_PUT_SPREAD":
-            symbol = "NIFTY24DEC19000PE"  # Example - use actual strike selection
+            symbol = "NIFTY24DEC19000PE"  # Example
             quantity = 1
-            order_type = "BUY"  # Buy the lower put (protection)
+            order_type = "SELL"  # SELL the put
         elif strategy_name == "SELL_CALL_SPREAD":
             symbol = "NIFTY24DEC19500CE"
             quantity = 1
-            order_type = "BUY"
+            order_type = "SELL"  # SELL the call
         else:
             return {"status": "skipped", "reason": f"Strategy {strategy_name} not auto-fireable", "trade_id": None}
 
