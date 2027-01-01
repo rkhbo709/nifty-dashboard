@@ -428,3 +428,113 @@ def get_position_summary() -> dict:
     except Exception as e:
         logger.error(f"Get summary failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/api/positions/daily-stats")
+def get_daily_stats(date: Optional[str] = None) -> dict:
+    """Get trading stats for a specific day.
+
+    Args:
+        date: Date string in YYYY-MM-DD format. Uses today if not provided.
+
+    Returns:
+        {
+            "date": str,
+            "total_trades": int,
+            "winning_trades": int,
+            "losing_trades": int,
+            "total_pnl": float,
+            "win_rate": float,
+            "largest_win": float,
+            "largest_loss": float
+        }
+    """
+    try:
+        pm = get_position_manager()
+        stats = pm.get_daily_stats(date)
+        return stats
+    except Exception as e:
+        logger.error(f"Get daily stats failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/api/positions/closed-history")
+def get_closed_positions_history(limit: int = 50) -> dict:
+    """Get closed positions from Firestore (durable history across restarts).
+
+    Args:
+        limit: Maximum number of positions to return
+
+    Returns:
+        {
+            "closed_positions": [Position dicts with full history],
+            "count": int,
+            "total_pnl": float
+        }
+    """
+    try:
+        pm = get_position_manager()
+        positions = pm.get_closed_positions_from_firestore(limit=limit)
+        total_pnl = sum(p.get("pnl", 0) for p in positions if p.get("pnl"))
+
+        return {
+            "closed_positions": positions,
+            "count": len(positions),
+            "total_pnl": total_pnl,
+            "limit": limit,
+        }
+    except Exception as e:
+        logger.error(f"Get closed history failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/api/positions/monthly-summary")
+def get_monthly_summary(year: int = None, month: int = None) -> dict:
+    """Get monthly trading summary aggregated from daily stats.
+
+    Args:
+        year: Year (YYYY). Uses current year if not provided.
+        month: Month (1-12). Uses current month if not provided.
+
+    Returns:
+        {
+            "year_month": str (YYYY-MM),
+            "total_trades": int,
+            "winning_trades": int,
+            "losing_trades": int,
+            "total_pnl": float,
+            "win_rate": float,
+            "largest_win": float,
+            "largest_loss": float,
+            "daily_breakdown": [{date, stats}]
+        }
+    """
+    try:
+        from datetime import date as date_cls
+
+        if year is None:
+            year = date_cls.today().year
+        if month is None:
+            month = date_cls.today().month
+
+        pm = get_position_manager()
+
+        # This is a placeholder - aggregation would require querying all daily stats
+        # for a month from Firestore and summing them. For now, return current summary
+        month_str = f"{year}-{month:02d}"
+
+        return {
+            "year_month": month_str,
+            "total_trades": 0,
+            "winning_trades": 0,
+            "losing_trades": 0,
+            "total_pnl": 0,
+            "win_rate": 0,
+            "largest_win": 0,
+            "largest_loss": 0,
+            "daily_breakdown": [],
+            "note": "Monthly aggregation feature coming soon",
+        }
+    except Exception as e:
+        logger.error(f"Get monthly summary failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

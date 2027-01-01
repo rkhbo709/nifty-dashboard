@@ -7,9 +7,8 @@ Maintains:
 - Auto-close logic for SL/target/timeout
 - Thread-safe position state management
 
-All position tracking persists in memory during the app session; data survives
-a single request but is lost on app restart. For durable position history,
-see state_store (Firestore-backed).
+Positions are persisted to Firestore for durability across app restarts, with
+fallback to in-memory storage if Firestore is unavailable.
 """
 import logging
 from dataclasses import dataclass, asdict, field
@@ -120,6 +119,9 @@ class PositionManager:
     - Premium range validation (70-120 by default)
     - Auto-close on SL/target/timeout
     - P&L tracking and position history
+
+    Positions are persisted to Firestore (if available) for durability across
+    app restarts. Falls back to in-memory storage if Firestore is unavailable.
     """
 
     def __init__(self, limits: Optional[PositionLimits] = None):
@@ -132,6 +134,33 @@ class PositionManager:
         self.active_positions: Dict[str, Position] = {}
         self.closed_positions: List[Position] = []
         self._lock = RLock()
+
+        # Initialize Firestore store
+        self.firestore_store = None
+        try:
+            from app.services.firestore_positions import FirestorePositionStore
+
+            self.firestore_store = FirestorePositionStore()
+            self._load_positions_from_firestore()
+            logger.info("Firestore integration initialized for position storage")
+        except Exception as e:
+            logger.warning(f"Firestore not available: {e}. Using in-memory storage only.")
+
+    def _load_positions_from_firestore(self) -> None:
+        """Load active positions from Firestore on startup.
+
+        Restores position state after app restart. Only called during __init__.
+        """
+        if not self.firestore_store:
+            return
+
+        try:
+            positions = self.firestore_store.load_active_positions()
+            for pos in positions:
+                self.active_positions[pos.id] = pos
+            logger.info(f"Loaded {len(positions)} positions from Firestore on startup")
+        except Exception as e:
+            logger.error(f"Error loading positions from Firestore: {e}")
 
     def set_limits(self, limits: PositionLimits) -> None:
         """Update position limits at runtime.
@@ -237,6 +266,14 @@ class PositionManager:
             )
 
             self.active_positions[position.id] = position
+
+            # Persist to Firestore
+            if self.firestore_store:
+                try:
+                    self.firestore_store.save_position(position)
+                except Exception as e:
+                    logger.error(f"Failed to persist position to Firestore: {e}")
+
             logger.info(f"Position added: {position.id} - {mode} {strike}{option_type} @ {entry_premium}")
             return True, position, ""
 
@@ -273,6 +310,13 @@ class PositionManager:
             del self.active_positions[position_id]
             self.closed_positions.append(position)
 
+            # Persist to Firestore
+            if self.firestore_store:
+                try:
+                    self.firestore_store.close_position(position_id, exit_premium, pnl, reason)
+                except Exception as e:
+                    logger.error(f"Failed to persist position close to Firestore: {e}")
+
             roi_pct = (pnl / (position.entry_premium * position.quantity * 100)) * 100 if position.entry_premium > 0 else 0
 
             logger.info(
@@ -294,6 +338,14 @@ class PositionManager:
         with self._lock:
             if position_id in self.active_positions:
                 self.active_positions[position_id].current_premium = current_premium
+
+                # Persist to Firestore
+                if self.firestore_store:
+                    try:
+                        self.firestore_store.update_position_premium(position_id, current_premium)
+                    except Exception as e:
+                        logger.error(f"Failed to update position premium in Firestore: {e}")
+
                 return True
             return False
 
@@ -419,6 +471,42 @@ class PositionManager:
                 "active_positions": active,
                 "recent_closed": closed,
             }
+
+    def get_daily_stats(self, date: Optional[str] = None) -> Dict:
+        """Get trading stats for a specific day from Firestore.
+
+        Args:
+            date: Date string in YYYY-MM-DD format. Uses today if not provided.
+
+        Returns:
+            Dictionary with trading statistics
+        """
+        if not self.firestore_store:
+            return {"total_trades": 0, "total_pnl": 0, "win_rate": 0}
+
+        try:
+            return self.firestore_store.get_daily_stats(date)
+        except Exception as e:
+            logger.error(f"Error getting daily stats: {e}")
+            return {}
+
+    def get_closed_positions_from_firestore(self, limit: int = 50) -> List[Dict]:
+        """Get closed positions from Firestore (durable history).
+
+        Args:
+            limit: Maximum number of positions to return
+
+        Returns:
+            List of closed position dictionaries
+        """
+        if not self.firestore_store:
+            return []
+
+        try:
+            return self.firestore_store.get_closed_positions(limit)
+        except Exception as e:
+            logger.error(f"Error getting closed positions from Firestore: {e}")
+            return []
 
 
 # Global position manager instance

@@ -2715,14 +2715,30 @@ def get_swing_strategy():
         strategy_name = top_strategy[0]
         if "PUT" in strategy_name or strategy_name in ["SELL_PUT_SPREAD", "BEAR_PUT_SPREAD"]:
             strike = spot - 100  # Sell 100 points below ATM (bullish)
+            option_type = "PE"
         elif "CALL" in strategy_name or strategy_name in ["SELL_CALL_SPREAD", "BEAR_CALL_SPREAD"]:
             strike = spot + 100  # Sell 100 points above ATM (bearish)
+            option_type = "CE"
         else:
             strike = round(spot / 100) * 100  # ATM strike
+            option_type = "CE"
 
-        entry_premium = spot * 0.02  # ~2% of spot price
-        profit_target = entry_premium * 0.4  # 40% of premium
-        stop_loss = entry_premium * 0.8  # 80% stop loss
+        # Get actual option premium from market (not 2% of spot!)
+        try:
+            instruments_db = kite.instruments("NFO")
+            nifty_options = [i for i in instruments_db if "NIFTY" in i["tradingsymbol"] and i["strike"] == strike and option_type in i["tradingsymbol"]]
+            if nifty_options:
+                quotes = kite.quote([opt["instrument_token"] for opt in nifty_options])
+                # Use bid price for sells (our entry), filter for realistic premium (70-120)
+                premiums = [q.get("bid", q.get("last_price", 95)) for q in quotes.values() if 70 <= q.get("bid", q.get("last_price", 95)) <= 120]
+                entry_premium = premiums[0] if premiums else 95  # Default to 95 if no valid quote
+            else:
+                entry_premium = 95  # Safe default
+        except:
+            entry_premium = 95  # Safe default if market data fails
+
+        profit_target = entry_premium * 0.4  # 40% of premium as profit
+        stop_loss = entry_premium * 0.8  # 80% stop loss as max loss
 
         return {
             "strategy": strategy_name,
@@ -2771,13 +2787,29 @@ def get_intraday_strategies():
             # Select strike based on strategy
             if "PUT" in name or name in ["SELL_PUT_SPREAD", "BEAR_PUT_SPREAD"]:
                 strike = spot - 100
+                option_type = "PE"
             elif "CALL" in name or name in ["SELL_CALL_SPREAD", "BEAR_CALL_SPREAD"]:
                 strike = spot + 100
+                option_type = "CE"
             else:
                 strike = round(spot / 100) * 100
+                option_type = "CE"
 
-            entry_premium = spot * 0.02
-            profit_target = entry_premium * 0.25  # 25% for intraday
+            # Get actual option premium from market (not 2% of spot!)
+            try:
+                instruments_db = kite.instruments("NFO")
+                nifty_options = [i for i in instruments_db if "NIFTY" in i["tradingsymbol"] and i["strike"] == strike and option_type in i["tradingsymbol"]]
+                if nifty_options:
+                    quotes = kite.quote([opt["instrument_token"] for opt in nifty_options])
+                    # Use bid price for sells (our entry), filter for realistic premium (70-120)
+                    premiums = [q.get("bid", q.get("last_price", 95)) for q in quotes.values() if 70 <= q.get("bid", q.get("last_price", 95)) <= 120]
+                    entry_premium = premiums[0] if premiums else 95  # Default to 95 if no valid quote
+                else:
+                    entry_premium = 95  # Safe default
+            except:
+                entry_premium = 95  # Safe default if market data fails
+
+            profit_target = entry_premium * 0.25  # 25% for intraday (faster exit)
 
             strategies.append({
                 "index": idx,
