@@ -3177,5 +3177,106 @@ def get_pnl_summary():
             "error": str(e)
         }
 
+# ============ Position Manager Endpoints ============
+# In-memory position storage (paper trading only)
+_active_positions = {}
+_closed_positions = []
+_position_counter = 0
+
+@app.get("/api/positions/status")
+def get_positions_status():
+    """Get current position capacity and status"""
+    swing_active = sum(1 for p in _active_positions.values() if p.get('mode') == 'swing')
+    intraday_active = sum(1 for p in _active_positions.values() if p.get('mode') == 'intraday')
+    total_active = len(_active_positions)
+
+    return {
+        "active_count": total_active,
+        "swing_active": swing_active,
+        "intraday_active": intraday_active,
+        "max_swing": 1,
+        "max_intraday": 1,
+        "max_total": 2,
+        "can_open_swing": swing_active < 1,
+        "can_open_intraday": intraday_active < 1,
+        "capacity_status": f"{total_active} of 2 slots used"
+    }
+
+@app.get("/api/positions/active")
+def get_active_positions():
+    """Get all active positions"""
+    return list(_active_positions.values())
+
+@app.get("/api/positions/history")
+def get_position_history(limit: int = 50):
+    """Get closed positions history"""
+    return _closed_positions[-limit:]
+
+@app.post("/api/positions/close")
+def close_position(request: dict):
+    """Close an active position"""
+    try:
+        pos_id = request.get('position_id')
+        exit_premium = request.get('exit_premium', 0)
+        reason = request.get('reason', 'manual_close')
+
+        if pos_id not in _active_positions:
+            return {"status": "error", "message": "Position not found"}
+
+        pos = _active_positions.pop(pos_id)
+        pos['exit_premium'] = exit_premium
+        pos['pnl'] = (pos.get('entry_premium', 0) - exit_premium) * pos.get('quantity', 1) * 65
+        pos['reason_closed'] = reason
+        pos['status'] = 'closed'
+
+        _closed_positions.append(pos)
+
+        return {
+            "status": "success",
+            "pnl": pos['pnl'],
+            "position": pos
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/positions/open")
+def open_position(request: dict):
+    """Open a new position"""
+    global _position_counter
+    try:
+        mode = request.get('mode')
+
+        # Check limits
+        swing_active = sum(1 for p in _active_positions.values() if p.get('mode') == 'swing')
+        intraday_active = sum(1 for p in _active_positions.values() if p.get('mode') == 'intraday')
+
+        if mode == 'swing' and swing_active >= 1:
+            return {"status": "rejected", "reason": "Swing position limit reached (max 1)"}
+        if mode == 'intraday' and intraday_active >= 1:
+            return {"status": "rejected", "reason": "Intraday position limit reached (max 1)"}
+
+        _position_counter += 1
+        pos_id = f"pos_{_position_counter}"
+
+        position = {
+            "id": pos_id,
+            "mode": mode,
+            "strike": request.get('strike'),
+            "option_type": request.get('option_type'),
+            "entry_premium": request.get('entry_premium'),
+            "current_premium": request.get('entry_premium'),
+            "quantity": request.get('quantity', 1),
+            "entry_time": datetime.now().isoformat(),
+            "max_loss": request.get('max_loss'),
+            "target_premium": request.get('target_premium'),
+            "stop_loss_premium": request.get('stop_loss_premium'),
+            "status": "active"
+        }
+
+        _active_positions[pos_id] = position
+        return {"status": "success", "position_id": pos_id, "position": position}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="./static", html=True), name="static")
