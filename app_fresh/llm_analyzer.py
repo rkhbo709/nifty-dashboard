@@ -138,20 +138,32 @@ Format your response as JSON with keys:
 Pick the BEST strategy from the above list and provide a specific trading setup with entry/exit prices and risk management levels.
 Format as JSON with structured trade details."""
 
-        # Call Claude
+        # Call Claude with timeout
         self.conversation_history.append({
             "role": "user",
             "content": user_message
         })
 
-        response = self.client.messages.create(
-            model=self.model,
-            max_tokens=1000,
-            system=system_prompt,
-            messages=self.conversation_history
-        )
-
-        assistant_message = response.content[0].text
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=1000,
+                system=system_prompt,
+                messages=self.conversation_history,
+                timeout=10  # 10 second timeout
+            )
+            assistant_message = response.content[0].text
+        except Exception as e:
+            print(f"Claude API error: {e}")
+            # Fallback to top strategy without Claude
+            top_strategy = top_strategies[0] if top_strategies else {}
+            assistant_message = json.dumps({
+                "strategy": top_strategy.get("strategy", "BUY_CALL"),
+                "signal": "BUY" if "BUY" in top_strategy.get("strategy", "") else "SELL" if "SELL" in top_strategy.get("strategy", "") else "HOLD",
+                "reasoning": f"Auto-selected: {top_strategy.get('strategy')} (Score: {top_strategy.get('score')}/200)",
+                "risk_assessment": "MEDIUM",
+                "contracts": []
+            })
         self.conversation_history.append({
             "role": "assistant",
             "content": assistant_message
