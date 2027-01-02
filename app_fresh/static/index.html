@@ -4111,16 +4111,20 @@
       document.getElementById('backtest-msg').className = 'status-msg';
 
       try {
-        const res = await fetch('/api/phase4/backtest', {
+        const res = await fetch('/api/backtest/run', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ start_date: startDate, end_date: endDate })
+          body: JSON.stringify({
+            strategy: { strike_offset: 0, option_type: 'CE', entry_rule: 'close_above_sma', exit_rule: 'target_20pct' },
+            start_date: startDate,
+            end_date: endDate
+          })
         });
         const data = await res.json();
 
         if (data.status === 'success') {
-          displayBacktestResults(data.summary);
-          document.getElementById('backtest-msg').textContent = '✓ Backtest complete';
+          displayBacktestResultsSingle(data);
+          document.getElementById('backtest-msg').textContent = '✓ Backtest complete | ' + data.total_trades + ' trades | ₹' + data.total_pnl.toLocaleString() + ' P&L';
           document.getElementById('backtest-msg').className = 'status-msg success';
         } else {
           document.getElementById('backtest-msg').textContent = '✗ ' + data.message;
@@ -4130,6 +4134,21 @@
         document.getElementById('backtest-msg').textContent = '✗ Error: ' + e.message;
         document.getElementById('backtest-msg').className = 'status-msg error';
       }
+    }
+
+    function displayBacktestResultsSingle(data) {
+      const html = `
+        <tr style="border-bottom: 1px solid #334155;">
+          <td style="padding: 10px; color: #cbd5e1;">Buy Call ATM</td>
+          <td style="padding: 10px; text-align: center;">${data.total_trades || 0}</td>
+          <td style="padding: 10px; text-align: center; color: ${data.win_rate > 50 ? '#4ade80' : '#f87171'};">${(data.win_rate || 0).toFixed(1)}%</td>
+          <td style="padding: 10px; text-align: center; color: #f87171;">₹${Math.abs(data.avg_loss || 0).toLocaleString()}</td>
+          <td style="padding: 10px; text-align: center; color: ${data.total_pnl > 0 ? '#4ade80' : '#f87171'};">₹${(data.total_pnl || 0).toLocaleString()}</td>
+          <td style="padding: 10px; text-align: center; color: ${data.roi > 0 ? '#4ade80' : '#f87171'};">${(data.roi || 0).toFixed(1)}%</td>
+          <td style="padding: 10px; text-align: center;">${data.avg_win > 0 ? (data.avg_win / Math.abs(data.avg_loss || 1)).toFixed(2) : '0.00'}</td>
+        </tr>
+      `;
+      document.getElementById('backtest-results').innerHTML = html;
     }
 
     function displayBacktestResults(summary) {
