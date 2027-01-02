@@ -4825,7 +4825,8 @@
           trendEl.style.color = '#facc15';
         }
 
-        // Display top 3 strategies
+        // Display top 3 strategies with premiums
+        const premiums = data.premiums || {};
         if (data.top_3 && data.top_3.length > 0) {
           const topHtml = data.top_3.map((strat, idx) => `
             <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-top: 3px solid ${getScoreColor(strat.score)};">
@@ -4837,6 +4838,8 @@
                 <div style="font-size: 20px; font-weight: 700; color: ${getScoreColor(strat.score)};">${strat.score}</div>
               </div>
               <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 8px;">${strat.description}</div>
+              <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 6px;"><strong>Risk:</strong> ${strat.risk}</div>
+              ${premiums.call_premium_atm ? `<div style="font-size: 10px; color: #60a5fa; margin-bottom: 6px;">💰 Premiums: CE ₹${premiums.call_premium_atm.toFixed(2)} | PE ₹${premiums.put_premium_atm.toFixed(2)}</div>` : ''}
               <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>Reason:</strong> ${strat.reasoning}</div>
               <div style="display: flex; gap: 8px; align-items: center;">
                 <span style="font-size: 11px; color: #94a3b8;">Action:</span>
