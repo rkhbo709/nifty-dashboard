@@ -952,6 +952,23 @@
           <p style="color: #94a3b8; font-size: 12px; margin-bottom: 15px;">Claude LLM scores all 15 strategies based on current market conditions (VIX, PCR, Breadth, Trend). Top 3 can be auto-fired when confidence > threshold.</p>
         </div>
 
+        <!-- Daily Trade Limit Status -->
+        <div class="card">
+          <h2>🎯 Daily Trade Status</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #60a5fa;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">Trades Fired Today</div>
+              <div style="font-size: 20px; font-weight: 600; color: #60a5fa;" id="daily-trades-count">0/3</div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 4px;" id="daily-trades-msg">Ready for trades</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid #fbbf24;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">Remaining Slots</div>
+              <div style="font-size: 20px; font-weight: 600; color: #fbbf24;" id="daily-trades-remaining">3</div>
+              <div style="font-size: 10px; color: #94a3b8; margin-top: 4px;">Max 3 per trading day</div>
+            </div>
+          </div>
+        </div>
+
         <!-- Market Conditions Summary -->
         <div class="card">
           <h2>📊 Current Market Conditions</h2>
@@ -4808,6 +4825,19 @@
           return;
         }
 
+        // Update daily trade status
+        const tradeStatus = data.daily_trade_status || {};
+        document.getElementById('daily-trades-count').textContent = `${tradeStatus.fired_today || 0}/${tradeStatus.max_per_day || 3}`;
+        document.getElementById('daily-trades-remaining').textContent = tradeStatus.remaining || 3;
+
+        if (tradeStatus.fired_today >= tradeStatus.max_per_day) {
+          document.getElementById('daily-trades-msg').textContent = '✅ Daily limit reached - no more trades allowed';
+          document.getElementById('daily-trades-msg').style.color = '#4ade80';
+        } else {
+          document.getElementById('daily-trades-msg').textContent = `${tradeStatus.remaining} slots available`;
+          document.getElementById('daily-trades-msg').style.color = '#cbd5e1';
+        }
+
         // Update market conditions display
         const conditions = data.market_conditions || {};
         document.getElementById('strat-spot').textContent = '₹' + (conditions.spot || '-');
@@ -4853,11 +4883,18 @@
         // Display all strategies in table with expandable details
         if (data.strategies && data.strategies.length > 0) {
           const premiums = data.premiums || {};
-          const tableHtml = data.strategies.map((strat, idx) => `
-            <tr style="border-bottom: 1px solid #334155; ${idx % 2 === 0 ? 'background: rgba(30, 41, 59, 0.5);' : ''} cursor: pointer;" onclick="toggleStrategyDetails('strat-${idx}')">
+          const tradeStatus = data.daily_trade_status || {};
+          const tableHtml = data.strategies.map((strat, idx) => {
+            const isRecommended = strat.is_recommended_today && tradeStatus.can_fire;
+            const isDisabled = !tradeStatus.can_fire || !strat.is_recommended_today;
+            const recommendedBg = isRecommended ? 'background: rgba(74, 222, 128, 0.15); border-left: 3px solid #4ade80;' : '';
+
+            return `
+            <tr style="border-bottom: 1px solid #334155; ${recommendedBg} ${idx % 2 === 0 && !isRecommended ? 'background: rgba(30, 41, 59, 0.5);' : ''} cursor: pointer;" onclick="toggleStrategyDetails('strat-${idx}')">
               <td style="padding: 10px; color: #cbd5e1; text-align: center;">${idx + 1}</td>
               <td style="padding: 10px; color: #60a5fa; font-weight: 600;">
                 <span id="expand-icon-${idx}">▶</span> ${strat.name}
+                ${isRecommended ? `<span style="margin-left: 8px; padding: 2px 6px; background: #4ade80; color: #000; border-radius: 3px; font-size: 9px; font-weight: 700;">🎯 RECOMMENDED ${strat.trade_slot}</span>` : ''}
               </td>
               <td style="padding: 10px; text-align: center;">
                 <span style="font-size: 14px; font-weight: 700; color: ${getScoreColor(strat.score)};">${strat.score}</span>
@@ -4871,7 +4908,11 @@
                 <span style="padding: 4px 8px; background: ${getActionBg(strat.action)}; color: ${getActionColor(strat.action)}; border-radius: 4px; font-size: 10px; font-weight: 600; white-space: nowrap;">${strat.action}</span>
               </td>
               <td style="padding: 10px; text-align: center;">
-                <button class="button" style="padding: 4px 8px; font-size: 10px; background: #ef4444;" onclick="event.stopPropagation(); enableStrategy('${strat.name}', '${strat.reasoning}', ${strat.score})">🔥 Fire</button>
+                <button class="button" style="padding: 4px 8px; font-size: 10px; background: ${isDisabled ? '#94a3b8' : '#ef4444'}; cursor: ${isDisabled ? 'not-allowed' : 'pointer'}; opacity: ${isDisabled ? 0.5 : 1};"
+                  onclick="event.stopPropagation(); enableStrategy('${strat.name}', '${strat.reasoning}', ${strat.score})"
+                  ${isDisabled ? 'disabled title="Daily limit reached or strategy not in top 3"' : ''}>
+                  ${isDisabled ? '⛔ Limit' : '🔥 Fire'}
+                </button>
               </td>
             </tr>
             <tr id="strat-${idx}" style="display: none; background: rgba(15, 23, 42, 0.8); border-bottom: 2px solid #334155;">
@@ -4901,7 +4942,8 @@
                 </div>
               </td>
             </tr>
-          `).join('');
+            `;
+          }).join('');
           document.getElementById('strategies-tbody').innerHTML = tableHtml;
         }
 
@@ -4952,7 +4994,7 @@
 
     async function enableStrategy(strategyName, reasoning, confidence) {
       try {
-        if (!confirm(`🔥 FIRE: ${strategyName}?\n\nReasoning: ${reasoning}\nConfidence: ${confidence}%`)) {
+        if (!confirm(`🔥 FIRE: ${strategyName}?\n\nReasoning: ${reasoning}\nConfidence: ${confidence}%\n\nMax 3 trades per day allowed`)) {
           return;
         }
 
@@ -4972,6 +5014,18 @@
         });
 
         const result = await response.json();
+
+        if (result.status === 'error') {
+          msg.textContent = `❌ ${result.message}`;
+          msg.style.color = '#f87171';
+
+          // Update trade status display
+          if (result.trade_status) {
+            document.getElementById('daily-trades-count').textContent = `${result.trade_status.fired_today}/${result.trade_status.max_per_day}`;
+            document.getElementById('daily-trades-remaining').textContent = result.trade_status.remaining;
+          }
+          return;
+        }
 
         if (result.status === 'success') {
           const order = result.order || {};
@@ -5005,9 +5059,14 @@
 
           alert(orderInfo);
 
-          // Update status
-          msg.textContent = `🔥 ${strategyName} FIRED | Data: ${result.data_source} | ${new Date().toLocaleTimeString()}`;
+          // Update status with trade count
+          const tradeStatus = result.trade_status || {};
+          msg.textContent = `🔥 ${strategyName} FIRED! (${tradeStatus.fired_today}/${tradeStatus.max_per_day} trades) | ${new Date().toLocaleTimeString()}`;
           msg.style.color = '#4ade80';
+
+          // Update trade count display
+          document.getElementById('daily-trades-count').textContent = `${tradeStatus.fired_today}/${tradeStatus.max_per_day}`;
+          document.getElementById('daily-trades-remaining').textContent = tradeStatus.remaining;
         } else {
           msg.textContent = '❌ ' + result.message;
           msg.style.color = '#f87171';

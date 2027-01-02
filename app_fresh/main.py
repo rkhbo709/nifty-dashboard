@@ -88,6 +88,50 @@ except Exception as e:
 # LLM caching (30 second TTL)
 llm_cache = {"result": None, "timestamp": 0, "ttl": 30}
 
+# Daily trade tracking (max 2-3 trades per day)
+daily_trades = {"count": 0, "date": None, "trades": []}
+MAX_TRADES_PER_DAY = 3  # Can change to 2 if needed
+
+def reset_daily_trades_if_needed():
+    """Reset daily trade count if new trading day"""
+    global daily_trades
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    if daily_trades["date"] != today:
+        print(f"🔄 Resetting daily trades for new day: {today}")
+        daily_trades = {"count": 0, "date": today, "trades": []}
+
+    return daily_trades
+
+def can_fire_strategy():
+    """Check if we can fire another strategy today"""
+    reset_daily_trades_if_needed()
+    return daily_trades["count"] < MAX_TRADES_PER_DAY
+
+def record_fired_strategy(strategy_name, score, margin):
+    """Record that a strategy was fired"""
+    reset_daily_trades_if_needed()
+    if daily_trades["count"] < MAX_TRADES_PER_DAY:
+        daily_trades["count"] += 1
+        daily_trades["trades"].append({
+            "strategy": strategy_name,
+            "score": score,
+            "margin": margin,
+            "timestamp": datetime.now().isoformat()
+        })
+    return daily_trades
+
+def get_daily_trade_status():
+    """Get remaining trades for today"""
+    reset_daily_trades_if_needed()
+    return {
+        "fired_today": daily_trades["count"],
+        "max_per_day": MAX_TRADES_PER_DAY,
+        "remaining": MAX_TRADES_PER_DAY - daily_trades["count"],
+        "can_fire": can_fire_strategy(),
+        "trades_fired": daily_trades["trades"]
+    }
+
 # Twilio WhatsApp Integration
 TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID')
 TWILIO_AUTH_TOKEN = os.getenv('TWILIO_AUTH_TOKEN')
@@ -4514,6 +4558,17 @@ Score 0-100 based on:
             reverse=True
         )
 
+        # Get daily trade status
+        trade_status = get_daily_trade_status()
+
+        # Mark which strategies can be fired today (top 3 by score)
+        for idx, strat in enumerate(sorted_strategies):
+            if idx < MAX_TRADES_PER_DAY and trade_status["can_fire"]:
+                strat["is_recommended_today"] = True
+                strat["trade_slot"] = idx + 1
+            else:
+                strat["is_recommended_today"] = False
+
         return {
             "status": "success",
             "market_conditions": {
@@ -4531,6 +4586,7 @@ Score 0-100 based on:
             },
             "strategies": sorted_strategies,
             "top_3": sorted_strategies[:3],
+            "daily_trade_status": trade_status,
             "llm_model": "claude-opus-5-5",
             "premium_data_source": premium_source,
             "timestamp": datetime.now().isoformat()
@@ -4787,9 +4843,19 @@ async def fire_strategies(request: Request):
         reasoning = body.get("reasoning", "User selected")
         confidence = body.get("confidence", 75)
 
+        # Check daily trade limit
+        trade_status = get_daily_trade_status()
+        if not can_fire_strategy():
+            return {
+                "status": "error",
+                "message": f"❌ Daily trade limit reached ({trade_status['fired_today']}/{trade_status['max_per_day']} trades)",
+                "trade_status": trade_status
+            }
+
         print(f"\n🔥 FIRING STRATEGY: {strategy_code}")
         print(f"   LLM Reasoning: {reasoning}")
         print(f"   Confidence: {confidence}%")
+        print(f"   Daily Trades: {trade_status['fired_today'] + 1}/{trade_status['max_per_day']}")
 
         # Fetch live option chain with REAL premiums
         option_data = fetch_live_option_chain()
@@ -4869,9 +4935,13 @@ async def fire_strategies(request: Request):
         print(f"\n✅ READY TO FIRE - CONFIRM TO EXECUTE")
         print(f"   Mode: PAPER TRADING\n")
 
+        # Record the fired strategy
+        record_fired_strategy(strategy_code, confidence, margin_req)
+        updated_status = get_daily_trade_status()
+
         return {
             "status": "success",
-            "message": f"✅ Strategy '{strategy_code}' FIRED with REAL premiums",
+            "message": f"✅ Strategy '{strategy_code}' FIRED with REAL premiums ({updated_status['fired_today']}/{updated_status['max_per_day']} trades)",
             "strategy": strategy_code,
             "reasoning": reasoning,
             "confidence": confidence,
@@ -4880,6 +4950,7 @@ async def fire_strategies(request: Request):
             "data_source": data_source,
             "margin_required": margin_req,
             "capital_at_risk": order_details.get('max_loss', margin_req),
+            "trade_status": updated_status,
             "order": order_details
         }
     except Exception as e:
