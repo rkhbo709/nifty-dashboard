@@ -4868,7 +4868,9 @@
                 <div style="font-size: 20px; font-weight: 700; color: ${getScoreColor(strat.score)};">${strat.score}</div>
               </div>
               <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 8px;">${strat.description}</div>
-              <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 6px;"><strong>Risk:</strong> ${strat.risk}</div>
+              <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 4px;"><strong>Risk:</strong> ${strat.risk}</div>
+              <div style="font-size: 10px; color: #60a5fa; margin-bottom: 6px;"><strong>Action:</strong> ${strat.premium_action || 'N/A'}</div>
+              ${strat.hedge ? `<div style="font-size: 10px; color: #fbbf24; margin-bottom: 6px;"><strong>Hedge:</strong> ${strat.hedge}</div>` : ''}
               ${premiums.call_premium_atm ? `<div style="font-size: 10px; color: #60a5fa; margin-bottom: 6px;">💰 Premiums: CE ₹${premiums.call_premium_atm.toFixed(2)} | PE ₹${premiums.put_premium_atm.toFixed(2)}</div>` : ''}
               <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>Reason:</strong> ${strat.reasoning}</div>
               <div style="display: flex; gap: 8px; align-items: center;">
@@ -4917,7 +4919,16 @@
             </tr>
             <tr id="strat-${idx}" style="display: none; background: rgba(15, 23, 42, 0.8); border-bottom: 2px solid #334155;">
               <td colspan="7" style="padding: 15px;">
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                  <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+                    <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>🎯 ACTION</strong></div>
+                    <div style="font-size: 12px; color: #60a5fa; margin-bottom: 4px; font-weight: 600;">${strat.premium_action || 'N/A'}</div>
+                    <div style="font-size: 10px; color: #94a3b8; margin-top: 4px;">Direction: ${strat.direction || 'Adaptive'}</div>
+                  </div>
+                  <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+                    <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>🛡️ HEDGE</strong></div>
+                    <div style="font-size: 11px; color: #fbbf24; line-height: 1.4;">${strat.hedge || 'No hedge (naked)'}</div>
+                  </div>
                   <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
                     <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>💰 PREMIUMS</strong></div>
                     ${premiums.call_premium_atm ? `<div style="font-size: 11px; color: #60a5fa; margin-bottom: 4px;">CE ATM: ₹${premiums.call_premium_atm.toFixed(2)}</div>` : ''}

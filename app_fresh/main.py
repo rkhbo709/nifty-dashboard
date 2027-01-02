@@ -4351,105 +4351,140 @@ def analyze_all_strategies():
                 "code": "vwap",
                 "description": "Volume-weighted average price mean reversion",
                 "best_for": "Range-bound markets, consolidation",
-                "risk": "Medium"
+                "risk": "Medium",
+                "premium_action": "BUY Calls/Puts",
+                "direction": "Neutral (mean reversion)"
             },
             {
                 "name": "VWAP Slope Strategy",
                 "code": "vwap_slope",
                 "description": "VWAP trend following with slope analysis",
                 "best_for": "Trending markets, momentum",
-                "risk": "Medium-High"
+                "risk": "Medium-High",
+                "premium_action": "BUY directional",
+                "direction": "Bullish or Bearish"
             },
             {
                 "name": "VWAP Credit Strategy",
                 "code": "vwap_credit",
                 "description": "Credit spreads using VWAP levels",
                 "best_for": "High IV, premium collection",
-                "risk": "Medium"
+                "risk": "Medium",
+                "premium_action": "SELL Put Spread (collect ₹)",
+                "direction": "Slightly Bullish"
             },
             {
                 "name": "ORB Strategy",
                 "code": "orb",
                 "description": "Open Range Breakout - trade first 15 minutes breakout",
                 "best_for": "High volatility open, trending days",
-                "risk": "High"
+                "risk": "High",
+                "premium_action": "BUY directional",
+                "direction": "Bullish or Bearish"
             },
             {
                 "name": "ORB Credit Strategy",
                 "code": "orb_credit",
                 "description": "Credit spreads on ORB levels",
                 "best_for": "Expected pullbacks after ORB",
-                "risk": "Medium"
+                "risk": "Medium",
+                "premium_action": "SELL Call Spread (collect ₹)",
+                "direction": "Slightly Bearish"
             },
             {
                 "name": "SMC Strategy",
                 "code": "smc",
                 "description": "Smart Money Concepts - order flow & supply/demand",
                 "best_for": "Strong directional moves",
-                "risk": "Medium-High"
+                "risk": "Medium-High",
+                "premium_action": "BUY directional",
+                "direction": "Strong Bull/Bear"
             },
             {
                 "name": "Straddle Strategy",
                 "code": "straddle",
                 "description": "Long straddle - buy ATM call + put",
                 "best_for": "High volatility expected, earnings",
-                "risk": "Medium"
+                "risk": "Medium",
+                "premium_action": "BUY Calls + Puts (pay ₹)",
+                "direction": "Neutral (any direction)"
             },
             {
                 "name": "Future Strategy",
                 "code": "future",
                 "description": "Index futures directional trading",
                 "best_for": "Trending markets, large moves",
-                "risk": "High"
+                "risk": "High",
+                "premium_action": "BUY/SELL Futures",
+                "direction": "Bullish or Bearish"
             },
             {
                 "name": "Stoxkart Credit Strategy",
                 "code": "stoxkart_credit",
                 "description": "Credit spreads via Stoxkart broker",
                 "best_for": "Premium decay, sideways markets",
-                "risk": "Medium"
+                "risk": "Medium",
+                "premium_action": "SELL Put Spread (collect ₹)",
+                "direction": "Slightly Bullish"
             },
             {
                 "name": "Claude AI Strategy",
                 "code": "claude",
                 "description": "AI-powered signal generation with LLM reasoning",
                 "best_for": "All conditions (adaptive)",
-                "risk": "Adaptive"
+                "risk": "Adaptive",
+                "premium_action": "BUY or SELL (adaptive)",
+                "direction": "Adaptive based on signals"
             },
             {
                 "name": "Iron Butterfly",
                 "code": "iron_butterfly",
                 "description": "Limited risk spread - sell ATM, buy wings",
                 "best_for": "Neutral markets, low IV",
-                "risk": "Low-Medium"
+                "risk": "Low-Medium",
+                "premium_action": "SELL Calls + Puts (collect ₹)",
+                "direction": "Neutral (both sides)",
+                "hedge": "BUY Call at ATM+200 & BUY Put at ATM-200 (limits max loss to ₹6,500)"
             },
             {
                 "name": "Bull Call Spread",
                 "code": "bull_call_spread",
                 "description": "Bullish vertical spread - buy call, sell higher call",
                 "best_for": "Moderately bullish, defined risk",
-                "risk": "Low-Medium"
+                "risk": "Low-Medium",
+                "premium_action": "BUY Call + SELL Call (net debit ₹)",
+                "direction": "Bullish",
+                "hedge": "SELL Call at ATM+100 (caps max profit, cuts max loss to ₹6,500)"
             },
             {
                 "name": "Naked Call",
                 "code": "naked_call",
                 "description": "Sell naked call - unlimited upside risk, collect premium",
                 "best_for": "Strong bearish conviction, low IV",
-                "risk": "High"
+                "risk": "High",
+                "premium_action": "SELL Call (collect ₹ premium)",
+                "direction": "Bearish (expects price down)",
+                "hedge": "BUY Call at ATM+200 (converts to call spread, reduces risk from ₹50,000 to ₹6,500)"
             },
             {
                 "name": "Naked Put",
                 "code": "naked_put",
                 "description": "Sell naked put - high downside risk, collect premium",
                 "best_for": "Strong bullish conviction, willing to own stock",
-                "risk": "High"
+                "risk": "High",
+                "premium_action": "SELL Put (collect ₹ premium)",
+                "direction": "Bullish (expects price up)",
+                "hedge": "BUY Put at ATM-200 (converts to put spread, reduces risk from ₹15,000 to ₹6,500)"
             },
             {
                 "name": "Sell Spreads",
                 "code": "sell_spreads",
                 "description": "Credit spreads - sell premium with defined max risk",
                 "best_for": "Premium decay in neutral/slightly directional",
-                "risk": "Medium"
+                "risk": "Medium",
+                "premium_action": "SELL Put Spread (collect ₹ premium)",
+                "direction": "Slightly Bullish",
+                "hedge": "BUY Put at ATM-200 (defines max loss to ₹6,500)"
             }
         ]
 
