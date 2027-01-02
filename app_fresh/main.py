@@ -4044,7 +4044,8 @@ def get_strategy_analysis():
             "pcr": 1.2
         })
 
-        # Format for table display
+        # Format for table display - ALL 12 strategies
+        top_strategy = strategy_scores[0]["strategy"] if strategy_scores else ""
         strategies_table = [
             {
                 "strategy": s["strategy"],
@@ -4053,10 +4054,10 @@ def get_strategy_analysis():
                 "greeks_match": "✅" if s["score"] > 100 else "⚠️",
                 "buying_pressure": 52,
                 "selling_pressure": 48,
-                "decision": "✅ SELECTED" if s["strategy"] == strategy_scores[0]["strategy"] else "❌",
-                "reasoning": f"Market: {s['condition']} | Score: {s['score']}/200"
+                "decision": f"🏆 RANK #{i+1}" if s["strategy"] == top_strategy else f"#{i+1}",
+                "reasoning": f"Score: {s['score']}/200 | {s['condition'].title()} market"
             }
-            for s in strategy_scores
+            for i, s in enumerate(strategy_scores)
         ]
 
         return {
