@@ -4629,6 +4629,7 @@ Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
         )
 
         response_text = next((block.text for block in message.content if hasattr(block, 'text')), "")
+        print(f"\n📝 LLM Response:\n{response_text}\n")
         strategy_scores = {}
 
         for line in response_text.strip().split('\n'):
@@ -4640,7 +4641,9 @@ Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
                         score = int(parts[1])
                         reasoning = parts[2]
                         action = parts[3]
+                        print(f"✅ Parsed: {strategy_name} = {score} | {action}")
 
+                        matched = False
                         for strat in intraday_strategies:
                             if strat["name"].upper() in strategy_name.upper() or strat["code"] in strategy_name.lower():
                                 strategy_scores[strat["code"]] = {
@@ -4658,14 +4661,24 @@ Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
                                     "action": action,
                                     "premium_action": "SELL Premium" if "naked" in strat["code"] else "Quick Entry/Exit"
                                 }
+                                matched = True
+                                print(f"  → Matched to: {strat['name']}")
                                 break
-                except (ValueError, IndexError):
+                        if not matched:
+                            print(f"  → NO MATCH for '{strategy_name}'")
+                except (ValueError, IndexError) as e:
+                    print(f"❌ Parse error on line: {line[:50]} - {e}")
                     continue
 
-        # Fill missing
+        # Fill missing strategies with default score 50
+        unscored = []
         for strat in intraday_strategies:
             if strat["code"] not in strategy_scores:
+                unscored.append(strat["name"])
                 strategy_scores[strat["code"]] = {**strat, "score": 50, "reasoning": "Standard setup", "action": "NEUTRAL"}
+
+        if unscored:
+            print(f"⚠️  Unscored strategies (default 50): {unscored}")
 
         sorted_strategies = sorted(strategy_scores.values(), key=lambda x: x["score"], reverse=True)
 
@@ -4698,31 +4711,42 @@ Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
 def auto_fire_top_intraday_strategy():
     """Auto-fire TOP 1 intraday strategy as GTT with fixed lot size=2, max 3 trades/day, only 1 active"""
     try:
+        print("\n🤖 AUTO-FIRE TOP STRATEGY - START")
         reset_daily_trades_if_needed()
 
         # Check: Only 1 active trade allowed
         active_count = len([t for t in daily_trades["trades"] if t.get("status") == "open"])
+        print(f"Active trades: {active_count}/1")
         if active_count >= 1:
+            msg = f"Already {active_count} active trade(s). Max 1 allowed. Close it first."
+            print(f"BLOCKED: {msg}")
             return {
                 "status": "ok",
-                "message": f"Already {active_count} active trade(s). Max 1 allowed. Close it first.",
+                "message": msg,
                 "fired": False
             }
 
         # Check: Max 3 trades per day
+        print(f"Daily trades: {daily_trades['count']}/{MAX_TRADES_PER_DAY}")
         if daily_trades["count"] >= MAX_TRADES_PER_DAY:
+            msg = f"Daily limit reached ({MAX_TRADES_PER_DAY} trades). Reset tomorrow."
+            print(f"BLOCKED: {msg}")
             return {
                 "status": "ok",
-                "message": f"Daily limit reached ({MAX_TRADES_PER_DAY} trades). Reset tomorrow.",
+                "message": msg,
                 "fired": False
             }
 
         # Analyze and get top strategy
+        print("📊 Analyzing intraday strategies...")
         analysis = analyze_intraday_strategies()
         if analysis["status"] != "success" or not analysis.get("strategies"):
-            return {"status": "error", "message": "No strategies available", "fired": False}
+            msg = "No strategies available"
+            print(f"ERROR: {msg}")
+            return {"status": "error", "message": msg, "fired": False}
 
         top_strategy = analysis["strategies"][0]  # TOP 1 ONLY
+        print(f"✅ Top strategy: {top_strategy['name']} (Score: {top_strategy['score']})")
 
         # Fixed lot size = 2
         LOT_SIZE = 2
@@ -4730,13 +4754,15 @@ def auto_fire_top_intraday_strategy():
         quantity = LOT_SIZE * NIFTY_LOT_SIZE  # 2 * 75 = 150 units
 
         # Extract entry, target, SL from strategy description
-        # Format: "Buy Call at ₹95 (breakout confirmed)"
         entry_price = _extract_price_from_text(top_strategy.get("entry", "0"))
         target_price = _extract_price_from_text(top_strategy.get("target", "0"))
         sl_price = _extract_price_from_text(top_strategy.get("stop_loss", "0"))
 
+        print(f"Entry: {entry_price}, Target: {target_price}, SL: {sl_price}")
         if not entry_price or not target_price or not sl_price:
-            return {"status": "error", "message": "Could not parse entry/target/SL prices", "fired": False}
+            msg = f"Could not parse prices - Entry:{entry_price}, Target:{target_price}, SL:{sl_price}"
+            print(f"ERROR: {msg}")
+            return {"status": "error", "message": msg, "fired": False}
 
         # Create GTT trade record
         trade_record = {
@@ -4759,10 +4785,12 @@ def auto_fire_top_intraday_strategy():
         # Record in daily trades
         daily_trades["trades"].append(trade_record)
         daily_trades["count"] += 1
+        print(f"✅ FIRED! Daily count: {daily_trades['count']}/{MAX_TRADES_PER_DAY}")
 
         # In live mode, would set GTT on Zerodha here
         # For now, just record it
 
+        print(f"🎯 Trade recorded - Entry:{entry_price}, Target:{target_price}, SL:{sl_price}, Lot:2")
         return {
             "status": "success",
             "fired": True,
@@ -4788,14 +4816,36 @@ def auto_fire_top_intraday_strategy():
         return {"status": "error", "message": str(e), "fired": False}
 
 def _extract_price_from_text(text):
-    """Extract price from text like 'Buy Call at ₹95 (breakout confirmed)'"""
+    """Extract price from text like 'Buy Call at ₹95' or 'SELL at ₹60' - extracts first price found"""
     import re
-    match = re.search(r'₹?([\d.]+)', str(text))
+    if not text:
+        return None
+
+    text_str = str(text).strip()
+    print(f"  Extracting price from: {text_str}")
+
+    # Look for ₹ followed by digits (with optional decimals)
+    match = re.search(r'₹\s*([\d.]+)', text_str)
     if match:
         try:
-            return float(match.group(1))
+            price = float(match.group(1))
+            print(f"    → Found: {price}")
+            return price
+        except Exception as e:
+            print(f"    → Parse error: {e}")
+            return None
+
+    # Fallback: look for any number
+    match2 = re.search(r'([\d.]+)', text_str)
+    if match2:
+        try:
+            price = float(match2.group(1))
+            print(f"    → Found (fallback): {price}")
+            return price
         except:
             return None
+
+    print(f"    → No price found")
     return None
 
 @app.post("/api/intraday/close-active-trade")
