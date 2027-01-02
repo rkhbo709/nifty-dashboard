@@ -1903,8 +1903,16 @@
 
         // Destroy existing chart if any
         if (window.niftyChart) {
-          window.niftyChart.destroy();
+          try {
+            window.niftyChart.destroy();
+          } catch (e) {
+            console.warn('Error destroying previous chart:', e);
+          }
+          window.niftyChart = null;
         }
+
+        // Small delay to ensure canvas is ready
+        await new Promise(r => setTimeout(r, 100));
 
         // Prepare data for line chart with close prices
         const labels = data.candles.map(c => c.t);
@@ -1912,7 +1920,14 @@
         const highData = data.candles.map(c => c.h);
         const lowData = data.candles.map(c => c.l);
 
-        window.niftyChart = new Chart(canvas, {
+        // Create new chart with explicit context
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          console.error('Cannot get canvas context');
+          return;
+        }
+
+        window.niftyChart = new Chart(ctx, {
           type: 'line',
           data: {
             labels: labels,
@@ -2064,7 +2079,12 @@
 
         // Destroy previous chart
         if (volumeProfileChart) {
-          volumeProfileChart.destroy();
+          try {
+            volumeProfileChart.destroy();
+          } catch (e) {
+            console.warn('Error destroying volume profile chart:', e);
+          }
+          volumeProfileChart = null;
         }
 
         // Sort by price for chart
@@ -2126,7 +2146,12 @@
 
         // Destroy previous chart
         if (pressureChart) {
-          pressureChart.destroy();
+          try {
+            pressureChart.destroy();
+          } catch (e) {
+            console.warn('Error destroying pressure chart:', e);
+          }
+          pressureChart = null;
         }
 
         pressureChart = new Chart(canvas, {
@@ -2192,7 +2217,12 @@
         if (!canvas) return;
 
         if (pcrGaugeChart) {
-          pcrGaugeChart.destroy();
+          try {
+            pcrGaugeChart.destroy();
+          } catch (e) {
+            console.warn('Error destroying PCR gauge chart:', e);
+          }
+          pcrGaugeChart = null;
         }
 
         // Gauge: 0-3 range, bullish if > 1.5, bearish if < 1.5
@@ -2260,7 +2290,12 @@
         if (!canvas) return;
 
         if (orderFlowTimelineChart) {
-          orderFlowTimelineChart.destroy();
+          try {
+            orderFlowTimelineChart.destroy();
+          } catch (e) {
+            console.warn('Error destroying order flow timeline chart:', e);
+          }
+          orderFlowTimelineChart = null;
         }
 
         orderFlowTimelineChart = new Chart(canvas, {
@@ -2365,7 +2400,12 @@
         if (!canvas) return;
 
         if (oiByStrikeChart) {
-          oiByStrikeChart.destroy();
+          try {
+            oiByStrikeChart.destroy();
+          } catch (e) {
+            console.warn('Error destroying OI by strike chart:', e);
+          }
+          oiByStrikeChart = null;
         }
 
         const labels = strikes.map(s => '₹' + s);
@@ -2431,7 +2471,12 @@
         if (!canvas) return;
 
         if (oiChangeChart) {
-          oiChangeChart.destroy();
+          try {
+            oiChangeChart.destroy();
+          } catch (e) {
+            console.warn('Error destroying OI change chart:', e);
+          }
+          oiChangeChart = null;
         }
 
         oiChangeChart = new Chart(canvas, {
