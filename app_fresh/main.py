@@ -4578,28 +4578,40 @@ def fetch_live_option_chain(instrument="NIFTY"):
         return None
 
 def build_strategy_order(strategy_code, option_data):
-    """Build detailed order with REAL premiums based on strategy"""
-    if not option_data or not option_data.get("option_data"):
-        print("⚠️ No live data, using mock premiums")
+    """Build detailed order with REAL or MOCK premiums based on strategy"""
+    if not option_data:
+        print("⚠️ No option data available")
         return None
 
-    spot = option_data["spot_price"]
-    atm = option_data["atm_strike"]
-    opts = option_data["option_data"]
+    spot = option_data.get("spot_price", 25300)
+    atm = option_data.get("atm_strike", 25300)
+    opts = option_data.get("option_data", {})
     LOT = 65
 
-    # Extract premiums from real data or fallback
-    get_ce = lambda s: opts.get(s, {}).get("ce_ltp", 100)
-    get_pe = lambda s: opts.get(s, {}).get("pe_ltp", 80)
+    # Extract premiums from real data or fallback to mock
+    get_ce = lambda s: opts.get(s, {}).get("ce_ltp", 100) if opts else 100
+    get_pe = lambda s: opts.get(s, {}).get("pe_ltp", 80) if opts else 80
+
+    if not opts:
+        print("⚠️ Using MOCK premiums (no live data available)")
+
+    # Calculate P&L metrics
+    ss_net_credit = get_pe(atm - 100) - get_pe(atm - 200)
 
     orders = {
         "sell_spreads": {
             "spot": spot, "atm": atm, "type": "SELL_PUT_SPREAD",
             "sell_strike": atm - 100, "buy_strike": atm - 200,
             "sell_premium": get_pe(atm - 100), "buy_premium": get_pe(atm - 200),
-            "net_credit": get_pe(atm - 100) - get_pe(atm - 200),
-            "max_profit": (get_pe(atm - 100) - get_pe(atm - 200)) * LOT,
-            "max_loss": 100 * LOT, "lot_size": LOT
+            "net_credit": ss_net_credit,
+            "entry_price": f"Sell at ₹{get_pe(atm - 100):.2f}",
+            "max_profit": ss_net_credit * LOT,
+            "max_loss": 100 * LOT,
+            "target_50pct": ss_net_credit * 0.5 * LOT,
+            "target_100pct": ss_net_credit * LOT,
+            "stop_loss": ss_net_credit * 1.5 * LOT,
+            "risk_reward_ratio": f"1:{(ss_net_credit / 100):.2f}",
+            "lot_size": LOT
         },
         "bull_call_spread": {
             "spot": spot, "atm": atm, "type": "BULL_CALL_SPREAD",
@@ -4723,13 +4735,13 @@ async def fire_strategies(request: Request):
                 "source": "fallback"
             }
 
-        # Build detailed order with real premiums
+        # Build detailed order with real or mock premiums
         order_details = build_strategy_order(strategy_code, option_data)
 
-        if not order_details:
+        if order_details is None:
             return {
                 "status": "error",
-                "message": f"Strategy '{strategy_code}' not recognized"
+                "message": f"Strategy '{strategy_code}' not recognized. Available: sell_spreads, bull_call_spread, naked_call, naked_put, straddle, iron_butterfly, vwap, orb, smc, future, claude"
             }
 
         # Print detailed order info
@@ -4741,12 +4753,29 @@ async def fire_strategies(request: Request):
         # Print strike-specific data
         if "sell_strike" in order_details:
             print(f"   Sell Strike: ₹{order_details['sell_strike']}")
-            print(f"   Sell Premium (REAL): ₹{order_details.get('sell_premium')}")
+            print(f"   Sell Premium (REAL): ₹{order_details.get('sell_premium'):.2f}")
         if "buy_strike" in order_details:
             print(f"   Buy Strike: ₹{order_details['buy_strike']}")
-            print(f"   Buy Premium (REAL): ₹{order_details.get('buy_premium')}")
+            print(f"   Buy Premium (REAL): ₹{order_details.get('buy_premium'):.2f}")
         if "net_credit" in order_details:
-            print(f"   Net Credit/Debit: ₹{order_details.get('net_credit', order_details.get('net_debit'))}")
+            print(f"   Net Credit/Debit: ₹{order_details.get('net_credit', order_details.get('net_debit')):.2f}")
+
+        # Print P&L and Risk Metrics
+        print(f"\n💰 PROFIT & LOSS TARGETS:")
+        if "target_50pct" in order_details:
+            print(f"   50% Target: ₹{order_details.get('target_50pct'):.0f}")
+        if "target_100pct" in order_details:
+            print(f"   100% Target (Max Profit): ₹{order_details.get('target_100pct'):.0f}")
+        if "max_profit" in order_details and isinstance(order_details.get('max_profit'), (int, float)):
+            print(f"   Max Profit: ₹{order_details.get('max_profit'):.0f}")
+
+        print(f"\n⚠️ RISK METRICS:")
+        if "max_loss" in order_details and isinstance(order_details.get('max_loss'), (int, float)):
+            print(f"   Max Loss: ₹{order_details.get('max_loss'):.0f}")
+        if "stop_loss" in order_details and isinstance(order_details.get('stop_loss'), (int, float)):
+            print(f"   Stop Loss Level: ₹{order_details.get('stop_loss'):.0f}")
+        if "risk_reward_ratio" in order_details:
+            print(f"   Risk/Reward Ratio: {order_details.get('risk_reward_ratio')}")
         if "max_profit" in order_details:
             print(f"   Max Profit: ₹{order_details.get('max_profit')}")
         if "max_loss" in order_details:
