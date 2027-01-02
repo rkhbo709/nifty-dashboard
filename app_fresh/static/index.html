@@ -776,6 +776,13 @@
 
       </div>
 
+      <!-- Logout Button (top right) -->
+      <div style="position: absolute; top: 15px; right: 15px;">
+        <button onclick="logout()" class="button" style="background: #ef4444; padding: 8px 16px; font-size: 12px;">
+          🚪 Logout
+        </button>
+      </div>
+
       <!-- Paper Trading Tab -->
       <div class="tab-content" data-tab-panel="paper-trades">
         <div class="card">
@@ -1759,8 +1766,55 @@
       }
     }
 
+    // Authentication & Logout
+    async function logout() {
+      if (!confirm('Logout and clear Zerodha token?')) return;
+      try {
+        await fetch('/api/zerodha/logout', { method: 'POST' });
+        alert('Logged out successfully!');
+        location.reload();
+      } catch (e) {
+        alert('Logout failed: ' + e.message);
+      }
+    }
+
+    async function checkAuthentication() {
+      try {
+        const res = await fetch('/api/zerodha/status');
+        const data = await res.json();
+        return data.authenticated;
+      } catch (e) {
+        console.error('Auth check failed:', e);
+        return false;
+      }
+    }
+
+    // Check auth on page load
+    async function initializeApp() {
+      const isAuthenticated = await checkAuthentication();
+      if (!isAuthenticated) {
+        // Redirect to login or show login screen
+        document.querySelector('.dashboard').style.display = 'none';
+        document.body.innerHTML = `
+          <div style="display: flex; align-items: center; justify-content: center; min-height: 100vh; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+            <div style="background: #1e293b; padding: 40px; border-radius: 12px; width: 100%; max-width: 400px;">
+              <h1 style="color: #e2e8f0; text-align: center; margin-bottom: 30px;">🚀 Nifty Trading Bot</h1>
+              <p style="color: #94a3b8; text-align: center; margin-bottom: 30px;">Connect with Zerodha to continue</p>
+              <button onclick="window.location.href='/api/zerodha/connect'" style="
+                width: 100%; padding: 14px; background: #3b82f6; color: white; border: none;
+                border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600;
+              ">
+                🔐 Login with Zerodha
+              </button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
     // Initialize mode on page load
     window.addEventListener('DOMContentLoaded', () => {
+      initializeApp();
       const savedMode = localStorage.getItem('trading-mode') || 'both';
       const modeRadio = document.querySelector(`input[name="trading-mode"][value="${savedMode}"]`);
       if (modeRadio) {

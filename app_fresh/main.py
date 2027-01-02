@@ -25,6 +25,49 @@ except ImportError:
 # Load environment variables
 load_dotenv()
 
+# Token persistence functions
+def save_token_to_env(access_token: str, user_id: str = None):
+    """Save Zerodha access token to .env file for persistence"""
+    try:
+        env_file = os.path.join(os.path.dirname(__file__), '.env')
+
+        # Read existing .env
+        env_content = {}
+        if os.path.exists(env_file):
+            with open(env_file, 'r') as f:
+                for line in f:
+                    if '=' in line and not line.startswith('#'):
+                        key, val = line.strip().split('=', 1)
+                        env_content[key] = val
+
+        # Update token
+        env_content['ZERODHA_ACCESS_TOKEN'] = access_token
+        if user_id:
+            env_content['ZERODHA_USER_ID'] = user_id
+
+        # Write back to .env
+        with open(env_file, 'w') as f:
+            for key, val in env_content.items():
+                f.write(f"{key}={val}\n")
+
+        print(f"✅ Token saved to .env")
+        return True
+    except Exception as e:
+        print(f"❌ Error saving token: {e}")
+        return False
+
+def load_token_from_env():
+    """Load saved Zerodha access token from .env"""
+    try:
+        token = os.getenv('ZERODHA_ACCESS_TOKEN')
+        if token:
+            print(f"✅ Token loaded from .env")
+            return token
+        return None
+    except Exception as e:
+        print(f"❌ Error loading token: {e}")
+        return None
+
 app = FastAPI()
 
 # Claude LLM client for strategy analysis
@@ -367,6 +410,39 @@ async def zerodha_callback(request_token: str = None):
         return RedirectResponse(url=f"/?connected=true&price={market_state['nifty_price']}", status_code=302)
     except Exception as e:
         return RedirectResponse(url=f"/?error={str(e)}", status_code=302)
+
+@app.get("/api/zerodha/status")
+async def zerodha_status():
+    """Check if already authenticated with Zerodha"""
+    global kite_client
+
+    if kite_client:
+        return {"authenticated": True, "message": "Already connected"}
+
+    # Try to load token from Firestore
+    token = load_access_token()
+    if token:
+        try:
+            from kiteconnect import KiteConnect
+            kite_client = KiteConnect(api_key=ZERODHA_API_KEY)
+            kite_client.set_access_token(token)
+            return {"authenticated": True, "message": "Token restored from Firestore"}
+        except Exception as e:
+            print(f"Error restoring token: {e}")
+
+    return {"authenticated": False, "message": "Not authenticated"}
+
+@app.post("/api/zerodha/logout")
+async def zerodha_logout():
+    """Logout and clear Zerodha token"""
+    global kite_client
+    try:
+        db = _get_firestore_client()
+        db.collection("zerodha_session").document("current").delete()
+        kite_client = None
+        return {"status": "logged_out", "message": "Token cleared"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
 
 @app.post("/api/zerodha/connect")
 async def connect_zerodha(request: Request):
