@@ -4432,9 +4432,10 @@ def analyze_all_strategies():
                 "code": "claude",
                 "description": "AI-powered signal generation with LLM reasoning",
                 "best_for": "All conditions (adaptive)",
-                "risk": "Adaptive",
-                "premium_action": "BUY or SELL (adaptive)",
-                "direction": "Adaptive based on signals"
+                "risk": "Medium",
+                "premium_action": "SELL Put Spread (collects ₹, adaptive sizing)",
+                "direction": "Slightly Bullish (consensus from market data)",
+                "hedge": "BUY Put at ATM-200 (defines max loss to ₹6,500)"
             },
             {
                 "name": "Iron Butterfly",

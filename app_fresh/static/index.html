@@ -4925,9 +4925,20 @@
                     <div style="font-size: 12px; color: #60a5fa; margin-bottom: 4px; font-weight: 600;">${strat.premium_action || 'N/A'}</div>
                     <div style="font-size: 10px; color: #94a3b8; margin-top: 4px;">Direction: ${strat.direction || 'Adaptive'}</div>
                   </div>
-                  <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
-                    <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>🛡️ HEDGE</strong></div>
-                    <div style="font-size: 11px; color: #fbbf24; line-height: 1.4;">${strat.hedge || 'No hedge (naked)'}</div>
+                  <div style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 3px solid ${strat.hedge ? '#4ade80' : '#ef4444'};">
+                    <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>🛡️ SPREAD STRUCTURE</strong></div>
+                    ${strat.hedge ? `
+                      <div style="font-size: 10px; color: #fbbf24; line-height: 1.6; background: rgba(251,191,36,0.1); padding: 8px; border-radius: 4px;">
+                        ${strat.hedge}
+                      </div>
+                    ` : `
+                      <div style="font-size: 10px; color: #ef4444; line-height: 1.4;">
+                        ⚠️ NAKED POSITION<br/>
+                        No hedge = High Risk<br/>
+                        To reduce risk, add:<br/>
+                        BUY protective option
+                      </div>
+                    `}
                   </div>
                   <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
                     <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>💰 PREMIUMS</strong></div>
