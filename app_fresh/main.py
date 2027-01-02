@@ -1140,10 +1140,24 @@ def get_order_flow_profile():
         }
 
 @app.get("/api/market-overview/market-footprint")
-def get_market_footprint():
-    """Get detailed market footprint with order flow imprints, bid/ask ladder, and volume heatmap"""
+def get_market_footprint(strike: str = "ATM", option_type: str = "CE"):
+    """Get detailed market footprint for selected option contract"""
     try:
         spot = get_live_nifty_price()
+
+        # Calculate actual strike price
+        if strike == "ATM":
+            actual_strike = round(spot / 100) * 100  # Round to nearest 100
+        elif strike.startswith("+"):
+            offset = int(strike[1:])
+            actual_strike = round(spot / 100) * 100 + offset
+        elif strike.startswith("-"):
+            offset = int(strike[1:])
+            actual_strike = round(spot / 100) * 100 - offset
+        else:
+            actual_strike = int(strike)
+
+        contract_symbol = f"NIFTY {actual_strike}{option_type}"
 
         # Generate realistic order book snapshot (21 entries each)
         bid_ladder = []

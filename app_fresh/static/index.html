@@ -626,14 +626,25 @@
 
         <!-- Market Footprint & Order Flow Analysis -->
         <div class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-            <h2 style="margin: 0;">📊 Market Footprint & Order Flow Analysis</h2>
-            <div style="display: flex; gap: 8px; align-items: center;">
-              <label style="font-size: 12px; color: #94a3b8;">Show:</label>
-              <select id="footprint-data-source" style="padding: 6px 10px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; cursor: pointer; font-size: 12px;">
-                <option value="nifty">NIFTY 50 Index</option>
-                <option value="atm">ATM Option Strike</option>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+            <h2 style="margin: 0;">📊 Order Flow for Selected Contract</h2>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <label style="font-size: 12px; color: #94a3b8;">Strike:</label>
+              <select id="contract-strike" style="padding: 6px 10px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                <option value="ATM">ATM (Current)</option>
+                <option value="-100">-100</option>
+                <option value="-200">-200</option>
+                <option value="+100">+100</option>
+                <option value="+200">+200</option>
               </select>
+
+              <label style="font-size: 12px; color: #94a3b8;">Type:</label>
+              <select id="contract-type" style="padding: 6px 10px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                <option value="CE">Call (CE)</option>
+                <option value="PE">Put (PE)</option>
+              </select>
+
+              <button class="button" onclick="loadMarketFootprint()" style="padding: 6px 12px; font-size: 12px;">🔄 Load</button>
             </div>
           </div>
 
@@ -709,12 +720,15 @@
               </div>
             </div>
 
-            <!-- Data Source Info -->
+            <!-- Contract Info -->
             <div style="padding: 12px; background: rgba(167, 139, 250, 0.1); border-radius: 6px; border-left: 3px solid #a78bfa; margin-bottom: 12px;">
               <div style="font-size: 11px; color: #cbd5e1; line-height: 1.6;">
-                <b style="color: #a78bfa;">📍 Data Source:</b>
+                <b style="color: #a78bfa;">📋 Selected Contract:</b>
                 <div style="margin-top: 6px;">
-                  <span id="footprint-data-info">Showing: NIFTY 50 Index order flow at spot price level</span>
+                  <span id="contract-info" style="color: #60a5fa; font-weight: 600;">Loading contract...</span>
+                </div>
+                <div style="margin-top: 6px; font-size: 10px; color: #94a3b8;">
+                  Showing BID/ASK depth and footprint for this contract
                 </div>
               </div>
             </div>
@@ -2542,18 +2556,20 @@
 
     async function loadMarketFootprint() {
       try {
-        const dataSource = document.getElementById('footprint-data-source')?.value || 'nifty';
+        const strike = document.getElementById('contract-strike')?.value || 'ATM';
+        const optionType = document.getElementById('contract-type')?.value || 'CE';
 
-        // Update info box
-        const infoEl = document.getElementById('footprint-data-info');
-        if (dataSource === 'nifty') {
-          infoEl.textContent = 'Showing: NIFTY 50 Index order flow at spot price level (real-time bid/ask depth)';
-        } else {
-          infoEl.textContent = 'Showing: ATM Option Strike order flow (Put-Call ratio based sentiment)';
-        }
+        // Update contract info
+        const contractInfo = document.getElementById('contract-info');
+        contractInfo.textContent = `Loading ${strike} ${optionType}...`;
 
-        const res = await fetch('/api/market-overview/market-footprint');
+        const res = await fetch(`/api/market-overview/market-footprint?strike=${strike}&option_type=${optionType}`);
         const data = await res.json();
+
+        // Update selected contract display
+        if (data.contract_symbol) {
+          contractInfo.textContent = `📊 ${data.contract_symbol} | LTP: ₹${data.ltp || '-'} | PCR: ${data.pcr || '-'}`;
+        }
 
         if (data.error) {
           console.error('Market footprint error:', data.error);
