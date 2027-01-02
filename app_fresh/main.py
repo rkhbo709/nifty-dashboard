@@ -278,6 +278,28 @@ def calculate_greeks(spot, strike, ttm, rate, sigma, option_type="CE"):
     except:
         return {"delta": 0, "gamma": 0, "theta": 0, "vega": 0, "iv": 0}
 
+def calculate_rsi(closes, period=14):
+    """Calculate RSI (Relative Strength Index) from closing prices"""
+    if len(closes) < period + 1:
+        return 50  # neutral if not enough data
+
+    try:
+        deltas = [closes[i] - closes[i-1] for i in range(1, len(closes))]
+        gains = [d if d > 0 else 0 for d in deltas]
+        losses = [-d if d < 0 else 0 for d in deltas]
+
+        avg_gain = sum(gains[-period:]) / period
+        avg_loss = sum(losses[-period:]) / period
+
+        if avg_loss == 0:
+            return 100 if avg_gain > 0 else 50
+
+        rs = avg_gain / avg_loss
+        rsi = 100 - (100 / (1 + rs))
+        return round(rsi, 2)
+    except:
+        return 50
+
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
@@ -4362,6 +4384,42 @@ def analyze_intraday_strategies():
             buy_pressure = 52
             sell_pressure = 48
 
+        # Get volume trend and RSI
+        try:
+            sentiment_data = analyze_market_sentiment()
+            volume_trend = sentiment_data.get("factors", {}).get("volume_trend", "normal")
+        except:
+            volume_trend = "normal"
+
+        # Calculate RSI from recent data
+        try:
+            if kite_client:
+                from datetime import datetime, timedelta, time as dtime
+                import pytz
+                ist = pytz.timezone("Asia/Kolkata")
+                now_aware = datetime.now(ist)
+                now = now_aware.replace(tzinfo=None)
+                today = now.date()
+                market_open = datetime.combine(today, dtime(9, 15))
+                minute_data = kite_client.historical_data(NIFTY_TOKEN, market_open, now, "5minute")
+                if minute_data and len(minute_data) > 5:
+                    closes = [c["close"] for c in minute_data[-20:]]
+                    rsi = calculate_rsi(closes)
+                else:
+                    rsi = 50
+            else:
+                rsi = 50
+        except:
+            rsi = 50
+
+        # RSI interpretation
+        if rsi > 70:
+            rsi_signal = "overbought (consider short strategies)"
+        elif rsi < 30:
+            rsi_signal = "oversold (consider long strategies)"
+        else:
+            rsi_signal = "neutral"
+
         # Get premiums
         opts = option_data.get("option_data", {}) if option_data else {}
         atm = option_data.get("atm_strike", round(spot / 100) * 100) if option_data else round(spot / 100) * 100
@@ -4528,6 +4586,8 @@ MARKET CONDITIONS (LIVE):
 - Price Position: {f'NEAR SUPPORT' if spot < pivot else f'NEAR RESISTANCE' if spot > pivot else 'AT PIVOT'}
 - ATM Call Premium: ₹{ce_atm:.0f} | ATM Put Premium: ₹{pe_atm:.0f}
 - Order Flow: BUY pressure {buy_pressure}% | SELL pressure {sell_pressure}% (guide breakout direction)
+- Volume Trend: {volume_trend} (high volume = strong move confirmation, low volume = weak/unreliable)
+- Momentum (RSI): {rsi:.0f} ({rsi_signal})
 - Market Breadth: {int(breadth*100)}% (60%+ = strong trend, <40% = weak/consolidation)
 - PCR Ratio: {pcr:.2f} (>1.2=bullish, <0.8=bearish)
 - VIX: {vix:.1f} (Low<12=high decay, Medium=normal, High>18=high volatility)
@@ -4550,6 +4610,8 @@ For EACH, provide:
 
 Score high if:
 - Order Flow favors direction (high BUY % for calls, high SELL % for puts)
+- Volume Trend confirms move (high volume = stronger breakout, low volume = weak)
+- RSI signals opportunity (overbought >70 = short, oversold <30 = long, neutral = flexible)
 - Price near key Support/Resistance (breakout/bounce plays have better odds)
 - VIX/IV favors the strategy (high IV=sell premium, low IV=buy movement)
 - Greek advantage works (theta decay, delta direction, vega move)
