@@ -4865,9 +4865,9 @@ def auto_fire_top_intraday_strategy():
                 "fired": False
             }
 
-        # Analyze and get top strategy
+        # Analyze and get top strategy (use hardcoded for now)
         print("📊 Analyzing intraday strategies...")
-        analysis = analyze_intraday_strategies()
+        analysis = analyze_intraday_strategies_phase1_simple()
         if analysis["status"] != "success" or not analysis.get("strategies"):
             msg = "No strategies available"
             print(f"ERROR: {msg}")
