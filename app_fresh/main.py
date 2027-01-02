@@ -4774,32 +4774,12 @@ Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
                         matched = False
                         for strat in intraday_strategies:
                             if strat["name"].upper() in strategy_name.upper() or strat["code"] in strategy_name.lower():
-                                # Calculate dynamic entry/target/SL based on strategy type
-                                code = strat["code"].lower()
-                                is_call = "call" in code
-                                is_sell = "sell" in code
-                                premium = ce_atm if is_call else pe_atm
-
-                                if is_sell:
-                                    # Sell premium: entry = collect, target = 50% decay, SL = -25% loss
-                                    entry_val = round(premium, 2)
-                                    target_val = round(premium * 0.5, 2)
-                                    sl_val = round(premium * 1.25, 2)
-                                else:
-                                    # Buy: entry = premium, target = 50% profit, SL = -25% loss
-                                    entry_val = round(premium, 2)
-                                    target_val = round(premium * 1.5, 2)
-                                    sl_val = round(premium * 0.75, 2)
-
                                 strategy_scores[strat["code"]] = {
                                     "name": strat["name"],
                                     "description": strat["description"],
-                                    "entry": f"₹{entry_val}",
-                                    "target": f"₹{target_val}",
-                                    "stop_loss": f"₹{sl_val}",
-                                    "entry_price": entry_val,
-                                    "target_price": target_val,
-                                    "stop_loss_price": sl_val,
+                                    "entry": strat["entry"],
+                                    "target": strat["target"],
+                                    "stop_loss": strat["stop_loss"],
                                     "max_hold": strat["max_hold"],
                                     "win_rate": strat["win_rate"],
                                     "best_for": strat["best_for"],
@@ -4807,10 +4787,10 @@ Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
                                     "score": score,
                                     "reasoning": reasoning,
                                     "action": action,
-                                    "premium_action": "SELL Premium" if is_sell else "BUY Call/Put"
+                                    "premium_action": "SELL Premium" if "naked" in strat["code"] else "Quick Entry/Exit"
                                 }
                                 matched = True
-                                print(f"  → Matched to: {strat['name']} | Entry:{entry_val}, Target:{target_val}, SL:{sl_val}")
+                                print(f"  → Matched to: {strat['name']}")
                                 break
                         if not matched:
                             print(f"  → NO MATCH for '{strategy_name}'")
@@ -4823,33 +4803,7 @@ Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
         for strat in intraday_strategies:
             if strat["code"] not in strategy_scores:
                 unscored.append(strat["name"])
-                # Calculate dynamic entry/target/SL for unscored strategies too
-                code = strat["code"].lower()
-                is_call = "call" in code
-                is_sell = "sell" in code
-                premium = ce_atm if is_call else pe_atm
-
-                if is_sell:
-                    entry_val = round(premium, 2)
-                    target_val = round(premium * 0.5, 2)
-                    sl_val = round(premium * 1.25, 2)
-                else:
-                    entry_val = round(premium, 2)
-                    target_val = round(premium * 1.5, 2)
-                    sl_val = round(premium * 0.75, 2)
-
-                strategy_scores[strat["code"]] = {
-                    **strat,
-                    "score": 50,
-                    "reasoning": f"Default setup - {strat['best_for']}",
-                    "action": "NEUTRAL",
-                    "entry": f"₹{entry_val}",
-                    "target": f"₹{target_val}",
-                    "stop_loss": f"₹{sl_val}",
-                    "entry_price": entry_val,
-                    "target_price": target_val,
-                    "stop_loss_price": sl_val,
-                }
+                strategy_scores[strat["code"]] = {**strat, "score": 50, "reasoning": "Standard setup", "action": "NEUTRAL"}
 
         if unscored:
             print(f"⚠️  Unscored strategies (default 50): {unscored}")
