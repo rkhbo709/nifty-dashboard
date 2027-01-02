@@ -1118,7 +1118,7 @@
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
             <div>
               <h2 style="margin: 0; color: #4ade80;">🚀 Auto-Fire Dashboard</h2>
-              <p style="font-size: 12px; color: #94a3b8; margin: 5px 0 0 0;">Real-time trades • Auto-fires every 2 min • Auto-refresh every 5 sec</p>
+              <p style="font-size: 12px; color: #94a3b8; margin: 5px 0 0 0;">Real-time trades • LLM scans every 5 min • Dashboard refreshes every 5 sec</p>
             </div>
             <div style="display: flex; gap: 8px;">
               <button id="autofire-toggle-btn" class="button" onclick="toggleAutoFire()" style="background: #ef4444; color: #fff; padding: 8px 16px; font-size: 12px; font-weight: 600;">⏸️ Start Auto-Fire</button>
@@ -5991,19 +5991,20 @@
         btn.textContent = '⏹️ Stop Auto-Fire';
         btn.style.background = '#4ade80';
         btn.style.color = '#000';
-        console.log('✅ Auto-fire ENABLED - fires every 2 minutes');
+        console.log('✅ Auto-fire ENABLED - LLM scans every 5 minutes');
 
         // Fire immediately on enable
         console.log('🚀 First auto-fire...');
         await triggerAutoFire();
 
-        // Then fire every 2 minutes (120 seconds)
+        // Then scan every 5 minutes (300 seconds)
+        // LLM analyzes market conditions once every 5 minutes (not frequently)
         autoFireInterval = setInterval(() => {
           if (autoFireEnabled) {
-            console.log('🚀 Auto-firing top strategy...');
+            console.log('🚀 Auto-fire: Scanning with LLM (5 min interval)...');
             triggerAutoFire();
           }
-        }, 120000); // 2 minutes
+        }, 300000); // 5 minutes
       } else {
         // Disable auto-fire
         autoFireEnabled = false;
