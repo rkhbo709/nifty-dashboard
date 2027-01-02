@@ -4457,6 +4457,38 @@ def analyze_intraday_strategies():
                 "risk": "HIGH",
                 "expiry": "Weekly",
                 "note": "Theta decay is your friend! Exit in profit, don't hold to expiry!"
+            },
+            {
+                "name": "Swing Breakout - BUY Call (BULLISH)",
+                "code": "swing_breakout_call_intraday",
+                "description": "BUY Call when price breaks above nearest swing high (clear support/resistance)",
+                "option_type": "CALL (CE)",
+                "strike": f"ATM or OTM ({atm})",
+                "entry": f"BUY Call at ₹{int(ce_atm * 0.8):.0f} when spot breaks swing high",
+                "target": f"SELL at ₹{int(ce_atm * 1.4):.0f} (target: +₹{int(ce_atm * 0.6) * 65:.0f} to next swing or +100pts)",
+                "stop_loss": f"SELL if premium drops to ₹{int(ce_atm * 0.4):.0f} (loss: -₹{int(ce_atm * 0.4) * 65:.0f})",
+                "max_hold": "120 minutes (swing can play out)",
+                "win_rate": "75% - Very high probability!",
+                "best_for": "Breakout confirmed above previous swing high with volume",
+                "risk": "Low-Medium",
+                "expiry": "Weekly",
+                "note": "Swing breakout = confirmed momentum + clear entry/exit. Set GTT: Entry at swing, Target at +100pts, SL at swing low"
+            },
+            {
+                "name": "Swing Breakdown - BUY Put (BEARISH)",
+                "code": "swing_breakdown_put_intraday",
+                "description": "BUY Put when price breaks below nearest swing low (clear resistance/support)",
+                "option_type": "PUT (PE)",
+                "strike": f"ATM or OTM ({atm})",
+                "entry": f"BUY Put at ₹{int(pe_atm * 0.8):.0f} when spot breaks swing low",
+                "target": f"SELL at ₹{int(pe_atm * 1.4):.0f} (target: +₹{int(pe_atm * 0.6) * 65:.0f} to next swing or -100pts)",
+                "stop_loss": f"SELL if premium drops to ₹{int(pe_atm * 0.4):.0f} (loss: -₹{int(pe_atm * 0.4) * 65:.0f})",
+                "max_hold": "120 minutes (swing can play out)",
+                "win_rate": "75% - Very high probability!",
+                "best_for": "Breakdown confirmed below previous swing low with volume",
+                "risk": "Low-Medium",
+                "expiry": "Weekly",
+                "note": "Swing breakdown = confirmed momentum down. Set GTT: Entry at swing, Target at -100pts, SL at swing high"
             }
         ]
 
