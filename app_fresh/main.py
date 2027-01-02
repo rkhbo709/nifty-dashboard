@@ -4608,6 +4608,14 @@ def build_strategy_order(strategy_code, option_data):
             "net_debit": get_ce(atm) - get_ce(atm + 100),
             "max_profit": 100 * LOT, "max_loss": (get_ce(atm) - get_ce(atm + 100)) * LOT, "lot_size": LOT
         },
+        "bull_put_spread": {
+            "spot": spot, "atm": atm, "type": "BULL_PUT_SPREAD",
+            "sell_strike": atm - 100, "buy_strike": atm - 200,
+            "sell_premium": get_pe(atm - 100), "buy_premium": get_pe(atm - 200),
+            "net_credit": get_pe(atm - 100) - get_pe(atm - 200),
+            "max_profit": (get_pe(atm - 100) - get_pe(atm - 200)) * LOT,
+            "max_loss": 100 * LOT, "lot_size": LOT
+        },
         "naked_call": {
             "spot": spot, "atm": atm, "type": "NAKED_CALL",
             "sell_strike": atm + 100, "sell_premium": get_ce(atm + 100),
@@ -4625,6 +4633,66 @@ def build_strategy_order(strategy_code, option_data):
             "total_cost": (get_ce(atm) + get_pe(atm)) * LOT,
             "breakeven_up": atm + (get_ce(atm) + get_pe(atm)),
             "breakeven_down": atm - (get_ce(atm) + get_pe(atm)), "lot_size": LOT
+        },
+        "iron_butterfly": {
+            "spot": spot, "atm": atm, "type": "IRON_BUTTERFLY",
+            "sell_call_strike": atm + 100, "buy_call_strike": atm + 200,
+            "sell_put_strike": atm - 100, "buy_put_strike": atm - 200,
+            "sell_call_premium": get_ce(atm + 100), "buy_call_premium": get_ce(atm + 200),
+            "sell_put_premium": get_pe(atm - 100), "buy_put_premium": get_pe(atm - 200),
+            "net_credit": (get_ce(atm + 100) - get_ce(atm + 200)) + (get_pe(atm - 100) - get_pe(atm - 200)),
+            "max_profit": ((get_ce(atm + 100) - get_ce(atm + 200)) + (get_pe(atm - 100) - get_pe(atm - 200))) * LOT,
+            "max_loss": 100 * LOT, "lot_size": LOT
+        },
+        "vwap": {
+            "spot": spot, "atm": atm, "type": "VWAP_MEAN_REVERSION",
+            "call_strike": atm, "put_strike": atm,
+            "call_premium": get_ce(atm), "put_premium": get_pe(atm),
+            "max_profit": "Variable", "max_loss": "Variable", "lot_size": LOT
+        },
+        "vwap_slope": {
+            "spot": spot, "atm": atm, "type": "VWAP_SLOPE",
+            "call_strike": atm + 100, "put_strike": atm - 100,
+            "call_premium": get_ce(atm + 100), "put_premium": get_pe(atm - 100),
+            "max_profit": "Trending", "max_loss": "Variable", "lot_size": LOT
+        },
+        "vwap_credit": {
+            "spot": spot, "atm": atm, "type": "VWAP_CREDIT_SPREAD",
+            "sell_strike": atm - 100, "buy_strike": atm - 200,
+            "sell_premium": get_pe(atm - 100), "buy_premium": get_pe(atm - 200),
+            "net_credit": get_pe(atm - 100) - get_pe(atm - 200),
+            "max_profit": (get_pe(atm - 100) - get_pe(atm - 200)) * LOT, "max_loss": 100 * LOT, "lot_size": LOT
+        },
+        "orb": {
+            "spot": spot, "atm": atm, "type": "OPEN_RANGE_BREAKOUT",
+            "call_strike": atm + 100, "put_strike": atm - 100,
+            "max_profit": "Breakout Based", "max_loss": "Variable", "lot_size": LOT
+        },
+        "orb_credit": {
+            "spot": spot, "atm": atm, "type": "ORB_CREDIT_SPREAD",
+            "sell_strike": atm + 100, "buy_strike": atm + 200,
+            "sell_premium": get_ce(atm + 100), "buy_premium": get_ce(atm + 200),
+            "net_credit": get_ce(atm + 100) - get_ce(atm + 200),
+            "max_profit": (get_ce(atm + 100) - get_ce(atm + 200)) * LOT, "max_loss": 100 * LOT, "lot_size": LOT
+        },
+        "smc": {
+            "spot": spot, "atm": atm, "type": "SMART_MONEY_CONCEPTS",
+            "direction": "Order Flow Based", "max_profit": "Variable", "max_loss": "Variable", "lot_size": LOT
+        },
+        "future": {
+            "spot": spot, "atm": atm, "type": "FUTURES_DIRECTIONAL",
+            "contract": "NIFTY50", "direction": "Trend Based", "max_profit": "Unlimited", "max_loss": "Limited", "lot_size": 1
+        },
+        "stoxkart_credit": {
+            "spot": spot, "atm": atm, "type": "STOXKART_CREDIT_SPREAD",
+            "sell_strike": atm - 100, "buy_strike": atm - 200,
+            "sell_premium": get_pe(atm - 100), "buy_premium": get_pe(atm - 200),
+            "net_credit": get_pe(atm - 100) - get_pe(atm - 200),
+            "max_profit": (get_pe(atm - 100) - get_pe(atm - 200)) * LOT, "max_loss": 100 * LOT, "lot_size": LOT
+        },
+        "claude": {
+            "spot": spot, "atm": atm, "type": "CLAUDE_AI_SIGNAL",
+            "direction": "LLM Based", "max_profit": "Adaptive", "max_loss": "Adaptive", "lot_size": LOT
         }
     }
     return orders.get(strategy_code)
