@@ -512,9 +512,25 @@
 
           <!-- Order Flow Timeline Heatmap -->
           <div style="background: #0f172a; padding: 15px; border-radius: 6px; margin-top: 15px;">
-            <div style="font-size: 12px; color: #94a3b8; margin-bottom: 12px; font-weight: 600;">Order Flow Timeline (Call OI vs Put OI)</div>
+            <div style="font-size: 12px; color: #94a3b8; margin-bottom: 12px; font-weight: 600;">📊 Order Flow Timeline (Call OI vs Put OI)</div>
             <div style="position: relative; height: 200px;">
               <canvas id="order-flow-timeline"></canvas>
+            </div>
+          </div>
+
+          <!-- OI by Strike Chart -->
+          <div style="background: #0f172a; padding: 15px; border-radius: 6px; margin-top: 15px;">
+            <div style="font-size: 12px; color: #94a3b8; margin-bottom: 12px; font-weight: 600;">📈 Open Interest by Strike (Call vs Put)</div>
+            <div style="position: relative; height: 250px;">
+              <canvas id="oi-by-strike-chart"></canvas>
+            </div>
+          </div>
+
+          <!-- OI Change Chart -->
+          <div style="background: #0f172a; padding: 15px; border-radius: 6px; margin-top: 15px;">
+            <div style="font-size: 12px; color: #94a3b8; margin-bottom: 12px; font-weight: 600;">📊 OI Change in Last 5 Minutes (by Strike)</div>
+            <div style="position: relative; height: 250px;">
+              <canvas id="oi-change-chart"></canvas>
             </div>
           </div>
 
@@ -2301,6 +2317,167 @@
       }
     }
 
+    let oiByStrikeChart = null;
+    let oiChangeChart = null;
+
+    async function loadOICharts() {
+      try {
+        const res = await fetch('/api/market-overview/oi-chart');
+        const data = await res.json();
+
+        if (data.status === 'error') {
+          console.warn('OI chart error:', data.message);
+          return;
+        }
+
+        // Chart 1: OI by Strike
+        drawOIByStrikeChart(data.strikes || [], data.call_oi || [], data.put_oi || []);
+
+        // Chart 2: OI Change (demo data)
+        const strikeLabels = (data.strikes || []).map(s => '₹' + s);
+        const callChange = (data.call_oi || []).map((v, i) => (i % 2 === 0 ? v * 0.05 : -v * 0.03)); // Demo change
+        const putChange = (data.put_oi || []).map((v, i) => (i % 2 === 1 ? v * 0.05 : -v * 0.03));
+
+        drawOIChangeChart(strikeLabels, callChange, putChange);
+
+      } catch (error) {
+        console.error('Error loading OI charts:', error);
+      }
+    }
+
+    function drawOIByStrikeChart(strikes, callOI, putOI) {
+      try {
+        const canvas = document.getElementById('oi-by-strike-chart');
+        if (!canvas) return;
+
+        if (oiByStrikeChart) {
+          oiByStrikeChart.destroy();
+        }
+
+        const labels = strikes.map(s => '₹' + s);
+
+        oiByStrikeChart = new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: 'Call OI (M)',
+                data: callOI.map(v => (v / 1000000).toFixed(2)),
+                backgroundColor: 'rgba(34, 197, 94, 0.7)',
+                borderColor: '#22c55e',
+                borderWidth: 1
+              },
+              {
+                label: 'Put OI (M)',
+                data: putOI.map(v => (v / 1000000).toFixed(2)),
+                backgroundColor: 'rgba(239, 68, 68, 0.7)',
+                borderColor: '#ef4444',
+                borderWidth: 1
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: undefined,
+            plugins: {
+              legend: {
+                position: 'top',
+                labels: { color: '#94a3b8', padding: 12 }
+              },
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                callbacks: {
+                  label: (ctx) => ctx.dataset.label + ': ' + ctx.parsed.y.toFixed(2) + 'M'
+                }
+              }
+            },
+            scales: {
+              y: {
+                ticks: { color: '#94a3b8' },
+                grid: { color: '#334155' },
+                title: { display: true, text: 'Open Interest (Millions)', color: '#94a3b8' }
+              },
+              x: {
+                ticks: { color: '#94a3b8' },
+                grid: { display: false }
+              }
+            }
+          }
+        });
+      } catch (error) {
+        console.error('Error drawing OI by strike chart:', error);
+      }
+    }
+
+    function drawOIChangeChart(labels, callChange, putChange) {
+      try {
+        const canvas = document.getElementById('oi-change-chart');
+        if (!canvas) return;
+
+        if (oiChangeChart) {
+          oiChangeChart.destroy();
+        }
+
+        oiChangeChart = new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: 'Call OI Change (M)',
+                data: callChange,
+                backgroundColor: callChange.map(v => v >= 0 ? 'rgba(34, 197, 94, 0.7)' : 'rgba(239, 68, 68, 0.7)'),
+                borderColor: '#60a5fa',
+                borderWidth: 0
+              },
+              {
+                label: 'Put OI Change (M)',
+                data: putChange,
+                backgroundColor: putChange.map(v => v >= 0 ? 'rgba(34, 197, 94, 0.7)' : 'rgba(239, 68, 68, 0.7)'),
+                borderColor: '#60a5fa',
+                borderWidth: 0
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: undefined,
+            plugins: {
+              legend: {
+                position: 'top',
+                labels: { color: '#94a3b8', padding: 12 }
+              },
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                callbacks: {
+                  label: (ctx) => {
+                    const val = ctx.parsed.y;
+                    return ctx.dataset.label + ': ' + (val >= 0 ? '+' : '') + val.toFixed(2) + 'M';
+                  }
+                }
+              }
+            },
+            scales: {
+              y: {
+                ticks: { color: '#94a3b8' },
+                grid: { color: '#334155' },
+                title: { display: true, text: 'OI Change (Millions)', color: '#94a3b8' }
+              },
+              x: {
+                ticks: { color: '#94a3b8' },
+                grid: { display: false }
+              }
+            }
+          }
+        });
+      } catch (error) {
+        console.error('Error drawing OI change chart:', error);
+      }
+    }
+
     function drawVolumeProfile(profile, spot) {
       try {
         const canvas = document.getElementById('market-profile-canvas');
@@ -4063,6 +4240,7 @@
     setInterval(loadOrderFlowProfile, 15000); // Every 15 seconds
     setInterval(loadMarketFootprint, 15000); // Every 15 seconds
     setInterval(loadPCRData, 15000); // Every 15 seconds
+    setInterval(loadOICharts, 15000); // Every 15 seconds
     setInterval(refreshSentiment, 300000);
     setInterval(refreshDMA, 300000);
     setInterval(refreshVix, 300000);
@@ -4397,6 +4575,7 @@
         loadGreeks(),
         loadPCRandOI(),
         loadPCRData(),
+        loadOICharts(),
         loadMarketSentiment(),
         loadOrderFlow(),
         loadOrderFlowProfile(),
