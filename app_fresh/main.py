@@ -4798,6 +4798,65 @@ def _extract_price_from_text(text):
             return None
     return None
 
+@app.post("/api/intraday/close-active-trade")
+def close_active_intraday_trade(request_data: dict = None):
+    """Close active trade at current price (at target or SL)"""
+    try:
+        if not daily_trades["trades"]:
+            return {"status": "ok", "message": "No trades to close", "closed": False}
+
+        # Find active trade
+        active_trade = None
+        for trade in daily_trades["trades"]:
+            if trade.get("status") == "open":
+                active_trade = trade
+                break
+
+        if not active_trade:
+            return {"status": "ok", "message": "No active trade", "closed": False}
+
+        # Close the trade
+        active_trade["status"] = "closed"
+        active_trade["closed_at"] = datetime.now().isoformat()
+
+        # In real scenario, would calculate P&L based on current market price
+        # For now, mark as closed
+
+        return {
+            "status": "success",
+            "closed": True,
+            "message": f"✅ Closed: {active_trade['strategy']}",
+            "trade": {
+                "strategy": active_trade["strategy"],
+                "entry": active_trade["entry_price"],
+                "closed_at": active_trade["closed_at"]
+            }
+        }
+    except Exception as e:
+        print(f"❌ Close trade error: {str(e)}")
+        return {"status": "error", "message": str(e), "closed": False}
+
+@app.get("/api/intraday/daily-status")
+def get_daily_intraday_status():
+    """Get current daily trading status"""
+    reset_daily_trades_if_needed()
+
+    active_trades = [t for t in daily_trades["trades"] if t.get("status") == "open"]
+    closed_trades = [t for t in daily_trades["trades"] if t.get("status") == "closed"]
+
+    return {
+        "date": daily_trades["date"],
+        "fired_today": daily_trades["count"],
+        "max_per_day": MAX_TRADES_PER_DAY,
+        "active_trades": len(active_trades),
+        "closed_trades": len(closed_trades),
+        "can_fire": daily_trades["count"] < MAX_TRADES_PER_DAY and len(active_trades) < 1,
+        "trades": {
+            "active": active_trades,
+            "closed": closed_trades
+        }
+    }
+
 @app.get("/api/strategies/analyze")
 def analyze_all_strategies():
     """Analyze and score all 12 strategies with LLM reasoning based on current market conditions"""
