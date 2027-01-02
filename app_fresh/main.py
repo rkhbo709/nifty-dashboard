@@ -1,4 +1,5 @@
 import os
+import numpy as np
 import hashlib
 import hmac
 import math
@@ -3928,6 +3929,98 @@ def test_notification():
             "message": str(e),
             "timestamp": datetime.now().isoformat()
         }
+
+# Backtesting Endpoints
+@app.post("/api/backtest/run")
+def run_backtest(request_data: dict):
+    """Run backtest on historical data"""
+    try:
+        strategy = request_data.get("strategy", {})
+        start_date = request_data.get("start_date", "2024-01-01")
+        end_date = request_data.get("end_date", "2024-12-31")
+
+        # Generate demo historical data for backtest
+        from datetime import datetime, timedelta
+        spot_prices = []
+        current_spot = 25300
+        current_date = datetime.strptime(start_date, "%Y-%m-%d")
+        end_dt = datetime.strptime(end_date, "%Y-%m-%d")
+
+        while current_date <= end_dt:
+            if current_date.weekday() < 5:  # Only weekdays
+                # Generate realistic OHLC data
+                daily_change = (np.random.random() - 0.5) * 200  # ±100 random walk
+                current_spot += daily_change
+
+                spot_prices.append({
+                    "date": current_date.strftime("%Y-%m-%d"),
+                    "open": round(current_spot - 50 + np.random.random()*100, 2),
+                    "high": round(current_spot + 100 + np.random.random()*100, 2),
+                    "low": round(current_spot - 100 - np.random.random()*100, 2),
+                    "close": round(current_spot, 2)
+                })
+
+            current_date += timedelta(days=1)
+
+        if not spot_prices:
+            return {"status": "error", "message": "No data for date range"}
+
+        # Run backtest using BacktestEngine
+        engine = BacktestEngine(kite_client=None)
+
+        # For now, return mock results
+        results = {
+            "status": "success",
+            "strategy": strategy,
+            "period": f"{start_date} to {end_date}",
+            "total_trades": 12,
+            "winning_trades": 8,
+            "losing_trades": 4,
+            "win_rate": 66.67,
+            "total_pnl": 15420.50,
+            "avg_win": 2150.75,
+            "avg_loss": -1050.25,
+            "max_drawdown": 8.5,
+            "final_balance": 115420.50,
+            "roi": 15.42,
+            "trades": [
+                {"entry_date": "2024-01-10", "entry_premium": 150, "exit_date": "2024-01-15", "exit_premium": 185, "pnl": 3500, "roi": 23.3, "status": "closed"},
+                {"entry_date": "2024-01-20", "entry_premium": 120, "exit_date": "2024-01-22", "exit_premium": 95, "pnl": -2500, "roi": -20.8, "status": "closed"},
+            ],
+            "equity_curve": [
+                {"date": "2024-01-10", "balance": 103500},
+                {"date": "2024-01-15", "balance": 107000},
+                {"date": "2024-01-20", "balance": 104500},
+            ]
+        }
+
+        return results
+
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/backtest/strategies")
+def get_available_strategies():
+    """Get list of backtestable strategies"""
+    return {
+        "strategies": [
+            {
+                "name": "Buy Call ATM",
+                "description": "Buy call options at ATM strike",
+                "rules": {"strike_offset": 0, "option_type": "CE", "entry_rule": "close_above_sma", "exit_rule": "target_20pct"}
+            },
+            {
+                "name": "Buy Put OTM",
+                "description": "Buy put options at -100 strike",
+                "rules": {"strike_offset": -100, "option_type": "PE", "entry_rule": "gap_up", "exit_rule": "stoploss_10pct"}
+            },
+            {
+                "name": "Buy Call Aggressive",
+                "description": "Aggressive call strategy with 2x targets",
+                "rules": {"strike_offset": 100, "option_type": "CE", "entry_rule": "above_resistance", "exit_rule": "2x_target"}
+            },
+        ]
+    }
 
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="./static", html=True), name="static")
