@@ -646,6 +646,55 @@
 
           </div>
 
+          <!-- Order Flow Analysis Summary -->
+          <div style="background: #0f172a; padding: 15px; border-radius: 6px; margin-top: 20px;">
+            <div style="font-size: 12px; color: #94a3b8; margin-bottom: 12px; font-weight: 600;">📊 Order Flow Imbalance Analysis</div>
+
+            <!-- Bid/Ask Imbalance Visualization -->
+            <div style="display: grid; grid-template-columns: 2fr 1fr 2fr; gap: 15px; margin-bottom: 15px;">
+              <!-- Bid Side -->
+              <div style="background: rgba(239, 68, 68, 0.1); padding: 12px; border-radius: 6px; border-left: 3px solid #ef4444;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                  <span style="font-size: 11px; color: #94a3b8;">Total BID Volume</span>
+                  <span id="bid-total-vol" style="font-size: 12px; font-weight: 600; color: #ef4444;">-</span>
+                </div>
+                <div style="width: 100%; height: 6px; background: #1e293b; border-radius: 3px; overflow: hidden;">
+                  <div id="bid-strength-bar" style="width: 50%; height: 100%; background: linear-gradient(90deg, #ef4444, #dc2626);"></div>
+                </div>
+                <div style="font-size: 10px; color: #94a3b8; margin-top: 6px;">Buyers strength</div>
+              </div>
+
+              <!-- Imbalance Signal (Center) -->
+              <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; background: #1e293b; padding: 12px; border-radius: 6px;">
+                <div style="font-size: 11px; color: #94a3b8; margin-bottom: 6px;">Sentiment</div>
+                <div id="order-imbalance-signal" style="font-size: 20px; font-weight: 600; color: #60a5fa;">NEUTRAL</div>
+                <div id="imbalance-pct" style="font-size: 12px; color: #94a3b8; margin-top: 6px;">0%</div>
+              </div>
+
+              <!-- Ask Side -->
+              <div style="background: rgba(34, 197, 94, 0.1); padding: 12px; border-radius: 6px; border-left: 3px solid #22c55e;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                  <span style="font-size: 11px; color: #94a3b8;">Total ASK Volume</span>
+                  <span id="ask-total-vol" style="font-size: 12px; font-weight: 600; color: #22c55e;">-</span>
+                </div>
+                <div style="width: 100%; height: 6px; background: #1e293b; border-radius: 3px; overflow: hidden;">
+                  <div id="ask-strength-bar" style="width: 50%; height: 100%; background: linear-gradient(90deg, #22c55e, #16a34a);"></div>
+                </div>
+                <div style="font-size: 10px; color: #94a3b8; margin-top: 6px;">Sellers strength</div>
+              </div>
+            </div>
+
+            <!-- Interpretation Guide -->
+            <div style="padding: 12px; background: rgba(96, 165, 250, 0.1); border-radius: 6px; border-left: 3px solid #60a5fa;">
+              <div style="font-size: 11px; color: #94a3b8; font-weight: 600; margin-bottom: 8px;">💡 How to Read:</div>
+              <div style="font-size: 11px; color: #cbd5e1; line-height: 1.6;">
+                <div>🟢 <b>BULLISH:</b> More BID than ASK → Buyers stronger → Price up</div>
+                <div>🔴 <b>BEARISH:</b> More ASK than BID → Sellers stronger → Price down</div>
+                <div>🟡 <b>NEUTRAL:</b> Equal BID & ASK → No direction → Consolidation</div>
+              </div>
+            </div>
+          </div>
+
           <!-- Statistics Row -->
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-top: 20px;">
             <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
@@ -663,10 +712,6 @@
             <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
               <div style="font-size: 11px; color: #94a3b8;">Sell Volume</div>
               <div id="sell-vol" style="font-size: 16px; font-weight: 600; color: #ef4444;">-</div>
-            </div>
-            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
-              <div style="font-size: 11px; color: #94a3b8;">Imbalance</div>
-              <div id="imbalance" style="font-size: 16px; font-weight: 600; color: #60a5fa;">-</div>
             </div>
             <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
               <div style="font-size: 11px; color: #94a3b8;">Bid/Ask Spread</div>
@@ -2352,25 +2397,50 @@
 
         // Update stats
         if (data.statistics) {
+          const buyVol = data.statistics.buy_volume || 0;
+          const sellVol = data.statistics.sell_volume || 0;
+          const totalVol = buyVol + sellVol;
+
           document.getElementById('poc-price').textContent = '₹' + data.statistics.poc;
           document.getElementById('value-area').textContent = `₹${data.statistics.value_area_low.toFixed(0)} - ₹${data.statistics.value_area_high.toFixed(0)}`;
           document.getElementById('buy-vol').textContent = data.statistics.buy_volume.toLocaleString();
           document.getElementById('sell-vol').textContent = data.statistics.sell_volume.toLocaleString();
-
-          // Format imbalance with color
-          const imbalanceEl = document.getElementById('imbalance');
-          if (data.statistics.order_imbalance > 0) {
-            imbalanceEl.textContent = '+' + data.statistics.order_imbalance;
-            imbalanceEl.style.color = '#22c55e';
-          } else if (data.statistics.order_imbalance < 0) {
-            imbalanceEl.textContent = data.statistics.order_imbalance;
-            imbalanceEl.style.color = '#ef4444';
-          } else {
-            imbalanceEl.textContent = '0';
-            imbalanceEl.style.color = '#60a5fa';
-          }
-
           document.getElementById('bid-ask-spread').textContent = data.statistics.bid_ask_spread.toFixed(0);
+
+          // NEW: Bid/Ask Imbalance Analysis
+          const bidVol = data.bid_ask?.bid_volume || 0;
+          const askVol = data.bid_ask?.ask_volume || 0;
+          const totalBidAsk = bidVol + askVol;
+
+          document.getElementById('bid-total-vol').textContent = bidVol.toLocaleString();
+          document.getElementById('ask-total-vol').textContent = askVol.toLocaleString();
+
+          if (totalBidAsk > 0) {
+            const bidPct = (bidVol / totalBidAsk) * 100;
+            const askPct = (askVol / totalBidAsk) * 100;
+
+            document.getElementById('bid-strength-bar').style.width = bidPct + '%';
+            document.getElementById('ask-strength-bar').style.width = askPct + '%';
+
+            // Determine sentiment
+            const imbalance = bidPct - askPct;
+            const signalEl = document.getElementById('order-imbalance-signal');
+            const imbalancePctEl = document.getElementById('imbalance-pct');
+
+            if (bidPct > askPct + 10) {
+              signalEl.textContent = '🟢 BULLISH';
+              signalEl.style.color = '#22c55e';
+              imbalancePctEl.textContent = (imbalance).toFixed(1) + '% Bid Pressure';
+            } else if (askPct > bidPct + 10) {
+              signalEl.textContent = '🔴 BEARISH';
+              signalEl.style.color = '#ef4444';
+              imbalancePctEl.textContent = Math.abs(imbalance).toFixed(1) + '% Ask Pressure';
+            } else {
+              signalEl.textContent = '🟡 NEUTRAL';
+              signalEl.style.color = '#f59e0b';
+              imbalancePctEl.textContent = 'Balanced';
+            }
+          }
         }
 
         // Render footprint chart
