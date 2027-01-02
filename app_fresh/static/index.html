@@ -5385,16 +5385,6 @@
           return;
         }
 
-        // Update market conditions
-        const cond = data.market_conditions || {};
-        document.getElementById('intraday-spot').textContent = '₹' + (cond.spot || '-');
-        document.getElementById('intraday-vix').textContent = (cond.vix || '-').toFixed(1);
-        document.getElementById('intraday-trend').textContent = (cond.trend || '-').toUpperCase();
-
-        // Quality indicator
-        const vix = cond.vix || 15;
-        let quality = vix < 12 ? '🔴 Quiet' : vix < 18 ? '🟢 Good' : '🔵 Volatile';
-        document.getElementById('intraday-quality').textContent = quality;
 
         // Update live time
         document.getElementById('intraday-time').textContent = new Date().toLocaleTimeString().slice(0, 5);
@@ -5417,22 +5407,6 @@
           document.getElementById('top-strategy-reason').textContent = `Why: ${topStrategy.reasoning}`;
         }
 
-        // Show top 3
-        if (data.top_3 && data.top_3.length > 0) {
-          data.top_3.forEach((setup, idx) => {
-            const div = document.getElementById(`intraday-top-${idx + 1}`);
-            const setupName = document.getElementById(`intraday-setup-${idx + 1}`);
-            const desc = document.getElementById(`intraday-desc-${idx + 1}`);
-
-            setupName.textContent = setup.name + ` (${setup.score}%)`;
-            desc.innerHTML = `
-              <strong>Entry:</strong> ${setup.entry}<br/>
-              <strong>Target:</strong> ${setup.target}<br/>
-              <strong>SL:</strong> ${setup.stop_loss}<br/>
-              <strong>Hold:</strong> ${setup.max_hold}
-            `;
-          });
-        }
 
         // Display all setups in table (highlight top row)
         if (data.strategies && data.strategies.length > 0) {
