@@ -1938,53 +1938,38 @@
           return;
         }
 
+        // Create candlestick data
+        const candleData = data.candles.map(c => ({
+          x: c.t,
+          o: c.o,
+          h: c.h,
+          l: c.l,
+          c: c.c
+        }));
+
         window.niftyChart = new Chart(ctx, {
-          type: 'line',
+          type: 'candlestick',
           data: {
             labels: labels,
             datasets: [
               {
-                label: 'Close',
-                data: closeData,
+                label: 'NIFTY 50',
+                data: candleData,
                 borderColor: '#60a5fa',
-                backgroundColor: 'rgba(96, 165, 250, 0.1)',
-                borderWidth: 2,
-                fill: true,
-                tension: 0.4,
-                pointRadius: 2,
-                pointBackgroundColor: '#60a5fa'
-              },
-              {
-                label: 'High',
-                data: highData,
-                borderColor: '#22c55e',
-                borderWidth: 1,
-                fill: false,
-                tension: 0.4,
-                pointRadius: 1,
-                pointBackgroundColor: '#22c55e',
-                borderDash: [5, 5]
-              },
-              {
-                label: 'Low',
-                data: lowData,
-                borderColor: '#ef4444',
-                borderWidth: 1,
-                fill: false,
-                tension: 0.4,
-                pointRadius: 1,
-                pointBackgroundColor: '#ef4444',
-                borderDash: [5, 5]
+                color: {
+                  up: '#22c55e',
+                  down: '#ef4444',
+                  unchanged: '#60a5fa'
+                }
               }
             ]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
             plugins: {
               legend: {
-                position: 'top',
+                display: true,
                 labels: { color: '#94a3b8', padding: 12 }
               },
               tooltip: {
@@ -1992,7 +1977,15 @@
                 titleColor: '#e2e8f0',
                 bodyColor: '#94a3b8',
                 callbacks: {
-                  label: (ctx) => ctx.dataset.label + ': ₹' + ctx.parsed.y.toFixed(2)
+                  label: (ctx) => {
+                    const d = ctx.raw;
+                    return [
+                      'Open: ₹' + d.o.toFixed(2),
+                      'High: ₹' + d.h.toFixed(2),
+                      'Low: ₹' + d.l.toFixed(2),
+                      'Close: ₹' + d.c.toFixed(2)
+                    ];
+                  }
                 }
               }
             },
