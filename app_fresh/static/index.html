@@ -5576,8 +5576,12 @@
               <td style="padding: 10px; text-align: center; font-size: 10px; color: #fbbf24;">${setup.max_hold}</td>
               <td style="padding: 10px; text-align: center; color: #a78bfa;">${setup.win_rate}</td>
               <td style="padding: 10px; text-align: center;">
-                <button class="button" style="padding: 4px 8px; font-size: 10px; background: #3b82f6;"
-                  onclick="fireIntradaySetup('${setup.name}', '${setup.code}', ${setup.score})">📌 Entry</button>
+                <div style="display: flex; gap: 4px; justify-content: center;">
+                  <button class="button" style="padding: 4px 8px; font-size: 10px; background: #3b82f6;"
+                    onclick="fireIntradaySetup('${setup.name}', '${setup.code}', ${setup.score})">📌 Fire</button>
+                  <button class="button" style="padding: 4px 8px; font-size: 10px; background: #22c55e;"
+                    onclick="setupGTTForStrategy('${setup.name}', '${setup.entry}', '${setup.target}', '${setup.stop_loss}')">🤖 GTT</button>
+                </div>
               </td>
             </tr>
           `).join('');
@@ -5646,6 +5650,24 @@
 
       // Fire the top strategy
       fireIntradaySetup(topStrategy.name, topStrategy.code, topStrategy.score);
+    }
+
+    function setupGTTForStrategy(strategyName, entry, target, stopLoss) {
+      alert(`🤖 GTT SETUP FOR: ${strategyName}\n\n` +
+        `Copy to Zerodha:\n\n` +
+        `Entry Order:\n` +
+        `${entry}\n\n` +
+        `Exit Orders (set both):\n` +
+        `✅ PROFIT: ${target}\n` +
+        `❌ STOP LOSS: ${stopLoss}\n\n` +
+        `Steps in Zerodha Kite:\n` +
+        `1. Open the option (CE or PE)\n` +
+        `2. Click "Order" → "GTT"\n` +
+        `3. Set BUY order at entry price\n` +
+        `4. After filled, set 2 EXIT orders\n` +
+        `5. One for PROFIT, one for SL\n` +
+        `6. Submit!\n\n` +
+        `Result: Auto-fires entry, auto-closes at profit/SL! ✅`);
     }
 
     function setupGTTBullish() {
