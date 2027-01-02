@@ -238,18 +238,24 @@
       </div>
 
       <div class="tabs">
-        <button class="tab-btn active" data-tab="overview">Market Overview</button>
-        <button class="tab-btn" data-tab="phase4">🤖 AI Auto-Fire</button>
-        <button class="tab-btn" data-tab="backtest">📊 Backtest</button>
-        <button class="tab-btn" data-tab="paper-trades">📝 Paper Trading</button>
-        <button class="tab-btn" data-tab="position-mgr">📊 Position Manager</button>
-        <button class="tab-btn" data-tab="strategies">⚙️ Strategies</button>
-        <button class="tab-btn" data-tab="intraday">⚡ Intraday</button>
-        <button class="tab-btn" data-tab="stocks">Stock Scanner</button>
-        <button class="tab-btn" data-tab="trades">Trades</button>
-        <button class="tab-btn" data-tab="fii-dii">FII / DII</button>
-        <button class="tab-btn" data-tab="settings">Settings</button>
+        <button class="tab-btn active" data-tab="overview">📊 Market Overview</button>
+        <button class="tab-btn" data-tab="strategies">⚙️ Strategies (Paper)</button>
+        <button class="tab-btn" data-tab="intraday">⚡ Intraday (Paper)</button>
       </div>
+
+      <!-- Hide unused tabs -->
+      <style>
+        [data-tab-panel="phase4"],
+        [data-tab-panel="backtest"],
+        [data-tab-panel="paper-trades"],
+        [data-tab-panel="position-mgr"],
+        [data-tab-panel="phase3"],
+        [data-tab-panel="stocks"],
+        [data-tab-panel="trades"],
+        [data-tab-panel="fii-dii"],
+        [data-tab-panel="options"],
+        [data-tab-panel="settings"] { display: none !important; }
+      </style>
 
       <div class="tab-content active" data-tab-panel="overview">
         <!-- Header with Kill Switch -->
