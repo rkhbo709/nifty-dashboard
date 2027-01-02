@@ -594,7 +594,7 @@
               <button class="button" onclick="loadNiftyChart()" style="padding: 6px 12px; font-size: 12px;">🔄 Load</button>
             </div>
           </div>
-          <div style="position: relative; height: 400px; margin-top: 15px;">
+          <div style="position: relative; height: 400px; margin-top: 15px;" id="nifty-chart-container">
             <canvas id="nifty-chart-canvas"></canvas>
           </div>
           <div id="nifty-chart-msg" style="margin-top: 10px; padding: 10px; background: #0f172a; border-radius: 4px; font-size: 12px; color: #94a3b8;">Loading chart...</div>
@@ -1895,12 +1895,6 @@
           return;
         }
 
-        const canvas = document.getElementById('nifty-chart-canvas');
-        if (!canvas) {
-          console.error('Canvas element not found');
-          return;
-        }
-
         // Destroy existing chart if any
         if (window.niftyChart) {
           try {
@@ -1911,8 +1905,25 @@
           window.niftyChart = null;
         }
 
+        // Recreate canvas to avoid reuse conflicts
+        const container = document.getElementById('nifty-chart-container');
+        if (!container) {
+          console.error('Chart container not found');
+          return;
+        }
+
+        // Remove old canvas and create new one
+        const oldCanvas = document.getElementById('nifty-chart-canvas');
+        if (oldCanvas) {
+          oldCanvas.remove();
+        }
+
+        const newCanvas = document.createElement('canvas');
+        newCanvas.id = 'nifty-chart-canvas';
+        container.appendChild(newCanvas);
+
         // Small delay to ensure canvas is ready
-        await new Promise(r => setTimeout(r, 100));
+        await new Promise(r => setTimeout(r, 50));
 
         // Prepare data for line chart with close prices
         const labels = data.candles.map(c => c.t);
@@ -1920,8 +1931,8 @@
         const highData = data.candles.map(c => c.h);
         const lowData = data.candles.map(c => c.l);
 
-        // Create new chart with explicit context
-        const ctx = canvas.getContext('2d');
+        // Create new chart
+        const ctx = newCanvas.getContext('2d');
         if (!ctx) {
           console.error('Cannot get canvas context');
           return;
