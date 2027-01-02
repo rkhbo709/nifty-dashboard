@@ -3932,9 +3932,10 @@ def test_notification():
 
 # Backtesting Endpoints
 @app.post("/api/backtest/run")
-def run_backtest(request_data: dict):
+async def run_backtest(request: Request):
     """Run backtest on historical data"""
     try:
+        request_data = await request.json()
         strategy = request_data.get("strategy", {})
         start_date = request_data.get("start_date", "2024-01-01")
         end_date = request_data.get("end_date", "2024-12-31")
