@@ -1,10 +1,20 @@
 // Professional Candlestick Chart Renderer
 function drawCandlestickChart(canvas, candles) {
   const ctx = canvas.getContext('2d');
-  const width = canvas.width = canvas.offsetWidth;
-  const height = canvas.height = 400;
 
   if (!candles || candles.length === 0) return;
+
+  // Set canvas to fill container with proper DPI scaling
+  const container = canvas.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+  const width = container.offsetWidth;
+  const height = 400;
+
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  canvas.style.width = width + 'px';
+  canvas.style.height = height + 'px';
+  ctx.scale(dpr, dpr);
 
   const padding = 60;
   const chartWidth = width - 2 * padding;
@@ -28,7 +38,7 @@ function drawCandlestickChart(canvas, candles) {
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, width, height);
 
-  // Draw grid lines
+  // Draw grid lines and price labels
   ctx.strokeStyle = '#334155';
   ctx.lineWidth = 1;
   ctx.fillStyle = '#94a3b8';
@@ -70,14 +80,18 @@ function drawCandlestickChart(canvas, candles) {
     ctx.fillRect(x - candleWidth / 2, bodyTop, candleWidth, bodyHeight);
   });
 
-  // Draw time labels
+  // Draw time labels (sparse to avoid overlap)
   ctx.fillStyle = '#94a3b8';
   ctx.font = '11px monospace';
   ctx.textAlign = 'center';
-  const step = Math.ceil(candles.length / 12);
-  for (let i = 0; i < candles.length; i += step) {
+  const maxLabels = Math.min(candles.length, Math.floor(width / 80));
+  const labelStep = Math.ceil(candles.length / maxLabels);
+
+  for (let i = 0; i < candles.length; i += labelStep) {
     const x = padding + (i + 0.5) * spacing;
-    ctx.fillText(candles[i].t, x, height - padding + 20);
+    const time = candles[i].t || '';
+    // Show only last 5 chars of time (e.g., "09:45")
+    ctx.fillText(time.slice(-5), x, height - padding + 20);
   }
 
   // Draw legend
