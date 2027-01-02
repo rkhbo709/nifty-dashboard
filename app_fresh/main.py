@@ -235,9 +235,9 @@ class AuthMiddleware:
         response = await call_next(request)
         return response
 
-# Zerodha Credentials
-ZERODHA_API_KEY = "87cx3s7tgdszsqsw"
-ZERODHA_API_SECRET = "vcwahv4ylxo7ipn14y6hnpya3fd70u5h"
+# Zerodha Credentials (load from .env)
+ZERODHA_API_KEY = os.getenv("ZERODHA_API_KEY", "87cx3s7tgdszsqsw")
+ZERODHA_API_SECRET = os.getenv("ZERODHA_API_SECRET", "vcwahv4ylxo7ipn14y6hnpya3fd70u5h")
 
 # Global state
 kite_client = None
