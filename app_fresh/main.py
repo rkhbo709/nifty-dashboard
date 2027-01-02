@@ -4342,7 +4342,127 @@ def get_available_strategies():
     }
 
 @app.get("/api/intraday/analyze")
-def analyze_intraday_strategies():
+def analyze_intraday_strategies_phase1_simple():
+    """PHASE 1: Simple LLM scoring with mock market data (no Kite, no hanging)"""
+    if not llm_client:
+        return {"status": "error", "message": "LLM not available", "strategies": []}
+
+    try:
+        print("\n⚡ PHASE 1: LLM Scoring with Mock Data")
+
+        # Mock market conditions (no Kite fetching)
+        spot = 25300
+        ce_atm = 95
+        pe_atm = 80
+        vix = 15.5
+        pcr = 1.2
+        breadth = 60
+        trend = "bullish"
+        rsi = 55
+        buy_pressure = 55
+        sell_pressure = 45
+
+        # 10 simple strategies
+        strategies_list = [
+            {"name": "ORB BUY Call", "code": "orb_call"},
+            {"name": "VWAP BUY Call", "code": "vwap_call"},
+            {"name": "Support/Resistance", "code": "support_res"},
+            {"name": "RSI Short Call", "code": "rsi_short"},
+            {"name": "MACD BUY Call", "code": "macd_call"},
+            {"name": "Sell ATM Call", "code": "sell_call"},
+            {"name": "Sell ATM Put", "code": "sell_put"},
+            {"name": "Swing Breakout Call", "code": "swing_breakout"},
+            {"name": "Swing Breakdown Put", "code": "swing_breakdown"},
+            {"name": "Iron Butterfly", "code": "iron_butterfly"}
+        ]
+
+        # LLM prompt - score all 10 strategies
+        prompt = f"""Score these 10 NIFTY intraday options strategies (0-100):
+Market: Spot ₹{spot} | VIX {vix} | RSI {rsi} | BuyFlow {buy_pressure}% | Trend {trend}
+
+Strategies:
+1. ORB BUY Call|?|?|?
+2. VWAP BUY Call|?|?|?
+3. Support/Resistance|?|?|?
+4. RSI Short Call|?|?|?
+5. MACD BUY Call|?|?|?
+6. Sell ATM Call|?|?|?
+7. Sell ATM Put|?|?|?
+8. Swing Breakout Call|?|?|?
+9. Swing Breakdown Put|?|?|?
+10. Iron Butterfly|?|?|?
+
+Format ONLY: NAME|SCORE|REASON|ACTION"""
+
+        message = llm_client.messages.create(
+            model="claude-opus-5-5",
+            max_tokens=800,
+            messages=[{"role": "user", "content": prompt}]
+        )
+
+        response_text = ""
+        for block in message.content:
+            if hasattr(block, 'text'):
+                response_text = block.text
+                break
+
+        print(f"📝 LLM Response:\n{response_text}\n")
+
+        strategy_scores = {}
+        for line in response_text.strip().split('\n'):
+            if '|' in line and len(line.strip()) > 5:
+                try:
+                    parts = [p.strip() for p in line.split('|')]
+                    if len(parts) >= 4:
+                        name = parts[0]
+                        score = int(parts[1])
+                        reason = parts[2]
+                        action = parts[3]
+
+                        for strat in strategies_list:
+                            if strat["name"].upper() in name.upper():
+                                strategy_scores[strat["code"]] = {
+                                    "name": strat["name"],
+                                    "score": score,
+                                    "reasoning": reason,
+                                    "action": action,
+                                    "entry": f"Entry at ₹{ce_atm}",
+                                    "target": f"Target ₹{int(ce_atm*1.5)}",
+                                    "stop_loss": f"SL ₹{int(ce_atm*0.6)}"
+                                }
+                                break
+                except:
+                    continue
+
+        # Fill missing with default score 50
+        for strat in strategies_list:
+            if strat["code"] not in strategy_scores:
+                strategy_scores[strat["code"]] = {
+                    "name": strat["name"],
+                    "score": 50,
+                    "reasoning": "Standard setup",
+                    "action": "NEUTRAL",
+                    "entry": f"Entry at ₹{ce_atm}",
+                    "target": f"Target ₹{int(ce_atm*1.5)}",
+                    "stop_loss": f"SL ₹{int(ce_atm*0.6)}"
+                }
+
+        sorted_strats = sorted(strategy_scores.values(), key=lambda x: x["score"], reverse=True)
+
+        return {
+            "status": "success",
+            "phase": "PHASE 1 (Mock Data + LLM)",
+            "market": {"spot": spot, "vix": vix, "rsi": rsi, "trend": trend},
+            "strategies": sorted_strats,
+            "top_strategy": sorted_strats[0] if sorted_strats else None
+        }
+
+    except Exception as e:
+        print(f"❌ Error: {str(e)}")
+        return {"status": "error", "message": str(e), "strategies": []}
+
+@app.get("/api/intraday/analyze-phase1")
+def analyze_intraday_strategies_phase1():
     """Analyze and score INTRADAY strategies only (15-120 minute holds)"""
     if not llm_client:
         return {
