@@ -89,9 +89,17 @@ function drawCandlestickChart(canvas, candles) {
 
   for (let i = 0; i < candles.length; i += labelStep) {
     const x = padding + (i + 0.5) * spacing;
-    const time = candles[i].t || '';
-    // Show only last 5 chars of time (e.g., "09:45")
-    ctx.fillText(time.slice(-5), x, height - padding + 20);
+    let timeStr = candles[i].t || '';
+
+    // Extract time properly - handle HH:MM or HH:MM:SS formats
+    if (timeStr.includes(':')) {
+      const parts = timeStr.split(':');
+      timeStr = parts.slice(0, 2).join(':');
+    } else if (timeStr.length > 5) {
+      timeStr = timeStr.slice(-5);
+    }
+
+    ctx.fillText(timeStr, x, height - padding + 20);
   }
 
   // Draw legend
