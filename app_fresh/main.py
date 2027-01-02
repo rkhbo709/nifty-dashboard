@@ -4908,6 +4908,56 @@ def test_simple():
         ]
     }
 
+@app.post("/api/intraday/test-fire-mock")
+def test_fire_mock():
+    """Test auto-fire with mock data (no LLM, no analysis)"""
+    print("\n🧪 TEST-FIRE-MOCK: Using hardcoded mock data")
+
+    # Mock top strategy
+    mock_strategy = {
+        "name": "ORB BUY Call",
+        "code": "orb_call_intraday",
+        "entry": "Buy Call at ₹95",
+        "target": "SELL Call at ₹150",
+        "stop_loss": "SELL if premium drops to ₹76",
+        "score": 92,
+        "reasoning": "Strong ORB setup with high volatility"
+    }
+
+    # Try to fire it
+    reset_daily_trades_if_needed()
+
+    entry = 95
+    target = 150
+    sl = 76
+
+    trade = {
+        "strategy": mock_strategy["name"],
+        "entry": entry,
+        "target": target,
+        "stop_loss": sl,
+        "lot_size": 2,
+        "quantity": 150,
+        "score": mock_strategy["score"],
+        "fired_at": datetime.now().isoformat(),
+        "status": "open"
+    }
+
+    daily_trades["trades"].append(trade)
+    daily_trades["count"] += 1
+
+    print(f"✅ FIRED: {mock_strategy['name']} with score {mock_strategy['score']}")
+
+    return {
+        "status": "success",
+        "fired": True,
+        "trade": trade,
+        "daily_status": {
+            "fired_today": daily_trades["count"],
+            "max_per_day": MAX_TRADES_PER_DAY
+        }
+    }
+
 @app.post("/api/intraday/test-fire")
 def test_fire():
     """Test endpoint to manually trigger auto-fire and see logs"""
