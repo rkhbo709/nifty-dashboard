@@ -4886,6 +4886,18 @@ def close_active_intraday_trade(request_data: dict = None):
         print(f"❌ Close trade error: {str(e)}")
         return {"status": "error", "message": str(e), "closed": False}
 
+@app.post("/api/intraday/test-fire")
+def test_fire():
+    """Test endpoint to manually trigger auto-fire and see logs"""
+    print("\n" + "="*60)
+    print("🧪 TEST: Manual trigger of auto-fire")
+    print("="*60)
+    result = auto_fire_top_intraday_strategy()
+    print("="*60)
+    print(f"Result: {result}")
+    print("="*60 + "\n")
+    return result
+
 @app.get("/api/intraday/daily-status")
 def get_daily_intraday_status():
     """Get current daily trading status"""
