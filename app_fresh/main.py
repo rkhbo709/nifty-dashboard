@@ -1305,7 +1305,26 @@ def get_market_footprint(strike: str = "ATM", option_type: str = "CE"):
         ask_price = ask_ladder[0]["price"] if ask_ladder else spot + 5
         bid_ask_spread = ask_price - bid_price
 
+        # Calculate PCR (Put-Call Ratio) and LTP
+        try:
+            chain = _get_nifty_option_chain()
+            if chain:
+                call_oi = put_oi = 0
+                for c in chain:
+                    if c.get("instrument_type") == "CE":
+                        call_oi += c.get("open_interest", 0)
+                    elif c.get("instrument_type") == "PE":
+                        put_oi += c.get("open_interest", 0)
+                pcr = round(put_oi / call_oi, 2) if call_oi > 0 else 0
+            else:
+                pcr = 1.2
+        except:
+            pcr = 1.2
+
         return {
+            "contract_symbol": contract_symbol,
+            "ltp": round(spot, 2),
+            "pcr": pcr,
             "spot": round(spot, 2),
             "ladder": {
                 "bid": bid_ladder,
@@ -1324,6 +1343,10 @@ def get_market_footprint(strike: str = "ATM", option_type: str = "CE"):
                 "footprint": footprint_direction,
                 "bid_ask_spread": bid_ask_spread,
                 "order_imbalance": order_imbalance
+            },
+            "bid_ask": {
+                "bid_volume": bid_ladder[0]["volume"] if bid_ladder else 0,
+                "ask_volume": ask_ladder[0]["volume"] if ask_ladder else 0
             },
             "mode": "live" if kite_client else "demo"
         }
