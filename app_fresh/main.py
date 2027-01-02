@@ -4886,6 +4886,20 @@ def close_active_intraday_trade(request_data: dict = None):
         print(f"❌ Close trade error: {str(e)}")
         return {"status": "error", "message": str(e), "closed": False}
 
+@app.get("/api/intraday/test-simple")
+def test_simple():
+    """Ultra-simple test - just return mock data without calling LLM"""
+    print("\n🧪 TEST-SIMPLE: Mock strategies without LLM")
+    return {
+        "status": "success",
+        "message": "Server is responding!",
+        "strategies": [
+            {"name": "ORB Call", "score": 85, "entry": 95, "target": 150, "stop_loss": 76},
+            {"name": "VWAP Call", "score": 72, "entry": 90, "target": 140, "stop_loss": 80},
+            {"name": "RSI Short", "score": 50, "entry": 100, "target": 80, "stop_loss": 120}
+        ]
+    }
+
 @app.post("/api/intraday/test-fire")
 def test_fire():
     """Test endpoint to manually trigger auto-fire and see logs"""
