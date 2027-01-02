@@ -969,6 +969,26 @@
           </div>
         </div>
 
+        <!-- Analysis Freshness Warning -->
+        <div class="card" id="analysis-freshness-card" style="display: none; background: rgba(251, 191, 36, 0.1); border-left: 3px solid #fbbf24;">
+          <h2>⏰ Analysis Freshness Check</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">Last Analysis</div>
+              <div style="font-size: 14px; font-weight: 600; color: #fbbf24;" id="last-analysis-time">-</div>
+              <div style="font-size: 10px; color: #cbd5e1; margin-top: 4px;">Recommendation: Re-analyze if > 5 min</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">Market Changes</div>
+              <div style="font-size: 12px; color: #ef4444;" id="market-changes-text">Monitoring...</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">Action</div>
+              <button class="button" onclick="analyzeStrategies()" style="background: #fbbf24; color: #000; padding: 6px 12px; font-size: 11px;">🔄 Re-Analyze</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Market Conditions Summary -->
         <div class="card">
           <h2>📊 Current Market Conditions</h2>
@@ -4833,8 +4853,44 @@
       }
     }
 
-    // Track fired trades for display
+    // Track fired trades and analysis time
     let firedTrades = [];
+    let lastAnalysisTime = null;
+    let lastAnalysisMarketConditions = null;
+
+    function getTimeSinceAnalysis() {
+      if (!lastAnalysisTime) return null;
+      const now = new Date();
+      const seconds = Math.floor((now - lastAnalysisTime) / 1000);
+      if (seconds < 60) return `${seconds}s ago`;
+      const minutes = Math.floor(seconds / 60);
+      return `${minutes}m ago`;
+    }
+
+    function checkMarketChanges() {
+      if (!lastAnalysisMarketConditions) return { changed: false, details: '' };
+
+      const spot = parseFloat(document.getElementById('strat-spot')?.textContent?.replace('₹', '') || 0);
+      const vix = parseFloat(document.getElementById('strat-vix')?.textContent || 0);
+      const trend = document.getElementById('strat-trend')?.textContent?.toLowerCase() || '';
+
+      let changes = [];
+      if (Math.abs(spot - (lastAnalysisMarketConditions.spot || 0)) > 100) {
+        changes.push(`📈 Spot moved ₹${Math.abs(spot - lastAnalysisMarketConditions.spot).toFixed(0)}`);
+      }
+      if (Math.abs(vix - (lastAnalysisMarketConditions.vix || 0)) > 2) {
+        changes.push(`📊 VIX changed ${(vix - lastAnalysisMarketConditions.vix).toFixed(1)}`);
+      }
+      if (trend !== (lastAnalysisMarketConditions.trend || '')) {
+        changes.push(`🔄 Trend changed to ${trend}`);
+      }
+
+      return {
+        changed: changes.length > 0,
+        details: changes.join(' | '),
+        timeSince: getTimeSinceAnalysis()
+      };
+    }
 
     function addFiredTrade(strategyName, confidence, margin, maxProfit, maxLoss) {
       const time = new Date().toLocaleTimeString();
@@ -4888,6 +4944,10 @@
           msg.style.color = '#f87171';
           return;
         }
+
+        // Store analysis timestamp and market conditions for validation
+        lastAnalysisTime = new Date(data.analysis_timestamp);
+        lastAnalysisMarketConditions = data.market_conditions;
 
         // Update daily trade status
         const tradeStatus = data.daily_trade_status || {};
@@ -5080,7 +5140,17 @@
 
     async function enableStrategy(strategyName, reasoning, confidence) {
       try {
-        if (!confirm(`🔥 FIRE: ${strategyName}?\n\nReasoning: ${reasoning}\nConfidence: ${confidence}%\n\nMax 3 trades per day allowed`)) {
+        // ⚠️ CHECK IF MARKET HAS CHANGED SIGNIFICANTLY
+        const marketStatus = checkMarketChanges();
+        let confirmMsg = `🔥 FIRE: ${strategyName}?\n\nReasoning: ${reasoning}\nConfidence: ${confidence}%\n\nMax 3 trades per day allowed`;
+
+        if (marketStatus.changed) {
+          confirmMsg += `\n\n⚠️ MARKET CHANGED (${marketStatus.timeSince}):\n${marketStatus.details}\n\n❓ Still want to fire?`;
+        } else if (marketStatus.timeSince && parseInt(marketStatus.timeSince) > 5) {
+          confirmMsg += `\n\n⏰ Analyzed ${marketStatus.timeSince} ago\nConsider re-analyzing for fresh signals`;
+        }
+
+        if (!confirm(confirmMsg)) {
           return;
         }
 

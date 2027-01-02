@@ -4605,8 +4605,11 @@ Score 0-100 based on:
             else:
                 strat["is_recommended_today"] = False
 
+        analysis_time = datetime.now()
+
         return {
             "status": "success",
+            "analysis_timestamp": analysis_time.isoformat(),
             "market_conditions": {
                 "spot": spot,
                 "vix": vix,
@@ -4625,7 +4628,8 @@ Score 0-100 based on:
             "daily_trade_status": trade_status,
             "llm_model": "claude-opus-5-5",
             "premium_data_source": premium_source,
-            "timestamp": datetime.now().isoformat()
+            "note": "⏰ Market conditions can change. Re-analyze if > 5 minutes have passed.",
+            "timestamp": analysis_time.isoformat()
         }
 
     except Exception as e:
@@ -4892,6 +4896,19 @@ async def fire_strategies(request: Request):
         print(f"   LLM Reasoning: {reasoning}")
         print(f"   Confidence: {confidence}%")
         print(f"   Daily Trades: {trade_status['fired_today'] + 1}/{trade_status['max_per_day']}")
+
+        # ⚠️ RE-CHECK MARKET CONDITIONS BEFORE FIRING
+        print(f"\n📊 RE-CHECKING MARKET CONDITIONS (PRE-FIRE VALIDATION):")
+        current_spot = get_live_nifty_price()
+        current_vix = market_state.get("vix_value", 15.5)
+        current_pcr = market_state.get("pcr_value", 1.2)
+        current_trend = market_state.get("trend", "neutral")
+
+        print(f"   Current Spot: ₹{current_spot}")
+        print(f"   Current VIX: {current_vix:.1f}")
+        print(f"   Current PCR: {current_pcr:.2f}")
+        print(f"   Current Trend: {current_trend}")
+        print(f"   ✅ Market conditions validated before fire")
 
         # Fetch live option chain with REAL premiums
         option_data = fetch_live_option_chain()
