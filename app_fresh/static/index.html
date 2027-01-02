@@ -1118,9 +1118,12 @@
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
             <div>
               <h2 style="margin: 0; color: #4ade80;">🚀 Auto-Fire Dashboard</h2>
-              <p style="font-size: 12px; color: #94a3b8; margin: 5px 0 0 0;">Real-time trades • Auto-refresh every 5 seconds</p>
+              <p style="font-size: 12px; color: #94a3b8; margin: 5px 0 0 0;">Real-time trades • Auto-fires every 2 min • Auto-refresh every 5 sec</p>
             </div>
-            <button class="button" onclick="fetchAutoFiredTrades()" style="background: #4ade80; color: #000; padding: 8px 16px; font-size: 12px; font-weight: 600;">🔄 Refresh Now</button>
+            <div style="display: flex; gap: 8px;">
+              <button id="autofire-toggle-btn" class="button" onclick="toggleAutoFire()" style="background: #ef4444; color: #fff; padding: 8px 16px; font-size: 12px; font-weight: 600;">⏸️ Start Auto-Fire</button>
+              <button class="button" onclick="fetchAutoFiredTrades()" style="background: #4ade80; color: #000; padding: 8px 16px; font-size: 12px; font-weight: 600;">🔄 Refresh Now</button>
+            </div>
           </div>
 
           <!-- Auto-Fired Trades Table -->
@@ -5474,7 +5477,7 @@
             const sl = setup.stop_loss_price || parseFloat((setup.stop_loss || '0').replace(/[^\d.]/g, '')) || entry * 0.75;
 
             // Determine option type from strategy name/code
-            const isCall = setup.name.includes('Call') || setup.code.includes('call');
+            const isCall = (setup.name && setup.name.includes('Call')) || (setup.code && setup.code.includes('call'));
             const optionType = isCall ? 'CE' : 'PE';
 
             return `
@@ -5976,6 +5979,64 @@
     // ===== AUTO-FIRE DASHBOARD & NOTIFICATION SYSTEM =====
     let notificationHistory = [];
     const MAX_NOTIFICATIONS = 5;
+    let autoFireEnabled = false;
+    let autoFireInterval = null;
+
+    async function toggleAutoFire() {
+      const btn = document.getElementById('autofire-toggle-btn');
+
+      if (!autoFireEnabled) {
+        // Enable auto-fire
+        autoFireEnabled = true;
+        btn.textContent = '⏹️ Stop Auto-Fire';
+        btn.style.background = '#4ade80';
+        btn.style.color = '#000';
+        console.log('✅ Auto-fire ENABLED - fires every 2 minutes');
+
+        // Fire immediately on enable
+        console.log('🚀 First auto-fire...');
+        await triggerAutoFire();
+
+        // Then fire every 2 minutes (120 seconds)
+        autoFireInterval = setInterval(() => {
+          if (autoFireEnabled) {
+            console.log('🚀 Auto-firing top strategy...');
+            triggerAutoFire();
+          }
+        }, 120000); // 2 minutes
+      } else {
+        // Disable auto-fire
+        autoFireEnabled = false;
+        btn.textContent = '⏸️ Start Auto-Fire';
+        btn.style.background = '#ef4444';
+        btn.style.color = '#fff';
+        console.log('⏹️ Auto-fire DISABLED');
+
+        if (autoFireInterval) {
+          clearInterval(autoFireInterval);
+          autoFireInterval = null;
+        }
+      }
+    }
+
+    async function triggerAutoFire() {
+      try {
+        const res = await fetch('/api/intraday/auto-fire-top', { method: 'POST' });
+        const data = await res.json();
+
+        if (data.fired) {
+          console.log('✅ FIRED:', data.trade.strategy);
+          displayNotification(data.trade.strategy, data.trade.entry, 'fire');
+        } else {
+          console.log('⏸️ Not fired:', data.message);
+        }
+
+        // Refresh dashboard immediately
+        await fetchAutoFiredTrades();
+      } catch (error) {
+        console.error('Auto-fire error:', error);
+      }
+    }
 
     async function fetchAutoFiredTrades() {
       try {
@@ -6141,6 +6202,11 @@
     // Start auto-refresh immediately when page loads (no delay)
     document.addEventListener('DOMContentLoaded', () => {
       startAutoRefresh();
+      // Also analyze intraday strategies immediately
+      setTimeout(() => {
+        console.log('📊 Auto-analyzing intraday strategies on page load...');
+        analyzeIntradayStrategies();
+      }, 500);
     });
   </script>
 </body>
