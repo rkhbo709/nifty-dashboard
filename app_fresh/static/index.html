@@ -4909,6 +4909,11 @@
           return;
         }
 
+        // Show loading
+        const msg = document.getElementById('strategies-msg');
+        msg.textContent = '⏳ Fetching REAL premiums from market...';
+        msg.style.color = '#facc15';
+
         const response = await fetch('/api/strategies/fire', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -4922,15 +4927,49 @@
         const result = await response.json();
 
         if (result.status === 'success') {
-          alert(`✅ Strategy FIRED!\n${strategyName}\n\n${result.message}`);
-          // Log to status message
-          const msg = document.getElementById('strategies-msg');
-          msg.textContent = '🔥 ' + strategyName + ' FIRED at ' + new Date().toLocaleTimeString();
-          msg.style.color = '#ef4444';
+          const order = result.order || {};
+
+          // Build detailed message with REAL premiums
+          let orderInfo = `✅ STRATEGY FIRED!\n\n`;
+          orderInfo += `Strategy: ${strategyName}\n`;
+          orderInfo += `Spot Price: ₹${order.spot}\n`;
+          orderInfo += `ATM Strike: ₹${order.atm}\n`;
+          orderInfo += `Type: ${order.type}\n\n`;
+
+          if (order.sell_premium !== undefined) {
+            orderInfo += `💰 REAL Sell Premium: ₹${order.sell_premium.toFixed(2)}\n`;
+          }
+          if (order.buy_premium !== undefined) {
+            orderInfo += `💰 REAL Buy Premium: ₹${order.buy_premium.toFixed(2)}\n`;
+          }
+          if (order.net_credit !== undefined) {
+            orderInfo += `Net Credit: ₹${order.net_credit.toFixed(2)}\n`;
+          }
+          if (order.max_profit !== undefined) {
+            orderInfo += `Max Profit: ₹${order.max_profit.toFixed(0)}\n`;
+          }
+          if (order.max_loss !== undefined) {
+            orderInfo += `Max Loss: ${typeof order.max_loss === 'number' ? '₹' + order.max_loss.toFixed(0) : order.max_loss}\n`;
+          }
+
+          orderInfo += `\nData: ${result.data_source === 'live' ? '✅ LIVE Market' : '⚠️ Mock Premiums'}\n`;
+          orderInfo += `Mode: ${result.mode}\n`;
+          orderInfo += `Time: ${new Date().toLocaleTimeString()}`;
+
+          alert(orderInfo);
+
+          // Update status
+          msg.textContent = `🔥 ${strategyName} FIRED | Data: ${result.data_source} | ${new Date().toLocaleTimeString()}`;
+          msg.style.color = '#4ade80';
         } else {
+          msg.textContent = '❌ ' + result.message;
+          msg.style.color = '#f87171';
           alert('❌ Fire failed: ' + result.message);
         }
       } catch (error) {
+        const msg = document.getElementById('strategies-msg');
+        msg.textContent = '❌ Error: ' + error.message;
+        msg.style.color = '#f87171';
         alert('Error firing strategy: ' + error.message);
       }
     }
