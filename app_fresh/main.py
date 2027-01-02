@@ -4081,6 +4081,39 @@ def get_strategy_analysis():
             "strategies_table": []
         }
 
+@app.post("/api/phase4/fire-trade")
+async def fire_trade(request: Request):
+    """Execute a demo trade for selected strategy"""
+    try:
+        data = await request.json()
+        strategy = data.get("strategy", "SELL_PUT_SPREAD")
+
+        spot = get_live_nifty_price()
+        strike = round(spot / 100) * 100  # ATM strike
+
+        # Generate trade details based on strategy
+        if "SELL" in strategy:
+            entry_price = 150
+            target_price = 200
+            stop_loss = 100
+        else:
+            entry_price = 145
+            target_price = 200
+            stop_loss = 80
+
+        return {
+            "status": "success",
+            "trade_id": f"DEMO_{int(__import__('time').time())}",
+            "strategy": strategy,
+            "strike": strike,
+            "entry_price": entry_price,
+            "target_price": target_price,
+            "stop_loss": stop_loss,
+            "message": f"Trade executed: {strategy}"
+        }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
 @app.get("/api/phase4/decision-history")
 def get_decision_history(limit: int = 50):
     """Get recent trading decisions from closed positions"""
