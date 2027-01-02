@@ -4892,8 +4892,10 @@
                   </div>
                   <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
                     <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>⚠️ RISK & MARGIN</strong></div>
-                    <div style="font-size: 11px; color: #f87171; margin-bottom: 4px;">Margin Req: ₹6,500</div>
-                    <div style="font-size: 11px; color: #ef4444; margin-bottom: 4px;">Capital at Risk: ₹6,500</div>
+                    <div style="font-size: 11px; color: #f87171; margin-bottom: 4px;">Margin Req: ${strat.margin_note}</div>
+                    <div style="font-size: 10px; color: #fbbf24; margin-bottom: 4px;">
+                      ${strat.margin_note.includes('hedge') ? '✅ Hedge reduces risk' : '⚠️ No hedge - full margin'}
+                    </div>
                     <div style="font-size: 10px; color: #94a3b8;">SL Level: ~₹50 above entry</div>
                   </div>
                 </div>

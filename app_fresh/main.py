@@ -4475,6 +4475,7 @@ Score 0-100 based on:
                         # Match to our strategy list
                         for strat in all_strategies:
                             if strat["name"].upper() in strategy_name.upper() or strat["code"] in strategy_name.lower():
+                                margin, margin_note = calculate_margin_required(strat["code"], {})
                                 strategy_scores[strat["code"]] = {
                                     "name": strat["name"],
                                     "description": strat["description"],
@@ -4482,7 +4483,9 @@ Score 0-100 based on:
                                     "risk": strat["risk"],
                                     "score": score,
                                     "reasoning": reasoning,
-                                    "action": action
+                                    "action": action,
+                                    "margin_required": margin,
+                                    "margin_note": margin_note
                                 }
                                 break
                 except (ValueError, IndexError):
@@ -4491,6 +4494,7 @@ Score 0-100 based on:
         # Fill in any missing strategies with default scores
         for strat in all_strategies:
             if strat["code"] not in strategy_scores:
+                margin, margin_note = calculate_margin_required(strat["code"], {})
                 strategy_scores[strat["code"]] = {
                     "name": strat["name"],
                     "description": strat["description"],
@@ -4498,7 +4502,9 @@ Score 0-100 based on:
                     "risk": strat["risk"],
                     "score": 50,
                     "reasoning": "Standard conditions - neutral signal",
-                    "action": "NEUTRAL"
+                    "action": "NEUTRAL",
+                    "margin_required": margin,
+                    "margin_note": margin_note
                 }
 
         # Sort by score (highest first)
@@ -4595,6 +4601,50 @@ def fetch_live_option_chain(instrument="NIFTY"):
     except Exception as e:
         print(f"⚠️ Error fetching option chain: {str(e)}")
         return None
+
+def calculate_margin_required(strategy_code, order_details):
+    """Calculate margin required based on strategy type and hedge"""
+    LOT = 65
+
+    # Spread strategies with hedges - margin = spread width
+    spread_strategies = {
+        "bull_call_spread": 100,      # Buy call + Sell call = width of ₹100
+        "bull_put_spread": 100,       # Sell put + Buy put = width of ₹100
+        "iron_butterfly": 100,        # Sell strangle + Buy strangle = width
+        "vwap_credit": 100,           # Sell put + Buy put hedge
+        "orb_credit": 100,            # Sell call + Buy call hedge
+        "stoxkart_credit": 100,       # Sell put + Buy put hedge
+        "sell_spreads": 100,          # Generic spread
+    }
+
+    # Naked strategies - full margin requirement
+    naked_strategies = {
+        "naked_call": 50000,          # Full margin for naked call sell
+        "naked_put": 15000,           # Margin for naked put sell (ATM-100 = ₹15,000 capital)
+        "straddle": 3000,             # Long straddle - just buy premium
+        "vwap": 3000,                 # Long positions
+        "vwap_slope": 3000,
+        "orb": 5000,                  # Breakout positions
+        "smc": 5000,
+        "future": 30000,              # Futures margin
+        "claude": 5000,               # AI signal margin
+    }
+
+    if strategy_code in spread_strategies:
+        # For spreads: margin = (spread width * lot size)
+        width = spread_strategies[strategy_code]
+        margin = width * LOT
+        margin_note = f"₹{margin:,} (spread hedge reduces risk)"
+        return margin, margin_note
+    elif strategy_code in naked_strategies:
+        margin = naked_strategies[strategy_code]
+        margin_note = f"₹{margin:,} (NAKED - no hedge)"
+        return margin, margin_note
+    else:
+        # Default
+        margin = 5000
+        margin_note = f"₹{margin:,}"
+        return margin, margin_note
 
 def build_strategy_order(strategy_code, option_data):
     """Build detailed order with REAL or MOCK premiums based on strategy"""
