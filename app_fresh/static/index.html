@@ -6092,15 +6092,12 @@
     }
 
     function startAutoRefresh() {
-      // Initial fetch
+      // Initial fetch immediately - don't wait, show trades now
       fetchAutoFiredTrades();
 
-      // Auto-refresh every 5 seconds
+      // Auto-refresh every 5 seconds - always fetch (no tab check needed)
       setInterval(() => {
-        const intradayTab = document.querySelector('[data-tab-panel="intraday"]');
-        if (intradayTab && intradayTab.classList.contains('active')) {
-          fetchAutoFiredTrades();
-        }
+        fetchAutoFiredTrades();
       }, 5000);
     }
 
@@ -6130,11 +6127,9 @@
     `;
     document.head.appendChild(style);
 
-    // Start auto-refresh when page loads
-    window.addEventListener('load', () => {
-      setTimeout(() => {
-        startAutoRefresh();
-      }, 1000);
+    // Start auto-refresh immediately when page loads (no delay)
+    document.addEventListener('DOMContentLoaded', () => {
+      startAutoRefresh();
     });
   </script>
 </body>
