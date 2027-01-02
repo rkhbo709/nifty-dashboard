@@ -4338,6 +4338,30 @@ def analyze_intraday_strategies():
         breadth = market_state.get("breadth_ratio") or 0.6
         trend = market_state.get("trend") or "neutral"
 
+        # Get support/resistance levels (with key levels)
+        try:
+            sr_data = get_support_resistance_endpoint()
+            support = sr_data.get("support", round(spot - 150))
+            resistance = sr_data.get("resistance", round(spot + 150))
+            pivot = sr_data.get("pivot", round(spot))
+            supports_list = sr_data.get("supports", [])
+            resistances_list = sr_data.get("resistances", [])
+        except:
+            support = round(spot - 150)
+            resistance = round(spot + 150)
+            pivot = round(spot)
+            supports_list = [{"level": support}]
+            resistances_list = [{"level": resistance}]
+
+        # Get order flow (buy/sell pressure)
+        try:
+            flow_data = get_order_flow_profile()
+            buy_pressure = flow_data.get("buy_pressure", 52)
+            sell_pressure = flow_data.get("sell_pressure", 48)
+        except:
+            buy_pressure = 52
+            sell_pressure = 48
+
         # Get premiums
         opts = option_data.get("option_data", {}) if option_data else {}
         atm = option_data.get("atm_strike", round(spot / 100) * 100) if option_data else round(spot / 100) * 100
@@ -4493,11 +4517,19 @@ def analyze_intraday_strategies():
         ]
 
         # Score with LLM
+        supports_str = " | ".join([f"S{i+1}={s['level']}" for i, s in enumerate(supports_list[:2])])
+        resistances_str = " | ".join([f"R{i+1}={r['level']}" for i, r in enumerate(resistances_list[:2])])
+
         prompt = f"""You are an expert OPTIONS intraday trader. Score these OPTIONS strategies (15-120 min holds only):
 
 MARKET CONDITIONS (LIVE):
 - Spot: ₹{spot} (ATM = {atm})
+- Key Support/Resistance: {supports_str} | PIVOT={pivot} | {resistances_str}
+- Price Position: {f'NEAR SUPPORT' if spot < pivot else f'NEAR RESISTANCE' if spot > pivot else 'AT PIVOT'}
 - ATM Call Premium: ₹{ce_atm:.0f} | ATM Put Premium: ₹{pe_atm:.0f}
+- Order Flow: BUY pressure {buy_pressure}% | SELL pressure {sell_pressure}% (guide breakout direction)
+- Market Breadth: {int(breadth*100)}% (60%+ = strong trend, <40% = weak/consolidation)
+- PCR Ratio: {pcr:.2f} (>1.2=bullish, <0.8=bearish)
 - VIX: {vix:.1f} (Low<12=high decay, Medium=normal, High>18=high volatility)
 - Trend: {trend} (bullish/bearish/neutral)
 - Time: {datetime.now().strftime('%H:%M')} (opens 9:15, closes 3:30)
@@ -4513,12 +4545,15 @@ INTRADAY OPTIONS STRATEGIES (ALL INVOLVE BUYING/SELLING CALLS OR PUTS):
 
 For EACH, provide:
 1. Score (0-100): Fit for current conditions
-2. Reasoning: Why this OPTIONS setup works now (consider Greeks: delta, theta, vega)
+2. Reasoning: Why this OPTIONS setup works now (Greeks + Order Flow + S/R levels)
 3. Action: FIRE NOW / WAIT / AVOID
 
 Score high if:
+- Order Flow favors direction (high BUY % for calls, high SELL % for puts)
+- Price near key Support/Resistance (breakout/bounce plays have better odds)
 - VIX/IV favors the strategy (high IV=sell premium, low IV=buy movement)
 - Greek advantage works (theta decay, delta direction, vega move)
+- Breadth is strong (60%+) for trend-following, consolidating (<40%) for reversal
 - Time of day suitable (ORB=morning, Premium=all day)
 - Profit target achievable in hold time
 
