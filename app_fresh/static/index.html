@@ -4850,12 +4850,15 @@
           document.getElementById('top-strategies').innerHTML = topHtml;
         }
 
-        // Display all strategies in table
+        // Display all strategies in table with expandable details
         if (data.strategies && data.strategies.length > 0) {
+          const premiums = data.premiums || {};
           const tableHtml = data.strategies.map((strat, idx) => `
-            <tr style="border-bottom: 1px solid #334155; ${idx % 2 === 0 ? 'background: rgba(30, 41, 59, 0.5);' : ''}">
+            <tr style="border-bottom: 1px solid #334155; ${idx % 2 === 0 ? 'background: rgba(30, 41, 59, 0.5);' : ''} cursor: pointer;" onclick="toggleStrategyDetails('strat-${idx}')">
               <td style="padding: 10px; color: #cbd5e1; text-align: center;">${idx + 1}</td>
-              <td style="padding: 10px; color: #60a5fa; font-weight: 600;">${strat.name}</td>
+              <td style="padding: 10px; color: #60a5fa; font-weight: 600;">
+                <span id="expand-icon-${idx}">▶</span> ${strat.name}
+              </td>
               <td style="padding: 10px; text-align: center;">
                 <span style="font-size: 14px; font-weight: 700; color: ${getScoreColor(strat.score)};">${strat.score}</span>
                 <div style="font-size: 10px; color: #94a3b8; width: 100%; height: 4px; background: #1e293b; border-radius: 2px; margin-top: 4px;">
@@ -4868,7 +4871,32 @@
                 <span style="padding: 4px 8px; background: ${getActionBg(strat.action)}; color: ${getActionColor(strat.action)}; border-radius: 4px; font-size: 10px; font-weight: 600; white-space: nowrap;">${strat.action}</span>
               </td>
               <td style="padding: 10px; text-align: center;">
-                <button class="button" style="padding: 4px 8px; font-size: 10px; background: #ef4444;" onclick="enableStrategy('${strat.name}', '${strat.reasoning}', ${strat.score})">🔥 Fire</button>
+                <button class="button" style="padding: 4px 8px; font-size: 10px; background: #ef4444;" onclick="event.stopPropagation(); enableStrategy('${strat.name}', '${strat.reasoning}', ${strat.score})">🔥 Fire</button>
+              </td>
+            </tr>
+            <tr id="strat-${idx}" style="display: none; background: rgba(15, 23, 42, 0.8); border-bottom: 2px solid #334155;">
+              <td colspan="7" style="padding: 15px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                  <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+                    <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>💰 PREMIUMS</strong></div>
+                    ${premiums.call_premium_atm ? `<div style="font-size: 11px; color: #60a5fa; margin-bottom: 4px;">CE ATM: ₹${premiums.call_premium_atm.toFixed(2)}</div>` : ''}
+                    ${premiums.put_premium_atm ? `<div style="font-size: 11px; color: #ec4899; margin-bottom: 8px;">PE ATM: ₹${premiums.put_premium_atm.toFixed(2)}</div>` : ''}
+                    ${premiums.call_premium_200 ? `<div style="font-size: 10px; color: #94a3b8; margin-bottom: 2px;">CE +200: ₹${premiums.call_premium_200.toFixed(2)}</div>` : ''}
+                    ${premiums.put_premium_200 ? `<div style="font-size: 10px; color: #94a3b8;">PE +200: ₹${premiums.put_premium_200.toFixed(2)}</div>` : ''}
+                  </div>
+                  <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+                    <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>📊 P&L TARGETS</strong></div>
+                    <div style="font-size: 11px; color: #22c55e; margin-bottom: 4px;">50% Target: ₹${(premiums.call_premium_atm ? (premiums.call_premium_atm * 0.5).toFixed(0) : '-')}</div>
+                    <div style="font-size: 11px; color: #4ade80; margin-bottom: 8px;">100% Target: ₹${(premiums.call_premium_atm ? premiums.call_premium_atm.toFixed(0) : '-')}</div>
+                    <div style="font-size: 10px; color: #fbbf24;">Max Profit: ~₹${(premiums.call_premium_atm * 65).toFixed(0) || '-'}</div>
+                  </div>
+                  <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+                    <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>⚠️ RISK & MARGIN</strong></div>
+                    <div style="font-size: 11px; color: #f87171; margin-bottom: 4px;">Margin Req: ₹6,500</div>
+                    <div style="font-size: 11px; color: #ef4444; margin-bottom: 4px;">Capital at Risk: ₹6,500</div>
+                    <div style="font-size: 10px; color: #94a3b8;">SL Level: ~₹50 above entry</div>
+                  </div>
+                </div>
               </td>
             </tr>
           `).join('');
@@ -4904,6 +4932,20 @@
       if (action.includes('BUY') && !action.includes('STRONG')) return '#60a5fa';
       if (action.includes('NEUTRAL')) return '#facc15';
       return '#f87171';
+    }
+
+    function toggleStrategyDetails(rowId) {
+      const row = document.getElementById(rowId);
+      const idx = rowId.replace('strat-', '');
+      const icon = document.getElementById('expand-icon-' + idx);
+
+      if (row.style.display === 'none') {
+        row.style.display = 'table-row';
+        icon.textContent = '▼';
+      } else {
+        row.style.display = 'none';
+        icon.textContent = '▶';
+      }
     }
 
     async function enableStrategy(strategyName, reasoning, confidence) {
