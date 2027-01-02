@@ -5047,7 +5047,7 @@ def analyze_hardcoded():
             {"name": "Swing Breakdown Put", "code": "swing_breakdown", "score": 58, "entry": "₹80", "target": "₹50", "stop_loss": "₹110"},
             {"name": "Iron Butterfly", "code": "iron_butterfly", "score": 45, "entry": "₹95", "target": "₹50", "stop_loss": "₹200"}
         ],
-        "top_strategy": {"name": "ORB BUY Call", "score": 92}
+        "top_strategy": {"name": "ORB BUY Call", "code": "orb_call", "score": 92, "entry": "₹95", "target": "₹150", "stop_loss": "₹76", "reasoning": "Strong ORB setup"}
     }
 
 @app.post("/api/intraday/test-fire-mock")
