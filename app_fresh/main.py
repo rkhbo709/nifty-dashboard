@@ -4876,6 +4876,12 @@ def auto_fire_top_intraday_strategy():
         top_strategy = analysis["strategies"][0]  # TOP 1 ONLY
         print(f"✅ Top strategy: {top_strategy['name']} (Score: {top_strategy['score']})")
 
+        # Ensure all required fields exist
+        if 'code' not in top_strategy:
+            top_strategy['code'] = top_strategy.get('code', 'orb_call')
+        if 'reasoning' not in top_strategy:
+            top_strategy['reasoning'] = "Hardcoded strategy"
+
         # Fixed lot size = 2
         LOT_SIZE = 2
         NIFTY_LOT_SIZE = 75
