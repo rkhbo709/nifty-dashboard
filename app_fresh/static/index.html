@@ -1002,9 +1002,33 @@
           </div>
         </div>
 
+        <!-- Today's Fired Trades -->
+        <div class="card">
+          <h2>🔥 Today's Fired Trades (Active Orders)</h2>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Time</th>
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Strategy</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Confidence</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Margin</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Max Profit</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Max Loss</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Status</th>
+                </tr>
+              </thead>
+              <tbody id="fired-trades-tbody">
+                <tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">No trades fired yet today</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="status-msg" id="fired-trades-msg">Ready to fire strategies</div>
+        </div>
+
         <!-- All 12 Strategies Ranked List -->
         <div class="card">
-          <h2>📋 All 12 Strategies (Ranked by Score)</h2>
+          <h2>📋 All 15 Strategies (Ranked by Score)</h2>
           <div style="overflow-x: auto;">
             <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
               <thead>
@@ -4809,6 +4833,46 @@
       }
     }
 
+    // Track fired trades for display
+    let firedTrades = [];
+
+    function addFiredTrade(strategyName, confidence, margin, maxProfit, maxLoss) {
+      const time = new Date().toLocaleTimeString();
+      firedTrades.push({
+        time,
+        strategy: strategyName,
+        confidence,
+        margin,
+        maxProfit,
+        maxLoss,
+        status: '✅ Active'
+      });
+      updateFiredTradesDisplay();
+    }
+
+    function updateFiredTradesDisplay() {
+      const tbody = document.getElementById('fired-trades-tbody');
+      if (firedTrades.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">No trades fired yet today</td></tr>';
+        return;
+      }
+
+      const html = firedTrades.map((trade, idx) => `
+        <tr style="border-bottom: 1px solid #334155; ${idx % 2 === 0 ? 'background: rgba(30, 41, 59, 0.5);' : ''}">
+          <td style="padding: 10px; color: #cbd5e1;">${trade.time}</td>
+          <td style="padding: 10px; color: #60a5fa; font-weight: 600;">${trade.strategy}</td>
+          <td style="padding: 10px; text-align: center; color: #fbbf24;">${trade.confidence}%</td>
+          <td style="padding: 10px; text-align: center; color: #cbd5e1;">₹${trade.margin.toLocaleString()}</td>
+          <td style="padding: 10px; text-align: center; color: #4ade80;">₹${(typeof trade.maxProfit === 'number' ? trade.maxProfit.toLocaleString() : trade.maxProfit)}</td>
+          <td style="padding: 10px; text-align: center; color: #ef4444;">₹${(typeof trade.maxLoss === 'number' ? trade.maxLoss.toLocaleString() : trade.maxLoss)}</td>
+          <td style="padding: 10px; text-align: center; color: #4ade80;">${trade.status}</td>
+        </tr>
+      `).join('');
+      tbody.innerHTML = html;
+      document.getElementById('fired-trades-msg').textContent = `✅ ${firedTrades.length} trade(s) fired today`;
+      document.getElementById('fired-trades-msg').style.color = '#4ade80';
+    }
+
     // Strategy Analysis functions
     async function analyzeStrategies() {
       try {
@@ -5089,6 +5153,11 @@
           // Update trade count display
           document.getElementById('daily-trades-count').textContent = `${tradeStatus.fired_today}/${tradeStatus.max_per_day}`;
           document.getElementById('daily-trades-remaining').textContent = tradeStatus.remaining;
+
+          // Add to fired trades display
+          const maxProfit = order.max_profit || order.target_100pct || 'Variable';
+          const maxLoss = order.max_loss || 'Variable';
+          addFiredTrade(strategyName, confidence, result.margin_required || 6500, maxProfit, maxLoss);
         } else {
           msg.textContent = '❌ ' + result.message;
           msg.style.color = '#f87171';
