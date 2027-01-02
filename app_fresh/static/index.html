@@ -244,6 +244,7 @@
         <button class="tab-btn" data-tab="paper-trades">📝 Paper Trading</button>
         <button class="tab-btn" data-tab="position-mgr">📊 Position Manager</button>
         <button class="tab-btn" data-tab="strategies">⚙️ Strategies</button>
+        <button class="tab-btn" data-tab="intraday">⚡ Intraday</button>
         <button class="tab-btn" data-tab="stocks">Stock Scanner</button>
         <button class="tab-btn" data-tab="trades">Trades</button>
         <button class="tab-btn" data-tab="fii-dii">FII / DII</button>
@@ -1091,6 +1092,136 @@
               <div style="font-size: 11px; color: #cbd5e1;">Poor fit for current conditions. Wait for better setup.</div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div class="tab-content" data-tab-panel="intraday">
+        <!-- Intraday Trading Dashboard -->
+        <div class="card" style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(34, 197, 94, 0.1) 100%); border-left: 4px solid #3b82f6;">
+          <h1>⚡ INTRADAY TRADING SYSTEM</h1>
+          <p style="color: #94a3b8; margin-top: 10px;">Quick entry/exit strategies • 15-120 minute holds • Auto-close after max time • High win rate setups</p>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="card">
+          <h2>📊 Intraday Session Stats</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 15px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Intraday Trades</div>
+              <div style="font-size: 20px; font-weight: 600; color: #60a5fa;" id="intraday-count">0</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Quick Profits</div>
+              <div style="font-size: 20px; font-weight: 600; color: #4ade80;" id="intraday-pnl">₹0</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Win Rate</div>
+              <div style="font-size: 20px; font-weight: 600; color: #a78bfa;" id="intraday-wr">0%</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Current Time</div>
+              <div style="font-size: 20px; font-weight: 600; color: #fbbf24;" id="intraday-time">--:--</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Intraday Analysis -->
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2 style="margin: 0;">⚡ Live Intraday Setups (15-120 min holds)</h2>
+            <button class="button" onclick="analyzeIntradayStrategies()" style="background: #3b82f6; padding: 8px 16px; font-size: 12px;">🔄 Refresh Now</button>
+          </div>
+          <p style="color: #94a3b8; font-size: 12px; margin-bottom: 15px;">LLM analyzes: ORB, VWAP Bounce, Support/Resistance, RSI Divergence, MACD, Premium Sellers (Naked/Spreads with far OTM hedges)</p>
+
+          <!-- Intraday Market Conditions -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 15px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Spot Price</div>
+              <div style="font-size: 18px; font-weight: 600; color: #60a5fa;" id="intraday-spot">₹-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">VIX (Volatility)</div>
+              <div style="font-size: 18px; font-weight: 600; color: #f59e0b;" id="intraday-vix">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Trend Direction</div>
+              <div style="font-size: 18px; font-weight: 600; color: #4ade80;" id="intraday-trend">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Market Quality</div>
+              <div style="font-size: 18px; font-weight: 600; color: #60a5fa;" id="intraday-quality">-</div>
+            </div>
+          </div>
+
+          <!-- Top Intraday Setups -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+            <div id="intraday-top-1" style="background: #0f172a; padding: 15px; border-radius: 6px; border-top: 3px solid #4ade80;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">🥇 TOP SETUP #1</div>
+              <div style="font-size: 12px; color: #e2e8f0; font-weight: 600; margin-bottom: 8px;" id="intraday-setup-1">Loading...</div>
+              <div style="font-size: 10px; color: #cbd5e1; line-height: 1.4;" id="intraday-desc-1">Analyzing...</div>
+            </div>
+            <div id="intraday-top-2" style="background: #0f172a; padding: 15px; border-radius: 6px; border-top: 3px solid #60a5fa;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">🥈 TOP SETUP #2</div>
+              <div style="font-size: 12px; color: #e2e8f0; font-weight: 600; margin-bottom: 8px;" id="intraday-setup-2">Loading...</div>
+              <div style="font-size: 10px; color: #cbd5e1; line-height: 1.4;" id="intraday-desc-2">Analyzing...</div>
+            </div>
+            <div id="intraday-top-3" style="background: #0f172a; padding: 15px; border-radius: 6px; border-top: 3px solid #fbbf24;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">🥉 TOP SETUP #3</div>
+              <div style="font-size: 12px; color: #e2e8f0; font-weight: 600; margin-bottom: 8px;" id="intraday-setup-3">Loading...</div>
+              <div style="font-size: 10px; color: #cbd5e1; line-height: 1.4;" id="intraday-desc-3">Analyzing...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Today's Intraday Trades -->
+        <div class="card">
+          <h2>🔥 Today's Intraday Trades (Active & Closed)</h2>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Entry Time</th>
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Setup</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Entry</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Target</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">SL</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Hold Time</th>
+                  <th style="padding: 12px; text-align: right; color: #cbd5e1;">P&L</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Status</th>
+                </tr>
+              </thead>
+              <tbody id="intraday-trades-tbody">
+                <tr><td colspan="8" style="text-align: center; padding: 20px; color: #94a3b8;">No intraday trades today</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="status-msg" id="intraday-trades-msg">Ready for intraday setups</div>
+        </div>
+
+        <!-- All Intraday Setups Table -->
+        <div class="card">
+          <h2>📋 All Intraday Setups (Ranked by Score)</h2>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Rank</th>
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Setup</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Score</th>
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Entry Point</th>
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Target/Exit</th>
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Stop Loss</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Hold Time</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Win Rate</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="intraday-setups-tbody">
+                <tr><td colspan="9" style="text-align: center; padding: 20px; color: #94a3b8;">Click "Refresh Now" to analyze intraday setups...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="status-msg" id="intraday-setups-msg">Ready to analyze</div>
         </div>
       </div>
 
@@ -5239,6 +5370,131 @@
         msg.style.color = '#f87171';
         alert('Error firing strategy: ' + error.message);
       }
+    }
+
+    // Intraday trading functions
+    let intradayTrades = [];
+
+    async function analyzeIntradayStrategies() {
+      try {
+        const msg = document.getElementById('intraday-setups-msg');
+        msg.textContent = '⚡ Analyzing intraday setups...';
+        msg.style.color = '#3b82f6';
+
+        const response = await fetch('/api/intraday/analyze');
+        const data = await response.json();
+
+        if (data.status !== 'success') {
+          msg.textContent = '✗ Analysis failed: ' + (data.message || 'Unknown error');
+          msg.style.color = '#f87171';
+          return;
+        }
+
+        // Update market conditions
+        const cond = data.market_conditions || {};
+        document.getElementById('intraday-spot').textContent = '₹' + (cond.spot || '-');
+        document.getElementById('intraday-vix').textContent = (cond.vix || '-').toFixed(1);
+        document.getElementById('intraday-trend').textContent = (cond.trend || '-').toUpperCase();
+
+        // Quality indicator
+        const vix = cond.vix || 15;
+        let quality = vix < 12 ? '🔴 Quiet' : vix < 18 ? '🟢 Good' : '🔵 Volatile';
+        document.getElementById('intraday-quality').textContent = quality;
+
+        // Update live time
+        document.getElementById('intraday-time').textContent = new Date().toLocaleTimeString().slice(0, 5);
+
+        // Show top 3
+        if (data.top_3 && data.top_3.length > 0) {
+          data.top_3.forEach((setup, idx) => {
+            const div = document.getElementById(`intraday-top-${idx + 1}`);
+            const setupName = document.getElementById(`intraday-setup-${idx + 1}`);
+            const desc = document.getElementById(`intraday-desc-${idx + 1}`);
+
+            setupName.textContent = setup.name + ` (${setup.score}%)`;
+            desc.innerHTML = `
+              <strong>Entry:</strong> ${setup.entry}<br/>
+              <strong>Target:</strong> ${setup.target}<br/>
+              <strong>SL:</strong> ${setup.stop_loss}<br/>
+              <strong>Hold:</strong> ${setup.max_hold}
+            `;
+          });
+        }
+
+        // Display all setups in table
+        if (data.strategies && data.strategies.length > 0) {
+          const tableHtml = data.strategies.map((setup, idx) => `
+            <tr style="border-bottom: 1px solid #334155; ${idx % 2 === 0 ? 'background: rgba(30, 41, 59, 0.5);' : ''}">
+              <td style="padding: 10px; color: #cbd5e1; text-align: center;">${idx + 1}</td>
+              <td style="padding: 10px; color: #60a5fa; font-weight: 600;">${setup.name}</td>
+              <td style="padding: 10px; text-align: center;">
+                <span style="font-size: 14px; font-weight: 700; color: ${setup.score >= 70 ? '#4ade80' : setup.score >= 50 ? '#60a5fa' : '#f87171'};">${setup.score}</span>
+              </td>
+              <td style="padding: 10px; font-size: 10px; color: #cbd5e1;">${setup.entry}</td>
+              <td style="padding: 10px; font-size: 10px; color: #4ade80;">${setup.target}</td>
+              <td style="padding: 10px; font-size: 10px; color: #ef4444;">${setup.stop_loss}</td>
+              <td style="padding: 10px; text-align: center; font-size: 10px; color: #fbbf24;">${setup.max_hold}</td>
+              <td style="padding: 10px; text-align: center; color: #a78bfa;">${setup.win_rate}</td>
+              <td style="padding: 10px; text-align: center;">
+                <button class="button" style="padding: 4px 8px; font-size: 10px; background: #3b82f6;"
+                  onclick="fireIntradaySetup('${setup.name}', '${setup.code}', ${setup.score})">📌 Entry</button>
+              </td>
+            </tr>
+          `).join('');
+          document.getElementById('intraday-setups-tbody').innerHTML = tableHtml;
+        }
+
+        msg.textContent = `✅ Intraday analysis complete - ${data.strategies ? data.strategies.length : 0} setups ready`;
+        msg.style.color = '#4ade80';
+
+      } catch (error) {
+        document.getElementById('intraday-setups-msg').textContent = '✗ Error: ' + error.message;
+        document.getElementById('intraday-setups-msg').style.color = '#f87171';
+      }
+    }
+
+    function fireIntradaySetup(setupName, setupCode, confidence) {
+      const entry = prompt(`📌 ${setupName}\n\nEnter your entry price (or leave blank for market):`);
+      if (entry === null) return;
+
+      const entryPrice = entry ? parseFloat(entry) : 'Market';
+      const time = new Date().toLocaleTimeString();
+
+      intradayTrades.push({
+        time,
+        setup: setupName,
+        code: setupCode,
+        entry: entryPrice,
+        status: '🟢 Active'
+      });
+
+      alert(`✅ INTRADAY ENTRY MARKED!\n\nSetup: ${setupName}\nEntry: ${entryPrice}\nTime: ${time}\n\n⏰ Remember: Hard exit after max hold time!`);
+      updateIntradayTradesDisplay();
+    }
+
+    function updateIntradayTradesDisplay() {
+      const tbody = document.getElementById('intraday-trades-tbody');
+      if (intradayTrades.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 20px; color: #94a3b8;">No intraday trades today</td></tr>';
+        document.getElementById('intraday-count').textContent = '0';
+        return;
+      }
+
+      const html = intradayTrades.map((trade, idx) => `
+        <tr style="border-bottom: 1px solid #334155; ${idx % 2 === 0 ? 'background: rgba(30, 41, 59, 0.5);' : ''}">
+          <td style="padding: 10px; color: #cbd5e1;">${trade.time}</td>
+          <td style="padding: 10px; color: #60a5fa; font-weight: 600;">${trade.setup}</td>
+          <td style="padding: 10px; text-align: center; color: #cbd5e1;">₹${typeof trade.entry === 'number' ? trade.entry.toFixed(2) : trade.entry}</td>
+          <td style="padding: 10px; text-align: center; color: #cbd5e1;">-</td>
+          <td style="padding: 10px; text-align: center; color: #cbd5e1;">-</td>
+          <td style="padding: 10px; text-align: center; color: #fbbf24;">-</td>
+          <td style="padding: 10px; text-align: right; color: #cbd5e1;">-</td>
+          <td style="padding: 10px; text-align: center; color: #4ade80;">${trade.status}</td>
+        </tr>
+      `).join('');
+      tbody.innerHTML = html;
+      document.getElementById('intraday-count').textContent = intradayTrades.length;
+      document.getElementById('intraday-trades-msg').textContent = `✅ ${intradayTrades.length} intraday setup(s) entered today`;
     }
 
     // Paper Trading functions

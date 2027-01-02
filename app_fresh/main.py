@@ -4314,6 +4314,227 @@ def get_available_strategies():
         ]
     }
 
+@app.get("/api/intraday/analyze")
+def analyze_intraday_strategies():
+    """Analyze and score INTRADAY strategies only (15-120 minute holds)"""
+    if not llm_client:
+        return {
+            "status": "error",
+            "message": "LLM not available",
+            "strategies": []
+        }
+
+    try:
+        print("\n⚡ INTRADAY STRATEGY ANALYSIS (Quick Entry/Exit)")
+
+        # Fetch REAL premiums
+        option_data = fetch_live_option_chain()
+        premium_source = "LIVE" if option_data else "MOCK"
+
+        # Market conditions
+        spot = (option_data.get("spot_price") if option_data else None) or market_state.get("nifty_price") or 25300
+        vix = market_state.get("vix_value") or 15.5
+        pcr = market_state.get("pcr_value") or 1.2
+        breadth = market_state.get("breadth_ratio") or 0.6
+        trend = market_state.get("trend") or "neutral"
+
+        # Get premiums
+        opts = option_data.get("option_data", {}) if option_data else {}
+        atm = option_data.get("atm_strike", round(spot / 100) * 100) if option_data else round(spot / 100) * 100
+        ce_atm = opts.get(atm, {}).get("ce_ltp", 100) if opts else 100
+        pe_atm = opts.get(atm, {}).get("pe_ltp", 80) if opts else 80
+
+        # INTRADAY-ONLY STRATEGIES
+        intraday_strategies = [
+            {
+                "name": "ORB (Open Range Breakout)",
+                "code": "orb_intraday",
+                "description": "Trade first 15 min breakout with 30-50 pt target",
+                "entry": f"Buy if price breaks above OR-High (e.g., {atm + 50})",
+                "target": "30-50 points in 15-30 minutes",
+                "stop_loss": f"Below OR-Low (e.g., {atm - 50})",
+                "max_hold": "1 hour",
+                "win_rate": "70% if conditions right",
+                "best_for": "Volatile open, trending days",
+                "risk": "Medium"
+            },
+            {
+                "name": "VWAP Bounce",
+                "code": "vwap_intraday",
+                "description": "Quick mean reversion off VWAP support/resistance",
+                "entry": f"Buy dip to VWAP support (e.g., {atm - 25})",
+                "target": f"Sell bounce to VWAP + premium (e.g., {atm + 25})",
+                "stop_loss": f"Below VWAP - 10 (e.g., {atm - 35})",
+                "max_hold": "45-60 minutes",
+                "win_rate": "65-75%",
+                "best_for": "Range-bound mornings, consolidation",
+                "risk": "Low-Medium"
+            },
+            {
+                "name": "Support/Resistance",
+                "code": "support_resistance_intraday",
+                "description": "Trade breakout or bounce off key levels",
+                "entry": "Breakout above resistance OR bounce off support",
+                "target": "Next key level (30-100 points)",
+                "stop_loss": "Below entry or below support",
+                "max_hold": "60-90 minutes",
+                "win_rate": "60-65%",
+                "best_for": "Strong directional moves, level testing",
+                "risk": "Medium"
+            },
+            {
+                "name": "RSI Divergence",
+                "code": "rsi_divergence_intraday",
+                "description": "Price makes higher high, RSI makes lower high = Reversal",
+                "entry": "Sell after confirmed divergence + breakdown",
+                "target": "Support level (20-50 points)",
+                "stop_loss": "Above divergence point",
+                "max_hold": "45-90 minutes",
+                "win_rate": "60-70%",
+                "best_for": "Overbought reversals, top picking",
+                "risk": "Medium"
+            },
+            {
+                "name": "MACD Crossover",
+                "code": "macd_intraday",
+                "description": "Quick momentum entry on MACD crossovers",
+                "entry": "Buy on MACD bullish cross, Sell on bearish cross",
+                "target": "Next swing (30-50 points)",
+                "stop_loss": "Previous swing low/high",
+                "max_hold": "30-60 minutes",
+                "win_rate": "55-65%",
+                "best_for": "Momentum runs, trending market",
+                "risk": "Medium"
+            },
+            {
+                "name": "Naked Call (Intraday Short)",
+                "code": "naked_call_intraday",
+                "description": "Quick premium collection, exit within 1 hour",
+                "entry": f"SELL Call at ATM+100 (₹{ce_atm * 0.6:.0f} premium)",
+                "target": f"Collect 50% of premium (₹{ce_atm * 0.3:.0f})",
+                "stop_loss": f"Above entry by premium x2 (₹{ce_atm * 1.2:.0f})",
+                "max_hold": "1 hour (HARD STOP)",
+                "win_rate": "60% in quiet market",
+                "best_for": "Flat/down days, low IV",
+                "risk": "High"
+            },
+            {
+                "name": "Naked Put (Intraday Short)",
+                "code": "naked_put_intraday",
+                "description": "Quick premium collection on up days",
+                "entry": f"SELL Put at ATM-100 (₹{pe_atm * 0.6:.0f} premium)",
+                "target": f"Collect 50% of premium (₹{pe_atm * 0.3:.0f})",
+                "stop_loss": f"Below entry by premium x2 (₹{pe_atm * 1.2:.0f})",
+                "max_hold": "1 hour (HARD STOP)",
+                "win_rate": "60% in up market",
+                "best_for": "Bullish days, low IV",
+                "risk": "High"
+            }
+        ]
+
+        # Score with LLM
+        prompt = f"""You are an expert intraday trader. Score these INTRADAY strategies (15-120 min holds only) for CURRENT market:
+
+MARKET CONDITIONS (LIVE):
+- Spot: ₹{spot}
+- VIX: {vix:.1f} (Low<12=quiet, High>18=volatile)
+- Trend: {trend} (bullish/bearish/neutral)
+- Time: {datetime.now().strftime('%H:%M')} (Market opens 9:15, closes 3:30)
+
+INTRADAY STRATEGIES:
+1. ORB - 15min breakout entry, 30-50pt target
+2. VWAP Bounce - Revert to VWAP in 30-60min
+3. Support/Resistance - Level testing moves
+4. RSI Divergence - Top/bottom reversal setup
+5. MACD Crossover - Quick momentum
+6. Naked Call - Sell premium on flat/down
+7. Naked Put - Sell premium on up
+
+For EACH, provide:
+1. Score (0-100): Fit for current conditions
+2. Reasoning: Why this setup works now
+3. Action: FIRE NOW / WAIT / AVOID
+
+Score high if:
+- Time of day matches strategy
+- Volatility suits setup
+- Trend aligns with entry
+- Market has energy for 15-120min move
+
+Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
+
+        message = llm_client.messages.create(
+            model="claude-opus-5-5",
+            max_tokens=600,
+            messages=[{"role": "user", "content": prompt}]
+        )
+
+        response_text = next((block.text for block in message.content if hasattr(block, 'text')), "")
+        strategy_scores = {}
+
+        for line in response_text.strip().split('\n'):
+            if '|' in line and len(line.strip()) > 5:
+                try:
+                    parts = [p.strip() for p in line.split('|')]
+                    if len(parts) >= 4:
+                        strategy_name = parts[0]
+                        score = int(parts[1])
+                        reasoning = parts[2]
+                        action = parts[3]
+
+                        for strat in intraday_strategies:
+                            if strat["name"].upper() in strategy_name.upper() or strat["code"] in strategy_name.lower():
+                                strategy_scores[strat["code"]] = {
+                                    "name": strat["name"],
+                                    "description": strat["description"],
+                                    "entry": strat["entry"],
+                                    "target": strat["target"],
+                                    "stop_loss": strat["stop_loss"],
+                                    "max_hold": strat["max_hold"],
+                                    "win_rate": strat["win_rate"],
+                                    "best_for": strat["best_for"],
+                                    "risk": strat["risk"],
+                                    "score": score,
+                                    "reasoning": reasoning,
+                                    "action": action,
+                                    "premium_action": "SELL Premium" if "naked" in strat["code"] else "Quick Entry/Exit"
+                                }
+                                break
+                except (ValueError, IndexError):
+                    continue
+
+        # Fill missing
+        for strat in intraday_strategies:
+            if strat["code"] not in strategy_scores:
+                strategy_scores[strat["code"]] = {**strat, "score": 50, "reasoning": "Standard setup", "action": "NEUTRAL"}
+
+        sorted_strategies = sorted(strategy_scores.values(), key=lambda x: x["score"], reverse=True)
+
+        return {
+            "status": "success",
+            "analysis_timestamp": datetime.now().isoformat(),
+            "market_conditions": {
+                "spot": spot,
+                "vix": vix,
+                "pcr": pcr,
+                "trend": trend,
+                "time": datetime.now().strftime('%H:%M:%S')
+            },
+            "premiums": {
+                "call_premium_atm": ce_atm,
+                "put_premium_atm": pe_atm,
+                "source": premium_source
+            },
+            "strategies": sorted_strategies,
+            "top_3": sorted_strategies[:3],
+            "note": "⚡ INTRADAY ONLY - Auto-close after max hold time",
+            "timestamp": datetime.now().isoformat()
+        }
+
+    except Exception as e:
+        print(f"❌ Intraday analysis error: {str(e)}")
+        return {"status": "error", "message": str(e), "strategies": []}
+
 @app.get("/api/strategies/analyze")
 def analyze_all_strategies():
     """Analyze and score all 12 strategies with LLM reasoning based on current market conditions"""
