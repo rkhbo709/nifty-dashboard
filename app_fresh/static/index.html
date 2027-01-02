@@ -1993,85 +1993,8 @@
           return;
         }
 
-        // Draw candlestick-style chart with close price line
-        window.niftyChart = new Chart(ctx, {
-          type: 'line',
-          data: {
-            labels: labels,
-            datasets: [
-              {
-                label: 'Close Price',
-                data: closeData,
-                borderColor: '#60a5fa',
-                backgroundColor: 'rgba(96, 165, 250, 0.1)',
-                borderWidth: 3,
-                fill: true,
-                tension: 0.1,
-                pointRadius: 3,
-                pointBackgroundColor: closeData.map((c, i) =>
-                  i === 0 ? '#60a5fa' : (c >= closeData[i-1] ? '#22c55e' : '#ef4444')
-                ),
-                pointBorderColor: closeData.map((c, i) =>
-                  i === 0 ? '#60a5fa' : (c >= closeData[i-1] ? '#22c55e' : '#ef4444')
-                ),
-                pointBorderWidth: 2
-              },
-              {
-                label: 'High',
-                data: highData,
-                borderColor: '#22c55e',
-                borderWidth: 1,
-                fill: false,
-                tension: 0.1,
-                pointRadius: 1,
-                pointBackgroundColor: '#22c55e',
-                borderDash: [5, 5]
-              },
-              {
-                label: 'Low',
-                data: lowData,
-                borderColor: '#ef4444',
-                borderWidth: 1,
-                fill: false,
-                tension: 0.1,
-                pointRadius: 1,
-                pointBackgroundColor: '#ef4444',
-                borderDash: [5, 5]
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-              legend: {
-                display: true,
-                labels: { color: '#94a3b8', padding: 12 }
-              },
-              tooltip: {
-                backgroundColor: 'rgba(15, 23, 42, 0.9)',
-                titleColor: '#e2e8f0',
-                bodyColor: '#94a3b8',
-                callbacks: {
-                  label: (ctx) => ctx.dataset.label + ': ₹' + ctx.parsed.y.toFixed(2)
-                }
-              }
-            },
-            scales: {
-              y: {
-                ticks: { color: '#94a3b8' },
-                grid: { color: '#334155' },
-                title: { display: true, text: 'Price (₹)', color: '#94a3b8' }
-              },
-              x: {
-                ticks: { color: '#94a3b8' },
-                grid: { display: false },
-                title: { display: true, text: timeframe, color: '#94a3b8' }
-              }
-            }
-          }
-        });
+        // Draw professional candlestick chart
+        drawCandlestickChart(newCanvas, data.candles);
 
         const modeLabel = data.mode === 'live' ? '✓ Live' : '📊 Demo';
         document.getElementById('nifty-chart-msg').textContent = `${modeLabel} | ${timeframe} | ${data.candles.length} candles | Last: ₹${data.candles[data.candles.length-1].c}`;
