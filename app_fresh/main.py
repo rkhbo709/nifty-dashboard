@@ -220,7 +220,11 @@ Only return 5 lines, one per strategy."""
         )
 
         # Handle extended thinking - filter for text blocks
-        response_text = next((block.text for block in message.content if hasattr(block, 'text')), None)
+        response_text = ""
+        for block in message.content:
+            if hasattr(block, 'text'):
+                response_text = block.text
+                break
         if not response_text:
             return None
 
@@ -4628,7 +4632,11 @@ Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
             messages=[{"role": "user", "content": prompt}]
         )
 
-        response_text = next((block.text for block in message.content if hasattr(block, 'text')), "")
+        response_text = ""
+        for block in message.content:
+            if hasattr(block, 'text'):
+                response_text = block.text
+                break
         print(f"\n📝 LLM Response:\n{response_text}\n")
         strategy_scores = {}
 
@@ -5156,7 +5164,11 @@ Score 0-100 based on:
         )
 
         # Parse LLM response
-        response_text = next((block.text for block in message.content if hasattr(block, 'text')), "")
+        response_text = ""
+        for block in message.content:
+            if hasattr(block, 'text'):
+                response_text = block.text
+                break
 
         strategy_scores = {}
         lines = response_text.strip().split('\n')
