@@ -1243,44 +1243,146 @@ def get_market_footprint():
             "error": str(e)
         }
 
+def _generate_demo_candles(timeframe: str = "5minute", days_back: int = 5):
+    """Generate realistic demo NIFTY candles for testing"""
+    from datetime import datetime, timedelta, time as dtime
+    import pytz
+
+    ist = pytz.timezone("Asia/Kolkata")
+    candles = []
+    spot_base = 25300
+
+    if timeframe == "5minute":
+        # Generate 5-min candles for last 5 trading days (72 candles/day * 5 = 360)
+        start_time = datetime.now(ist) - timedelta(days=days_back)
+        current_price = spot_base
+
+        for i in range(360):
+            candle_time = start_time + timedelta(minutes=5*i)
+            if candle_time.hour < 9 or candle_time.hour > 16:
+                continue
+
+            change = (i % 3 - 1) * 5  # Slight up/down pattern
+            o = current_price
+            h = o + abs(change) + 10
+            l = o - abs(change)
+            c = current_price + change
+            current_price = c
+
+            candles.append({
+                "t": candle_time.strftime("%H:%M"),
+                "d": candle_time.strftime("%Y-%m-%d"),
+                "o": round(o, 2),
+                "h": round(h, 2),
+                "l": round(l, 2),
+                "c": round(c, 2),
+                "v": 1500 + (i * 100) % 2000
+            })
+
+    elif timeframe == "15minute":
+        # Generate 15-min candles
+        for i in range(120):
+            candle_time = datetime.now(ist) - timedelta(minutes=15*(120-i))
+            current_price = spot_base + (i % 5 - 2) * 15
+
+            o = current_price
+            c = current_price + (i % 3 - 1) * 10
+            h = max(o, c) + 15
+            l = min(o, c) - 15
+
+            candles.append({
+                "t": candle_time.strftime("%H:%M"),
+                "d": candle_time.strftime("%Y-%m-%d"),
+                "o": round(o, 2),
+                "h": round(h, 2),
+                "l": round(l, 2),
+                "c": round(c, 2),
+                "v": 3000 + (i * 150) % 3000
+            })
+
+    elif timeframe == "daily":
+        # Generate daily candles for last 30 days
+        for i in range(30):
+            candle_time = datetime.now(ist) - timedelta(days=30-i)
+            current_price = spot_base + (i % 7 - 3) * 50
+
+            o = current_price
+            c = current_price + (i % 3 - 1) * 30
+            h = max(o, c) + 50
+            l = min(o, c) - 50
+
+            candles.append({
+                "t": candle_time.strftime("%Y-%m-%d"),
+                "d": candle_time.strftime("%Y-%m-%d"),
+                "o": round(o, 2),
+                "h": round(h, 2),
+                "l": round(l, 2),
+                "c": round(c, 2),
+                "v": 50000 + (i * 5000) % 30000
+            })
+
+    return candles
+
 @app.get("/api/market-overview/nifty-chart")
-def get_nifty_intraday_chart():
-    """Today's NIFTY 50 intraday OHLC candles for a candlestick chart"""
-    if not kite_client:
-        return {"candles": [], "mode": "demo"}
+def get_nifty_intraday_chart(timeframe: str = "5minute"):
+    """NIFTY 50 OHLC candles with configurable timeframe"""
+    timeframe = timeframe.lower() if timeframe else "5minute"
+    valid_timeframes = ["5minute", "15minute", "daily"]
+
+    if timeframe not in valid_timeframes:
+        timeframe = "5minute"
 
     try:
-        from datetime import datetime, timedelta, time as dtime
-        import pytz
+        if kite_client:
+            from datetime import datetime, timedelta, time as dtime
+            import pytz
 
-        ist = pytz.timezone("Asia/Kolkata")
-        now_aware = datetime.now(ist)
-        now = now_aware.replace(tzinfo=None)
-        today = now.date()
-        market_open = datetime.combine(today, dtime(9, 15))
+            ist = pytz.timezone("Asia/Kolkata")
+            now_aware = datetime.now(ist)
+            now = now_aware.replace(tzinfo=None)
+            today = now.date()
+            market_open = datetime.combine(today, dtime(9, 15))
 
-        if now < market_open:
-            to_date = today
-            from_date = today - timedelta(days=10)
-            daily = kite_client.historical_data(NIFTY_TOKEN, from_date, to_date, "day")
-            if not daily:
-                return {"candles": [], "mode": "live"}
-            last_day = daily[-1]["date"].date()
-            market_open = datetime.combine(last_day, dtime(9, 15))
-            now = datetime.combine(last_day, dtime(15, 30))
+            if now < market_open:
+                to_date = today
+                from_date = today - timedelta(days=30 if timeframe == "daily" else 10)
 
-        candles = kite_client.historical_data(NIFTY_TOKEN, market_open, now, "5minute")
-        ohlc = [{
-            "t": c["date"].strftime("%H:%M"),
-            "o": c["open"],
-            "h": c["high"],
-            "l": c["low"],
-            "c": c["close"]
-        } for c in candles]
+                if timeframe == "daily":
+                    candles = kite_client.historical_data(NIFTY_TOKEN, from_date, to_date, "day")
+                else:
+                    daily = kite_client.historical_data(NIFTY_TOKEN, from_date, to_date, "day")
+                    if daily:
+                        last_day = daily[-1]["date"].date()
+                        market_open = datetime.combine(last_day, dtime(9, 15))
+                        now = datetime.combine(last_day, dtime(15, 30))
+                    candles = kite_client.historical_data(NIFTY_TOKEN, market_open, now, timeframe)
+            else:
+                to_date = today
+                from_date = to_date - timedelta(days=30 if timeframe == "daily" else 10)
+                candles = kite_client.historical_data(NIFTY_TOKEN, from_date, to_date, timeframe)
 
-        return {"candles": ohlc, "mode": "live"}
+            if candles:
+                ohlc = [{
+                    "t": c["date"].strftime("%H:%M" if timeframe != "daily" else "%Y-%m-%d"),
+                    "d": c["date"].strftime("%Y-%m-%d"),
+                    "o": c["open"],
+                    "h": c["high"],
+                    "l": c["low"],
+                    "c": c["close"],
+                    "v": c.get("volume", 0)
+                } for c in candles]
+
+                return {"candles": ohlc, "timeframe": timeframe, "mode": "live"}
+
+        # Fallback: Generate demo data
+        demo_candles = _generate_demo_candles(timeframe, days_back=5)
+        return {"candles": demo_candles, "timeframe": timeframe, "mode": "demo"}
+
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        print(f"Error loading chart: {str(e)}")
+        # Return demo data on error
+        demo_candles = _generate_demo_candles(timeframe, days_back=5)
+        return {"candles": demo_candles, "timeframe": timeframe, "mode": "demo", "error": str(e)}
 
 @app.get("/api/market-overview/oi-chart")
 def get_oi_chart_data(underlying: str = "NIFTY"):

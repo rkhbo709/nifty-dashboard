@@ -566,7 +566,18 @@
 
         <!-- NIFTY Intraday Chart -->
         <div class="card">
-          <h2>📈 NIFTY 50 Intraday Chart (5-min)</h2>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2 style="margin: 0;">📈 NIFTY 50 Historical Chart</h2>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <label style="font-size: 12px; color: #94a3b8;">Timeframe:</label>
+              <select id="nifty-timeframe" style="padding: 6px 10px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                <option value="5minute">5 Min</option>
+                <option value="15minute">15 Min</option>
+                <option value="daily">Daily</option>
+              </select>
+              <button class="button" onclick="loadNiftyChart()" style="padding: 6px 12px; font-size: 12px;">🔄 Load</button>
+            </div>
+          </div>
           <div style="position: relative; height: 400px; margin-top: 15px;">
             <canvas id="nifty-chart-canvas"></canvas>
           </div>
@@ -1778,16 +1789,17 @@
 
     async function loadNiftyChart() {
       try {
-        const res = await fetch('/api/market-overview/nifty-chart');
+        const timeframe = document.getElementById('nifty-timeframe')?.value || '5minute';
+        const res = await fetch(`/api/market-overview/nifty-chart?timeframe=${timeframe}`);
         const data = await res.json();
 
         if (!data.candles || data.candles.length === 0) {
-          document.getElementById('nifty-chart-msg').textContent = 'No chart data available';
+          document.getElementById('nifty-chart-msg').textContent = 'No chart data available for ' + timeframe;
           return;
         }
 
-        const ctx = document.getElementById('nifty-chart-canvas');
-        if (!ctx) {
+        const canvas = document.getElementById('nifty-chart-canvas');
+        if (!canvas) {
           console.error('Canvas element not found');
           return;
         }
@@ -1797,45 +1809,91 @@
           window.niftyChart.destroy();
         }
 
-        // Prepare data for candlestick chart
-        window.niftyChart = new Chart(ctx.getContext('2d'), {
-          type: 'candlestick',
+        // Prepare data for line chart with close prices
+        const labels = data.candles.map(c => c.t);
+        const closeData = data.candles.map(c => c.c);
+        const highData = data.candles.map(c => c.h);
+        const lowData = data.candles.map(c => c.l);
+
+        window.niftyChart = new Chart(canvas, {
+          type: 'line',
           data: {
-            labels: data.candles.map(c => c.t),
-            datasets: [{
-              label: 'NIFTY 50',
-              data: data.candles.map(c => ({
-                x: c.t,
-                o: c.o,
-                h: c.h,
-                l: c.l,
-                c: c.c
-              }))
-            }]
+            labels: labels,
+            datasets: [
+              {
+                label: 'Close',
+                data: closeData,
+                borderColor: '#60a5fa',
+                backgroundColor: 'rgba(96, 165, 250, 0.1)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.4,
+                pointRadius: 2,
+                pointBackgroundColor: '#60a5fa'
+              },
+              {
+                label: 'High',
+                data: highData,
+                borderColor: '#22c55e',
+                borderWidth: 1,
+                fill: false,
+                tension: 0.4,
+                pointRadius: 1,
+                pointBackgroundColor: '#22c55e',
+                borderDash: [5, 5]
+              },
+              {
+                label: 'Low',
+                data: lowData,
+                borderColor: '#ef4444',
+                borderWidth: 1,
+                fill: false,
+                tension: 0.4,
+                pointRadius: 1,
+                pointBackgroundColor: '#ef4444',
+                borderDash: [5, 5]
+              }
+            ]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
             plugins: {
-              legend: { display: false },
-              title: { display: false }
+              legend: {
+                position: 'top',
+                labels: { color: '#94a3b8', padding: 12 }
+              },
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                titleColor: '#e2e8f0',
+                bodyColor: '#94a3b8',
+                callbacks: {
+                  label: (ctx) => ctx.dataset.label + ': ₹' + ctx.parsed.y.toFixed(2)
+                }
+              }
             },
             scales: {
               y: {
-                ticks: { color: '#94a3b8' }
+                ticks: { color: '#94a3b8' },
+                grid: { color: '#334155' },
+                title: { display: true, text: 'Price (₹)', color: '#94a3b8' }
               },
               x: {
-                ticks: { color: '#94a3b8' }
+                ticks: { color: '#94a3b8' },
+                grid: { display: false },
+                title: { display: true, text: timeframe, color: '#94a3b8' }
               }
             }
           }
         });
 
-        document.getElementById('nifty-chart-msg').textContent = 'Last updated: ' + new Date().toLocaleTimeString() + ' (' + (data.mode || 'live') + ')';
-        document.getElementById('nifty-chart-msg').style.color = '#4ade80';
+        const modeLabel = data.mode === 'live' ? '✓ Live' : '📊 Demo';
+        document.getElementById('nifty-chart-msg').textContent = `${modeLabel} | ${timeframe} | ${data.candles.length} candles | Last: ₹${data.candles[data.candles.length-1].c}`;
+        document.getElementById('nifty-chart-msg').style.color = data.mode === 'live' ? '#4ade80' : '#94a3b8';
       } catch (error) {
         console.error('Error loading chart:', error);
-        document.getElementById('nifty-chart-msg').textContent = 'Error loading chart data: ' + error.message;
+        document.getElementById('nifty-chart-msg').textContent = 'Error loading chart: ' + error.message;
         document.getElementById('nifty-chart-msg').style.color = '#f87171';
       }
     }
