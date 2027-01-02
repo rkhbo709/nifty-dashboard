@@ -4802,6 +4802,21 @@ async def fire_strategies(request: Request):
 
         print(f"   Lot Size: {order_details.get('lot_size')}")
         print(f"   Data Source: {data_source}")
+
+        # Add margin and detailed risk info
+        print(f"\n💳 MARGIN & CAPITAL REQUIRED:")
+        margin_req = 6500 if order_details.get('max_loss') == 6500 else int(order_details.get('max_loss', 0))
+        print(f"   Margin Required: ₹{margin_req}")
+        print(f"   Number of Lots: {order_details.get('lot_size', 65)}")
+        print(f"   Total Capital at Risk: ₹{order_details.get('max_loss', margin_req)}")
+
+        print(f"\n📍 KEY LEVELS:")
+        if "breakeven" in order_details:
+            print(f"   Breakeven Level: ₹{order_details.get('breakeven')}")
+        if "stop_loss" in order_details:
+            print(f"   Stop Loss Level: ₹{order_details.get('stop_loss')}")
+
+        print(f"\n✅ READY TO FIRE - CONFIRM TO EXECUTE")
         print(f"   Mode: PAPER TRADING\n")
 
         return {
@@ -4813,6 +4828,8 @@ async def fire_strategies(request: Request):
             "fired_at": datetime.now().isoformat(),
             "mode": "paper_trading",
             "data_source": data_source,
+            "margin_required": margin_req,
+            "capital_at_risk": order_details.get('max_loss', margin_req),
             "order": order_details
         }
     except Exception as e:
