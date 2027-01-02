@@ -4344,122 +4344,151 @@ def analyze_intraday_strategies():
         ce_atm = opts.get(atm, {}).get("ce_ltp", 100) if opts else 100
         pe_atm = opts.get(atm, {}).get("pe_ltp", 80) if opts else 80
 
-        # INTRADAY-ONLY STRATEGIES
+        # INTRADAY-ONLY STRATEGIES (OPTIONS-BASED)
         intraday_strategies = [
             {
-                "name": "ORB (Open Range Breakout)",
-                "code": "orb_intraday",
-                "description": "Trade first 15 min breakout with 30-50 pt target",
-                "entry": f"Buy if price breaks above OR-High (e.g., {atm + 50})",
-                "target": "30-50 points in 15-30 minutes",
-                "stop_loss": f"Below OR-Low (e.g., {atm - 50})",
-                "max_hold": "1 hour",
-                "win_rate": "70% if conditions right",
-                "best_for": "Volatile open, trending days",
-                "risk": "Medium"
+                "name": "ORB - BUY ATM Call",
+                "code": "orb_call_intraday",
+                "description": "BUY NIFTY CE at ATM when ORB breakout confirmed (first 15 min)",
+                "option_type": "CALL (CE)",
+                "strike": f"ATM ({atm})",
+                "entry": f"Buy Call at ₹{ce_atm:.0f} (breakout confirmed)",
+                "target": f"SELL Call at ₹{int(ce_atm * 1.5):.0f} (target: +₹{int(ce_atm * 0.5) * 65:.0f} for 65 lots)",
+                "stop_loss": f"SELL if premium falls to ₹{int(ce_atm * 0.6):.0f} (loss: -₹{int(ce_atm * 0.4) * 65:.0f})",
+                "max_hold": "1 hour (theta eats premium)",
+                "win_rate": "70% if breakout confirmed",
+                "best_for": "Volatile open, bullish breakout",
+                "risk": "Medium",
+                "expiry": "Weekly (Thu) or Daily",
+                "note": "Buy call benefits from: 1) Price up (delta) 2) IV up (vega). Watch theta decay!"
             },
             {
-                "name": "VWAP Bounce",
-                "code": "vwap_intraday",
-                "description": "Quick mean reversion off VWAP support/resistance",
-                "entry": f"Buy dip to VWAP support (e.g., {atm - 25})",
-                "target": f"Sell bounce to VWAP + premium (e.g., {atm + 25})",
-                "stop_loss": f"Below VWAP - 10 (e.g., {atm - 35})",
-                "max_hold": "45-60 minutes",
+                "name": "VWAP Bounce - BUY OTM Call",
+                "code": "vwap_call_intraday",
+                "description": "BUY OTM Call when price bounces off VWAP support",
+                "option_type": "CALL (CE)",
+                "strike": f"OTM+50 ({atm + 50})",
+                "entry": f"Buy Call at ₹{int(ce_atm * 0.4):.0f} (bounce setup)",
+                "target": f"SELL at ₹{int(ce_atm * 0.7):.0f} (target: +₹{int(ce_atm * 0.3) * 65:.0f} for 65 lots)",
+                "stop_loss": f"SELL if falls to ₹{int(ce_atm * 0.2):.0f} (loss: -₹{int(ce_atm * 0.2) * 65:.0f})",
+                "max_hold": "45-60 minutes (mean reversion)",
                 "win_rate": "65-75%",
-                "best_for": "Range-bound mornings, consolidation",
-                "risk": "Low-Medium"
+                "best_for": "Range-bound consolidation",
+                "risk": "Low-Medium",
+                "expiry": "Weekly preferred",
+                "note": "OTM call = lower cost, higher % gains. Needs upside move!"
             },
             {
-                "name": "Support/Resistance",
-                "code": "support_resistance_intraday",
-                "description": "Trade breakout or bounce off key levels",
-                "entry": "Breakout above resistance OR bounce off support",
-                "target": "Next key level (30-100 points)",
-                "stop_loss": "Below entry or below support",
+                "name": "Support/Resistance - BUY Directional",
+                "code": "support_res_call_intraday",
+                "description": "BUY Call after breakout above resistance",
+                "option_type": "CALL or PUT (CE or PE)",
+                "strike": f"Breakout direction (ATM or OTM)",
+                "entry": f"Buy Call at ₹{ce_atm:.0f} if breakout UP, Buy Put at ₹{pe_atm:.0f} if breakout DOWN",
+                "target": f"Move to next level = +₹{int(ce_atm * 0.6) * 65:.0f} to +₹{int(ce_atm) * 65:.0f}",
+                "stop_loss": f"Back below breakout level = -₹{int(ce_atm * 0.4) * 65:.0f}",
                 "max_hold": "60-90 minutes",
                 "win_rate": "60-65%",
-                "best_for": "Strong directional moves, level testing",
-                "risk": "Medium"
+                "best_for": "Confirmed breakout direction",
+                "risk": "Medium",
+                "expiry": "Weekly",
+                "note": "Trade direction, not the level itself. Use premium movement as profit!"
             },
             {
-                "name": "RSI Divergence",
-                "code": "rsi_divergence_intraday",
-                "description": "Price makes higher high, RSI makes lower high = Reversal",
-                "entry": "Sell after confirmed divergence + breakdown",
-                "target": "Support level (20-50 points)",
-                "stop_loss": "Above divergence point",
-                "max_hold": "45-90 minutes",
+                "name": "RSI Divergence - SELL OTM Call",
+                "code": "rsi_short_call_intraday",
+                "description": "SELL OTM Call when RSI divergence signals reversal down",
+                "option_type": "CALL (CE SELL)",
+                "strike": f"OTM+100 ({atm + 100})",
+                "entry": f"SELL Call at ₹{int(ce_atm * 0.3):.0f} (collect premium)",
+                "target": f"BUY back at ₹{int(ce_atm * 0.15):.0f} (target: +₹{int(ce_atm * 0.15) * 65:.0f} for 65 lots)",
+                "stop_loss": f"BUY back if rises to ₹{int(ce_atm * 0.6):.0f} (loss: -₹{int(ce_atm * 0.3) * 65:.0f})",
+                "max_hold": "45-90 minutes (theta decay)",
                 "win_rate": "60-70%",
-                "best_for": "Overbought reversals, top picking",
-                "risk": "Medium"
+                "best_for": "Overbought reversal down",
+                "risk": "Medium-High",
+                "expiry": "Weekly",
+                "note": "Sell OTM = collect premium + theta decay + reverse move = 3x profit!"
             },
             {
-                "name": "MACD Crossover",
-                "code": "macd_intraday",
-                "description": "Quick momentum entry on MACD crossovers",
-                "entry": "Buy on MACD bullish cross, Sell on bearish cross",
-                "target": "Next swing (30-50 points)",
-                "stop_loss": "Previous swing low/high",
-                "max_hold": "30-60 minutes",
+                "name": "MACD Crossover - BUY Momentum Call",
+                "code": "macd_call_intraday",
+                "description": "BUY Call on bullish MACD crossover signal",
+                "option_type": "CALL (CE)",
+                "strike": f"ATM or slightly OTM ({atm})",
+                "entry": f"Buy Call at ₹{ce_atm:.0f} (MACD cross bullish)",
+                "target": f"SELL at ₹{int(ce_atm * 1.4):.0f} (target: +₹{int(ce_atm * 0.4) * 65:.0f})",
+                "stop_loss": f"SELL if premium drops to ₹{int(ce_atm * 0.6):.0f} (loss: -₹{int(ce_atm * 0.4) * 65:.0f})",
+                "max_hold": "30-60 minutes (momentum run)",
                 "win_rate": "55-65%",
-                "best_for": "Momentum runs, trending market",
-                "risk": "Medium"
+                "best_for": "Strong momentum upside",
+                "risk": "Medium",
+                "expiry": "Weekly",
+                "note": "Momentum + rising option premium = Quick 30-40% gains possible!"
             },
             {
-                "name": "Naked Call (Intraday Short)",
-                "code": "naked_call_intraday",
-                "description": "Quick premium collection, exit within 1 hour",
-                "entry": f"SELL Call at ATM+100 (₹{ce_atm * 0.6:.0f} premium)",
-                "target": f"Collect 50% of premium (₹{ce_atm * 0.3:.0f})",
-                "stop_loss": f"Above entry by premium x2 (₹{ce_atm * 1.2:.0f})",
-                "max_hold": "1 hour (HARD STOP)",
-                "win_rate": "60% in quiet market",
-                "best_for": "Flat/down days, low IV",
-                "risk": "High"
+                "name": "Premium Seller - SELL ATM Call",
+                "code": "sell_call_intraday",
+                "description": "SELL ATM Call on flat/bearish day, collect premium decay (theta)",
+                "option_type": "CALL (CE SELL)",
+                "strike": f"ATM ({atm})",
+                "entry": f"SELL Call at ₹{int(ce_atm):.0f} (collect full premium)",
+                "target": f"BUY back at ₹{int(ce_atm * 0.5):.0f} (target: +₹{int(ce_atm * 0.5) * 65:.0f} for 65 lots)",
+                "stop_loss": f"BUY back if rises to ₹{int(ce_atm * 1.5):.0f} (loss: -₹{int(ce_atm * 0.5) * 65:.0f})",
+                "max_hold": "1 hour HARD STOP (theta decay only, then useless)",
+                "win_rate": "60% in quiet/down market",
+                "best_for": "Low IV, flat market, expected down move",
+                "risk": "HIGH",
+                "expiry": "Weekly (fast decay)",
+                "note": "Every 30min, option loses 25% premium to theta decay. Exit before expiry!"
             },
             {
-                "name": "Naked Put (Intraday Short)",
-                "code": "naked_put_intraday",
-                "description": "Quick premium collection on up days",
-                "entry": f"SELL Put at ATM-100 (₹{pe_atm * 0.6:.0f} premium)",
-                "target": f"Collect 50% of premium (₹{pe_atm * 0.3:.0f})",
-                "stop_loss": f"Below entry by premium x2 (₹{pe_atm * 1.2:.0f})",
-                "max_hold": "1 hour (HARD STOP)",
-                "win_rate": "60% in up market",
-                "best_for": "Bullish days, low IV",
-                "risk": "High"
+                "name": "Premium Seller - SELL ATM Put",
+                "code": "sell_put_intraday",
+                "description": "SELL ATM Put on bullish day, collect premium decay (theta)",
+                "option_type": "PUT (PE SELL)",
+                "strike": f"ATM ({atm})",
+                "entry": f"SELL Put at ₹{int(pe_atm):.0f} (collect full premium)",
+                "target": f"BUY back at ₹{int(pe_atm * 0.5):.0f} (target: +₹{int(pe_atm * 0.5) * 65:.0f} for 65 lots)",
+                "stop_loss": f"BUY back if rises to ₹{int(pe_atm * 1.5):.0f} (loss: -₹{int(pe_atm * 0.5) * 65:.0f})",
+                "max_hold": "1 hour HARD STOP (theta only)",
+                "win_rate": "60% in quiet/up market",
+                "best_for": "Low IV, flat market, expected up move",
+                "risk": "HIGH",
+                "expiry": "Weekly",
+                "note": "Theta decay is your friend! Exit in profit, don't hold to expiry!"
             }
         ]
 
         # Score with LLM
-        prompt = f"""You are an expert intraday trader. Score these INTRADAY strategies (15-120 min holds only) for CURRENT market:
+        prompt = f"""You are an expert OPTIONS intraday trader. Score these OPTIONS strategies (15-120 min holds only):
 
 MARKET CONDITIONS (LIVE):
-- Spot: ₹{spot}
-- VIX: {vix:.1f} (Low<12=quiet, High>18=volatile)
+- Spot: ₹{spot} (ATM = {atm})
+- ATM Call Premium: ₹{ce_atm:.0f} | ATM Put Premium: ₹{pe_atm:.0f}
+- VIX: {vix:.1f} (Low<12=high decay, Medium=normal, High>18=high volatility)
 - Trend: {trend} (bullish/bearish/neutral)
-- Time: {datetime.now().strftime('%H:%M')} (Market opens 9:15, closes 3:30)
+- Time: {datetime.now().strftime('%H:%M')} (opens 9:15, closes 3:30)
 
-INTRADAY STRATEGIES:
-1. ORB - 15min breakout entry, 30-50pt target
-2. VWAP Bounce - Revert to VWAP in 30-60min
-3. Support/Resistance - Level testing moves
-4. RSI Divergence - Top/bottom reversal setup
-5. MACD Crossover - Quick momentum
-6. Naked Call - Sell premium on flat/down
-7. Naked Put - Sell premium on up
+INTRADAY OPTIONS STRATEGIES (ALL INVOLVE BUYING/SELLING CALLS OR PUTS):
+1. ORB BUY Call - Buy ATM Call at ₹{ce_atm:.0f}, target sell at ₹{int(ce_atm*1.5):.0f}
+2. VWAP BUY OTM Call - Buy OTM Call, profit from bounce + premium rise
+3. Support/Res - Buy Call if breakout UP, Put if breakout DOWN
+4. RSI Div SELL OTM Call - Sell OTM Call, profit from theta decay + reversal
+5. MACD BUY Call - Buy Call on momentum, profit from delta + vega rise
+6. Premium SELL ATM Call - Sell Call, profit from theta decay (1hr only)
+7. Premium SELL ATM Put - Sell Put, profit from theta decay (1hr only)
 
 For EACH, provide:
 1. Score (0-100): Fit for current conditions
-2. Reasoning: Why this setup works now
+2. Reasoning: Why this OPTIONS setup works now (consider Greeks: delta, theta, vega)
 3. Action: FIRE NOW / WAIT / AVOID
 
 Score high if:
-- Time of day matches strategy
-- Volatility suits setup
-- Trend aligns with entry
-- Market has energy for 15-120min move
+- VIX/IV favors the strategy (high IV=sell premium, low IV=buy movement)
+- Greek advantage works (theta decay, delta direction, vega move)
+- Time of day suitable (ORB=morning, Premium=all day)
+- Profit target achievable in hold time
 
 Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
 
