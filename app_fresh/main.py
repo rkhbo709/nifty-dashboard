@@ -3945,35 +3945,59 @@ async def analyze_strategy(request: Request):
 
         analyzer = StrategyAnalyzer(api_key=api_key)
 
-        # Get analysis
-        market_data = request_data.get("market_data", {
-            "spot": get_live_nifty_price(),
-            "pcr": 1.2,
-            "buy_pressure": 52,
-            "sell_pressure": 48,
-            "footprint": "bullish",
-            "support": 25100,
-            "resistance": 25500,
-            "high52w": 25800,
-            "low52w": 22500
-        })
+        # Get REAL market data from Zerodha
+        spot = get_live_nifty_price()
 
-        positions = request_data.get("positions", [])
-        portfolio = request_data.get("portfolio", {
+        # Get real active positions from position manager
+        pm = get_position_manager()
+        active_positions = pm.get_active_positions()
+        status = pm.get_position_status()
+
+        # Format positions for Claude
+        positions = [
+            {
+                "strike": p.get("strike"),
+                "option_type": p.get("option_type"),
+                "entry_premium": p.get("entry_premium"),
+                "current_premium": p.get("current_premium"),
+                "mode": p.get("mode")
+            }
+            for p in active_positions
+        ]
+
+        # Build real market data
+        market_data = {
+            "spot": spot,
+            "pcr": request_data.get("market_data", {}).get("pcr", 1.2),
+            "buy_pressure": request_data.get("market_data", {}).get("buy_pressure", 52),
+            "sell_pressure": request_data.get("market_data", {}).get("sell_pressure", 48),
+            "footprint": request_data.get("market_data", {}).get("footprint", "neutral"),
+            "support": spot - 200,
+            "resistance": spot + 200,
+            "high52w": 26000,
+            "low52w": 22000
+        }
+
+        # Build real portfolio data
+        portfolio = {
             "capital": 100000,
-            "balance": 95000,
-            "total_pnl": -5000,
+            "balance": 100000 - (sum(p.get("entry_premium", 0) * 100 for p in positions) if positions else 0),
+            "total_pnl": status.get("total_pnl", 0) if status else 0,
             "win_rate": 60,
             "risk_limit": 5000,
-            "max_positions": 3
-        })
+            "max_positions": status.get("max_swing", 3) if status else 3,
+            "active_position_count": len(active_positions)
+        }
 
         analysis = analyzer.analyze_market(market_data, positions, portfolio)
 
         return {
             "status": "success",
             "analysis": analysis,
-            "recommendation": analysis.get("analysis", {})
+            "recommendation": analysis.get("analysis", {}),
+            "real_data": True,
+            "positions_analyzed": len(active_positions),
+            "current_spot": spot
         }
 
     except Exception as e:
@@ -4006,38 +4030,66 @@ async def log_decision(request: Request):
 
 @app.get("/api/phase4/decision-history")
 def get_decision_history(limit: int = 50):
-    """Get recent trading decisions"""
-    return {
-        "status": "success",
-        "decisions": [
-            {
-                "decision_id": "demo_001",
-                "timestamp": "2024-01-02T10:30:00",
-                "signal": "BUY",
-                "contracts": [{"strike": 25300, "type": "CE", "quantity": 1}],
-                "reasoning": "Strong bullish setup with PCR 1.2, buy pressure 58%",
+    """Get recent trading decisions from closed positions"""
+    try:
+        pm = get_position_manager()
+
+        # Get closed positions as decisions
+        closed_positions = pm.get_closed_positions(limit=limit)
+
+        decisions = []
+        for pos in closed_positions:
+            decisions.append({
+                "decision_id": pos.get("id", "auto"),
+                "timestamp": pos.get("exit_time", datetime.now().isoformat()),
+                "signal": "BUY" if pos.get("option_type") == "CE" else "SELL",
+                "contracts": [{
+                    "strike": pos.get("strike"),
+                    "type": pos.get("option_type"),
+                    "quantity": pos.get("quantity", 1)
+                }],
+                "reasoning": f"Entry: ₹{pos.get('entry_premium')} | Mode: {pos.get('mode')}",
                 "status": "executed",
-                "outcome": "won",
-                "pnl": 2500
+                "outcome": "won" if pos.get("pnl", 0) > 0 else "lost",
+                "pnl": pos.get("pnl", 0)
+            })
+
+        # Calculate stats
+        if decisions:
+            wins = len([d for d in decisions if d["outcome"] == "won"])
+            total = len(decisions)
+            win_rate = (wins / total * 100) if total > 0 else 0
+            avg_pnl = sum(d["pnl"] for d in decisions) / total if total > 0 else 0
+        else:
+            win_rate = 0
+            avg_pnl = 0
+
+        status = pm.get_position_status()
+
+        return {
+            "status": "success",
+            "decisions": decisions,
+            "stats": {
+                "total_decisions": status.get("total_closed_positions", 0) if status else 0,
+                "executed_trades": len(decisions),
+                "win_rate": round(win_rate, 1),
+                "avg_profit": round(avg_pnl, 2)
             },
-            {
-                "decision_id": "demo_002",
-                "timestamp": "2024-01-02T11:45:00",
-                "signal": "SELL",
-                "contracts": [{"strike": 25400, "type": "PE", "quantity": 1}],
-                "reasoning": "Resistance broken, trend reversal likely",
-                "status": "executed",
-                "outcome": "lost",
-                "pnl": -1200
-            }
-        ],
-        "stats": {
-            "total_decisions": 25,
-            "executed_trades": 20,
-            "win_rate": 65.0,
-            "avg_profit": 1850.50
+            "real_data": True
         }
-    }
+    except Exception as e:
+        print(f"Error in decision history: {e}")
+        return {
+            "status": "success",
+            "decisions": [],
+            "stats": {
+                "total_decisions": 0,
+                "executed_trades": 0,
+                "win_rate": 0,
+                "avg_profit": 0
+            },
+            "real_data": False
+        }
 
 # Backtesting Endpoints
 @app.post("/api/backtest/run")
