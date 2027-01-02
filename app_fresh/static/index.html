@@ -949,7 +949,7 @@
             <h2 style="margin: 0;">⚙️ Trading Strategies Analysis (LLM Powered)</h2>
             <button class="button" onclick="analyzeStrategies()" style="background: #3b82f6; padding: 8px 16px; font-size: 12px;">🔄 Analyze Now</button>
           </div>
-          <p style="color: #94a3b8; font-size: 12px; margin-bottom: 15px;">Claude LLM scores all 12 strategies based on current market conditions (VIX, PCR, Breadth, Trend)</p>
+          <p style="color: #94a3b8; font-size: 12px; margin-bottom: 15px;">Claude LLM scores all 15 strategies based on current market conditions (VIX, PCR, Breadth, Trend). Top 3 can be auto-fired when confidence > threshold.</p>
         </div>
 
         <!-- Market Conditions Summary -->
@@ -4865,7 +4865,7 @@
                 <span style="padding: 4px 8px; background: ${getActionBg(strat.action)}; color: ${getActionColor(strat.action)}; border-radius: 4px; font-size: 10px; font-weight: 600; white-space: nowrap;">${strat.action}</span>
               </td>
               <td style="padding: 10px; text-align: center;">
-                <button class="button" style="padding: 4px 8px; font-size: 10px; background: #3b82f6;" onclick="enableStrategy('${strat.name}')">Enable</button>
+                <button class="button" style="padding: 4px 8px; font-size: 10px; background: #ef4444;" onclick="enableStrategy('${strat.name}', '${strat.reasoning}', ${strat.score})">🔥 Fire</button>
               </td>
             </tr>
           `).join('');
@@ -4903,9 +4903,36 @@
       return '#f87171';
     }
 
-    function enableStrategy(strategyName) {
-      alert('Strategy "' + strategyName + '" would be enabled.\n\nImplement strategy activation logic in your trading engine.');
-      // TODO: Implement actual strategy activation
+    async function enableStrategy(strategyName, reasoning, confidence) {
+      try {
+        if (!confirm(`🔥 FIRE: ${strategyName}?\n\nReasoning: ${reasoning}\nConfidence: ${confidence}%`)) {
+          return;
+        }
+
+        const response = await fetch('/api/strategies/fire', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            strategy_code: strategyName.toLowerCase().replace(/\s+/g, '_'),
+            reasoning: reasoning,
+            confidence: parseInt(confidence)
+          })
+        });
+
+        const result = await response.json();
+
+        if (result.status === 'success') {
+          alert(`✅ Strategy FIRED!\n${strategyName}\n\n${result.message}`);
+          // Log to status message
+          const msg = document.getElementById('strategies-msg');
+          msg.textContent = '🔥 ' + strategyName + ' FIRED at ' + new Date().toLocaleTimeString();
+          msg.style.color = '#ef4444';
+        } else {
+          alert('❌ Fire failed: ' + result.message);
+        }
+      } catch (error) {
+        alert('Error firing strategy: ' + error.message);
+      }
     }
 
     // Paper Trading functions

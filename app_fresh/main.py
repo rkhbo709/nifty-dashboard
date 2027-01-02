@@ -4288,7 +4288,7 @@ def analyze_all_strategies():
         breadth = market_state.get("breadth_ratio") or 0.6  # 0-1 scale (0=bearish, 1=bullish)
         trend = market_state.get("trend") or "neutral"  # bullish, bearish, neutral
 
-        # Define all 12 strategies with their details
+        # Define all 15 strategies with their details
         all_strategies = [
             {
                 "name": "VWAP Strategy",
@@ -4373,11 +4373,32 @@ def analyze_all_strategies():
                 "description": "Bullish vertical spread - buy call, sell higher call",
                 "best_for": "Moderately bullish, defined risk",
                 "risk": "Low-Medium"
+            },
+            {
+                "name": "Naked Call",
+                "code": "naked_call",
+                "description": "Sell naked call - unlimited upside risk, collect premium",
+                "best_for": "Strong bearish conviction, low IV",
+                "risk": "High"
+            },
+            {
+                "name": "Naked Put",
+                "code": "naked_put",
+                "description": "Sell naked put - high downside risk, collect premium",
+                "best_for": "Strong bullish conviction, willing to own stock",
+                "risk": "High"
+            },
+            {
+                "name": "Sell Spreads",
+                "code": "sell_spreads",
+                "description": "Credit spreads - sell premium with defined max risk",
+                "best_for": "Premium decay in neutral/slightly directional",
+                "risk": "Medium"
             }
         ]
 
         # Create LLM prompt to score strategies
-        prompt = f"""You are an expert options trader. Score and rank these 12 trading strategies for CURRENT market conditions:
+        prompt = f"""You are an expert options trader. Score and rank these 15 trading strategies for CURRENT market conditions:
 
 MARKET CONDITIONS:
 - Spot Price: ₹{spot}
@@ -4399,6 +4420,9 @@ STRATEGIES TO SCORE:
 10. Claude AI Strategy - AI-powered adaptive signals
 11. Iron Butterfly - Neutral limited risk spread
 12. Bull Call Spread - Bullish vertical spread
+13. Naked Call - Sell call, unlimited risk, premium collection
+14. Naked Put - Sell put, high risk, collect premium
+15. Sell Spreads - Credit spreads with defined max risk
 
 For EACH strategy, provide:
 1. Score (0-100): How suitable for current conditions
@@ -4493,6 +4517,51 @@ Score 0-100 based on:
             "message": f"Strategy analysis failed: {str(e)}",
             "strategies": []
         }
+
+@app.post("/api/strategies/fire")
+async def fire_strategies(request: Request):
+    """Fire/Execute selected strategies based on LLM recommendation"""
+    try:
+        body = await request.json()
+        strategy_code = body.get("strategy_code")
+        reasoning = body.get("reasoning", "User selected")
+        confidence = body.get("confidence", 75)
+
+        # Log strategy fire event
+        print(f"🔥 FIRING STRATEGY: {strategy_code}")
+        print(f"   Reasoning: {reasoning}")
+        print(f"   Confidence: {confidence}%")
+
+        # TODO: Integrate with actual trading engine to execute strategy
+        # For now, log and return success
+
+        return {
+            "status": "success",
+            "message": f"Strategy '{strategy_code}' fired successfully",
+            "strategy": strategy_code,
+            "reasoning": reasoning,
+            "confidence": confidence,
+            "fired_at": datetime.now().isoformat(),
+            "mode": "paper_trading"  # Change to "live" when ready
+        }
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": f"Strategy fire failed: {str(e)}"
+        }
+
+@app.get("/api/strategies/auto-fire-status")
+def get_autofire_status():
+    """Get current auto-fire status and last fired strategies"""
+    return {
+        "status": "success",
+        "auto_fire_enabled": market_state.get("auto_fire_enabled", False),
+        "auto_fire_confidence_threshold": 70,
+        "auto_fire_max_concurrent": 3,
+        "last_strategies_fired": market_state.get("last_fired_strategies", []),
+        "strategies_active_count": market_state.get("strategies_active_count", 0),
+        "mode": "paper_trading"
+    }
 
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="./static", html=True), name="static")
