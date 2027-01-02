@@ -4281,12 +4281,24 @@ def analyze_all_strategies():
         }
 
     try:
+        # Fetch REAL premiums during analysis
+        print("📊 Fetching REAL option premiums for analysis...")
+        option_data = fetch_live_option_chain()
+        premium_source = "LIVE" if option_data else "MOCK"
+
         # Get current market conditions (with safe defaults for missing data)
-        spot = market_state.get("nifty_price") or 25300
+        spot = (option_data.get("spot_price") if option_data else None) or market_state.get("nifty_price") or 25300
         vix = market_state.get("vix_value") or 15.5
         pcr = market_state.get("pcr_value") or 1.2
         breadth = market_state.get("breadth_ratio") or 0.6  # 0-1 scale (0=bearish, 1=bullish)
         trend = market_state.get("trend") or "neutral"  # bullish, bearish, neutral
+
+        # Extract premiums for display in analysis
+        opts = option_data.get("option_data", {}) if option_data else {}
+        atm = option_data.get("atm_strike", round(spot / 100) * 100) if option_data else round(spot / 100) * 100
+
+        ce_atm = opts.get(atm, {}).get("ce_ltp", 100) if opts else 100
+        pe_atm = opts.get(atm, {}).get("pe_ltp", 80) if opts else 80
 
         # Define all 15 strategies with their details
         all_strategies = [
@@ -4505,9 +4517,16 @@ Score 0-100 based on:
                 "breadth": breadth,
                 "trend": trend
             },
+            "premiums": {
+                "atm_strike": atm,
+                "call_premium_atm": ce_atm,
+                "put_premium_atm": pe_atm,
+                "source": premium_source
+            },
             "strategies": sorted_strategies,
             "top_3": sorted_strategies[:3],
             "llm_model": "claude-opus-5-5",
+            "premium_data_source": premium_source,
             "timestamp": datetime.now().isoformat()
         }
 
