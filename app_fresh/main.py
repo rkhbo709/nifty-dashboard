@@ -1905,6 +1905,7 @@ DEFAULT_TRADE_SETTINGS = {
     "trading_mode": "paper",  # "paper" or "live" - defaults to paper, must be explicitly switched
     "max_concurrent_trades": 2,  # changed to 2 as per requirement
     "nifty_lot_size": 75,
+    "auto_fire_lot_size": 2,  # Fixed lot size for auto-fire: 2 lots
     "target_pct": 30,  # % profit on premium
     "stop_pct": 30,    # % loss on premium
     "auto_trading": False,  # auto-fire bots
@@ -4692,6 +4693,110 @@ Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
     except Exception as e:
         print(f"❌ Intraday analysis error: {str(e)}")
         return {"status": "error", "message": str(e), "strategies": []}
+
+@app.post("/api/intraday/auto-fire-top")
+def auto_fire_top_intraday_strategy():
+    """Auto-fire TOP 1 intraday strategy as GTT with fixed lot size=2, max 3 trades/day, only 1 active"""
+    try:
+        reset_daily_trades_if_needed()
+
+        # Check: Only 1 active trade allowed
+        active_count = len([t for t in daily_trades["trades"] if t.get("status") == "open"])
+        if active_count >= 1:
+            return {
+                "status": "ok",
+                "message": f"Already {active_count} active trade(s). Max 1 allowed. Close it first.",
+                "fired": False
+            }
+
+        # Check: Max 3 trades per day
+        if daily_trades["count"] >= MAX_TRADES_PER_DAY:
+            return {
+                "status": "ok",
+                "message": f"Daily limit reached ({MAX_TRADES_PER_DAY} trades). Reset tomorrow.",
+                "fired": False
+            }
+
+        # Analyze and get top strategy
+        analysis = analyze_intraday_strategies()
+        if analysis["status"] != "success" or not analysis.get("strategies"):
+            return {"status": "error", "message": "No strategies available", "fired": False}
+
+        top_strategy = analysis["strategies"][0]  # TOP 1 ONLY
+
+        # Fixed lot size = 2
+        LOT_SIZE = 2
+        NIFTY_LOT_SIZE = 75
+        quantity = LOT_SIZE * NIFTY_LOT_SIZE  # 2 * 75 = 150 units
+
+        # Extract entry, target, SL from strategy description
+        # Format: "Buy Call at ₹95 (breakout confirmed)"
+        entry_price = _extract_price_from_text(top_strategy.get("entry", "0"))
+        target_price = _extract_price_from_text(top_strategy.get("target", "0"))
+        sl_price = _extract_price_from_text(top_strategy.get("stop_loss", "0"))
+
+        if not entry_price or not target_price or not sl_price:
+            return {"status": "error", "message": "Could not parse entry/target/SL prices", "fired": False}
+
+        # Create GTT trade record
+        trade_record = {
+            "strategy": top_strategy["name"],
+            "code": top_strategy["code"],
+            "entry_price": entry_price,
+            "target_price": target_price,
+            "stop_loss": sl_price,
+            "quantity": quantity,
+            "lot_size": LOT_SIZE,
+            "score": top_strategy["score"],
+            "reasoning": top_strategy["reasoning"],
+            "action": top_strategy.get("action", "FIRE"),
+            "fired_at": datetime.now().isoformat(),
+            "status": "open",
+            "gtt_type": "GTT",  # Good Till Triggered
+            "mode": "AUTO"  # Automatic
+        }
+
+        # Record in daily trades
+        daily_trades["trades"].append(trade_record)
+        daily_trades["count"] += 1
+
+        # In live mode, would set GTT on Zerodha here
+        # For now, just record it
+
+        return {
+            "status": "success",
+            "fired": True,
+            "message": f"✅ Auto-fired: {top_strategy['name']} (Score: {top_strategy['score']}%)",
+            "trade": {
+                "strategy": top_strategy["name"],
+                "entry": entry_price,
+                "target": target_price,
+                "stop_loss": sl_price,
+                "lot_size": LOT_SIZE,
+                "quantity": quantity,
+                "gtt_type": "AUTO-TRIGGERED"
+            },
+            "daily_status": {
+                "fired_today": daily_trades["count"],
+                "max_per_day": MAX_TRADES_PER_DAY,
+                "active_trades": len([t for t in daily_trades["trades"] if t.get("status") == "open"])
+            }
+        }
+
+    except Exception as e:
+        print(f"❌ Auto-fire error: {str(e)}")
+        return {"status": "error", "message": str(e), "fired": False}
+
+def _extract_price_from_text(text):
+    """Extract price from text like 'Buy Call at ₹95 (breakout confirmed)'"""
+    import re
+    match = re.search(r'₹?([\d.]+)', str(text))
+    if match:
+        try:
+            return float(match.group(1))
+        except:
+            return None
+    return None
 
 @app.get("/api/strategies/analyze")
 def analyze_all_strategies():
