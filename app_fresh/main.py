@@ -4836,11 +4836,15 @@ Format: STRATEGY_NAME|SCORE|REASONING|ACTION"""
         return {"status": "error", "message": str(e), "strategies": []}
 
 @app.post("/api/intraday/auto-fire-top")
-def auto_fire_top_intraday_strategy():
-    """Auto-fire TOP 1 intraday strategy with live Kite data, dynamic SL/target, and full option details"""
+def auto_fire_top_intraday_strategy(min_score: int = 70):
+    """Auto-fire TOP 1 intraday strategy with configurable min score threshold"""
     try:
         print("\n🤖 AUTO-FIRE TOP STRATEGY - START")
         reset_daily_trades_if_needed()
+
+        # Validate and use provided min_score (default 70)
+        min_score = max(0, min(100, min_score))
+        print(f"Min score threshold: {min_score}")
 
         # Check: Only 1 active trade allowed
         active_count = len([t for t in daily_trades["trades"] if t.get("status") == "open"])
@@ -4876,16 +4880,15 @@ def auto_fire_top_intraday_strategy():
         top_strategy = analysis["strategies"][0]  # TOP 1 ONLY
         print(f"✅ Top strategy: {top_strategy['name']} (Score: {top_strategy['score']})")
 
-        # Minimum score threshold to fire - only fire if score >= 70
-        MIN_SCORE_THRESHOLD = 70
-        if top_strategy["score"] < MIN_SCORE_THRESHOLD:
-            msg = f"❌ Top strategy score {top_strategy['score']} < {MIN_SCORE_THRESHOLD}. Wait for better setup."
+        # Check minimum score threshold (configurable from frontend)
+        if top_strategy["score"] < min_score:
+            msg = f"❌ Top strategy score {top_strategy['score']} < {min_score}. Wait for better setup."
             print(f"BLOCKED: {msg}")
             return {
                 "status": "ok",
                 "message": msg,
                 "fired": False,
-                "reason": f"Low confidence (Score: {top_strategy['score']}/100)"
+                "reason": f"Low confidence (Score: {top_strategy['score']}/100, Min required: {min_score})"
             }
 
         # Get live spot and premiums
