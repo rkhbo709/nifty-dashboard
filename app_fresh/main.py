@@ -4270,5 +4270,229 @@ def get_available_strategies():
         ]
     }
 
+@app.get("/api/strategies/analyze")
+def analyze_all_strategies():
+    """Analyze and score all 12 strategies with LLM reasoning based on current market conditions"""
+    if not llm_client:
+        return {
+            "status": "error",
+            "message": "LLM not available - Claude API not configured",
+            "strategies": []
+        }
+
+    try:
+        # Get current market conditions (with safe defaults for missing data)
+        spot = market_state.get("nifty_price") or 25300
+        vix = market_state.get("vix_value") or 15.5
+        pcr = market_state.get("pcr_value") or 1.2
+        breadth = market_state.get("breadth_ratio") or 0.6  # 0-1 scale (0=bearish, 1=bullish)
+        trend = market_state.get("trend") or "neutral"  # bullish, bearish, neutral
+
+        # Define all 12 strategies with their details
+        all_strategies = [
+            {
+                "name": "VWAP Strategy",
+                "code": "vwap",
+                "description": "Volume-weighted average price mean reversion",
+                "best_for": "Range-bound markets, consolidation",
+                "risk": "Medium"
+            },
+            {
+                "name": "VWAP Slope Strategy",
+                "code": "vwap_slope",
+                "description": "VWAP trend following with slope analysis",
+                "best_for": "Trending markets, momentum",
+                "risk": "Medium-High"
+            },
+            {
+                "name": "VWAP Credit Strategy",
+                "code": "vwap_credit",
+                "description": "Credit spreads using VWAP levels",
+                "best_for": "High IV, premium collection",
+                "risk": "Medium"
+            },
+            {
+                "name": "ORB Strategy",
+                "code": "orb",
+                "description": "Open Range Breakout - trade first 15 minutes breakout",
+                "best_for": "High volatility open, trending days",
+                "risk": "High"
+            },
+            {
+                "name": "ORB Credit Strategy",
+                "code": "orb_credit",
+                "description": "Credit spreads on ORB levels",
+                "best_for": "Expected pullbacks after ORB",
+                "risk": "Medium"
+            },
+            {
+                "name": "SMC Strategy",
+                "code": "smc",
+                "description": "Smart Money Concepts - order flow & supply/demand",
+                "best_for": "Strong directional moves",
+                "risk": "Medium-High"
+            },
+            {
+                "name": "Straddle Strategy",
+                "code": "straddle",
+                "description": "Long straddle - buy ATM call + put",
+                "best_for": "High volatility expected, earnings",
+                "risk": "Medium"
+            },
+            {
+                "name": "Future Strategy",
+                "code": "future",
+                "description": "Index futures directional trading",
+                "best_for": "Trending markets, large moves",
+                "risk": "High"
+            },
+            {
+                "name": "Stoxkart Credit Strategy",
+                "code": "stoxkart_credit",
+                "description": "Credit spreads via Stoxkart broker",
+                "best_for": "Premium decay, sideways markets",
+                "risk": "Medium"
+            },
+            {
+                "name": "Claude AI Strategy",
+                "code": "claude",
+                "description": "AI-powered signal generation with LLM reasoning",
+                "best_for": "All conditions (adaptive)",
+                "risk": "Adaptive"
+            },
+            {
+                "name": "Iron Butterfly",
+                "code": "iron_butterfly",
+                "description": "Limited risk spread - sell ATM, buy wings",
+                "best_for": "Neutral markets, low IV",
+                "risk": "Low-Medium"
+            },
+            {
+                "name": "Bull Call Spread",
+                "code": "bull_call_spread",
+                "description": "Bullish vertical spread - buy call, sell higher call",
+                "best_for": "Moderately bullish, defined risk",
+                "risk": "Low-Medium"
+            }
+        ]
+
+        # Create LLM prompt to score strategies
+        prompt = f"""You are an expert options trader. Score and rank these 12 trading strategies for CURRENT market conditions:
+
+MARKET CONDITIONS:
+- Spot Price: ₹{spot}
+- VIX Level: {vix:.1f} (Low<12, Medium=12-18, High>18)
+- PCR Ratio: {pcr:.2f} (Bearish<1.0, Neutral=1.0-1.5, Bullish>1.5)
+- Breadth Ratio: {breadth:.2f} (0=all declining, 1=all advancing)
+- Trend: {trend} (bullish/bearish/neutral)
+
+STRATEGIES TO SCORE:
+1. VWAP Strategy - Range-bound mean reversion
+2. VWAP Slope Strategy - Trend following with momentum
+3. VWAP Credit Strategy - Credit spreads on VWAP
+4. ORB Strategy - Open Range Breakout trading
+5. ORB Credit Strategy - Credit spreads on ORB
+6. SMC Strategy - Order flow & supply/demand
+7. Straddle Strategy - Long straddle (ATM calls + puts)
+8. Future Strategy - Futures directional trading
+9. Stoxkart Credit Strategy - Broker-specific credit
+10. Claude AI Strategy - AI-powered adaptive signals
+11. Iron Butterfly - Neutral limited risk spread
+12. Bull Call Spread - Bullish vertical spread
+
+For EACH strategy, provide:
+1. Score (0-100): How suitable for current conditions
+2. Reasoning (1 sentence): Why this score
+3. Action: STRONG BUY / BUY / NEUTRAL / AVOID
+
+Format EXACTLY as:
+STRATEGY_NAME|SCORE|REASONING|ACTION
+
+Score 0-100 based on:
+- Market trend alignment
+- Volatility appropriateness
+- Risk/reward fit
+- Probability of success"""
+
+        message = llm_client.messages.create(
+            model="claude-opus-5-5",
+            max_tokens=800,
+            messages=[{"role": "user", "content": prompt}]
+        )
+
+        # Parse LLM response
+        response_text = next((block.text for block in message.content if hasattr(block, 'text')), "")
+
+        strategy_scores = {}
+        lines = response_text.strip().split('\n')
+
+        for line in lines:
+            if '|' in line and len(line.strip()) > 5:
+                try:
+                    parts = [p.strip() for p in line.split('|')]
+                    if len(parts) >= 4:
+                        strategy_name = parts[0]
+                        score = int(parts[1])
+                        reasoning = parts[2]
+                        action = parts[3]
+
+                        # Match to our strategy list
+                        for strat in all_strategies:
+                            if strat["name"].upper() in strategy_name.upper() or strat["code"] in strategy_name.lower():
+                                strategy_scores[strat["code"]] = {
+                                    "name": strat["name"],
+                                    "description": strat["description"],
+                                    "best_for": strat["best_for"],
+                                    "risk": strat["risk"],
+                                    "score": score,
+                                    "reasoning": reasoning,
+                                    "action": action
+                                }
+                                break
+                except (ValueError, IndexError):
+                    continue
+
+        # Fill in any missing strategies with default scores
+        for strat in all_strategies:
+            if strat["code"] not in strategy_scores:
+                strategy_scores[strat["code"]] = {
+                    "name": strat["name"],
+                    "description": strat["description"],
+                    "best_for": strat["best_for"],
+                    "risk": strat["risk"],
+                    "score": 50,
+                    "reasoning": "Standard conditions - neutral signal",
+                    "action": "NEUTRAL"
+                }
+
+        # Sort by score (highest first)
+        sorted_strategies = sorted(
+            strategy_scores.values(),
+            key=lambda x: x["score"],
+            reverse=True
+        )
+
+        return {
+            "status": "success",
+            "market_conditions": {
+                "spot": spot,
+                "vix": vix,
+                "pcr": pcr,
+                "breadth": breadth,
+                "trend": trend
+            },
+            "strategies": sorted_strategies,
+            "top_3": sorted_strategies[:3],
+            "llm_model": "claude-opus-5-5",
+            "timestamp": datetime.now().isoformat()
+        }
+
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": f"Strategy analysis failed: {str(e)}",
+            "strategies": []
+        }
+
 # Mount static files (must be last)
 app.mount("/", StaticFiles(directory="./static", html=True), name="static")

@@ -243,6 +243,7 @@
         <button class="tab-btn" data-tab="backtest">📊 Backtest</button>
         <button class="tab-btn" data-tab="paper-trades">📝 Paper Trading</button>
         <button class="tab-btn" data-tab="position-mgr">📊 Position Manager</button>
+        <button class="tab-btn" data-tab="strategies">⚙️ Strategies</button>
         <button class="tab-btn" data-tab="stocks">Stock Scanner</button>
         <button class="tab-btn" data-tab="trades">Trades</button>
         <button class="tab-btn" data-tab="fii-dii">FII / DII</button>
@@ -938,6 +939,97 @@
               <tr><td colspan="7" style="text-align: center; color: #94a3b8;">No closed positions</td></tr>
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- STRATEGIES TAB -->
+      <div class="tab-content" data-tab-panel="strategies">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2 style="margin: 0;">⚙️ Trading Strategies Analysis (LLM Powered)</h2>
+            <button class="button" onclick="analyzeStrategies()" style="background: #3b82f6; padding: 8px 16px; font-size: 12px;">🔄 Analyze Now</button>
+          </div>
+          <p style="color: #94a3b8; font-size: 12px; margin-bottom: 15px;">Claude LLM scores all 12 strategies based on current market conditions (VIX, PCR, Breadth, Trend)</p>
+        </div>
+
+        <!-- Market Conditions Summary -->
+        <div class="card">
+          <h2>📊 Current Market Conditions</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Spot Price</div>
+              <div id="strat-spot" style="font-size: 18px; font-weight: 600; color: #60a5fa;">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">VIX Level</div>
+              <div id="strat-vix" style="font-size: 18px; font-weight: 600; color: #f59e0b;">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">PCR Ratio</div>
+              <div id="strat-pcr" style="font-size: 18px; font-weight: 600; color: #60a5fa;">-</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Trend</div>
+              <div id="strat-trend" style="font-size: 18px; font-weight: 600; color: #22c55e;">-</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top 3 Recommended Strategies -->
+        <div class="card">
+          <h2>🏆 Top 3 Recommended Strategies</h2>
+          <div id="top-strategies" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-left: 3px solid #fbbf24;">
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;">Loading...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- All 12 Strategies Ranked List -->
+        <div class="card">
+          <h2>📋 All 12 Strategies (Ranked by Score)</h2>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Rank</th>
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Strategy</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Score</th>
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">Description</th>
+                  <th style="padding: 12px; text-align: left; color: #cbd5e1;">LLM Reasoning</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Action</th>
+                  <th style="padding: 12px; text-align: center; color: #cbd5e1;">Status</th>
+                </tr>
+              </thead>
+              <tbody id="strategies-tbody">
+                <tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">Click "Analyze Now" to get strategy scores...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="status-msg" id="strategies-msg">Ready to analyze</div>
+        </div>
+
+        <!-- Strategy Details Modal Info -->
+        <div class="card">
+          <h2>📚 Strategy Guide</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div style="background: rgba(34, 197, 94, 0.1); padding: 12px; border-radius: 6px; border-left: 3px solid #22c55e;">
+              <div style="font-weight: 600; color: #22c55e; margin-bottom: 8px;">✅ STRONG BUY (Score 80-100)</div>
+              <div style="font-size: 11px; color: #cbd5e1;">Highly recommended for current conditions. Strong probability of success.</div>
+            </div>
+            <div style="background: rgba(96, 165, 250, 0.1); padding: 12px; border-radius: 6px; border-left: 3px solid #60a5fa;">
+              <div style="font-weight: 600; color: #60a5fa; margin-bottom: 8px;">📊 BUY (Score 60-79)</div>
+              <div style="font-size: 11px; color: #cbd5e1;">Good fit for current market. Consider using as backup strategy.</div>
+            </div>
+            <div style="background: rgba(250, 204, 21, 0.1); padding: 12px; border-radius: 6px; border-left: 3px solid #facc15;">
+              <div style="font-weight: 600; color: #facc15; margin-bottom: 8px;">🟡 NEUTRAL (Score 40-59)</div>
+              <div style="font-size: 11px; color: #cbd5e1;">Moderate fit. Only use if experienced with this strategy.</div>
+            </div>
+            <div style="background: rgba(239, 68, 68, 0.1); padding: 12px; border-radius: 6px; border-left: 3px solid #ef4444;">
+              <div style="font-weight: 600; color: #ef4444; margin-bottom: 8px;">❌ AVOID (Score 0-39)</div>
+              <div style="font-size: 11px; color: #cbd5e1;">Poor fit for current conditions. Wait for better setup.</div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1659,6 +1751,11 @@
         document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
         btn.classList.add('active');
         document.querySelector(`[data-tab-panel="${btn.dataset.tab}"]`).classList.add('active');
+
+        // Auto-load strategies when strategies tab is clicked
+        if (btn.dataset.tab === 'strategies') {
+          analyzeStrategies();
+        }
       });
     });
 
@@ -4693,6 +4790,122 @@
         document.getElementById('order-flow-msg').textContent = '✗ Error: ' + e.message;
         document.getElementById('order-flow-msg').className = 'status-msg error';
       }
+    }
+
+    // Strategy Analysis functions
+    async function analyzeStrategies() {
+      try {
+        const msg = document.getElementById('strategies-msg');
+        msg.textContent = '🔄 Analyzing strategies with LLM...';
+        msg.style.color = '#facc15';
+
+        const response = await fetch('/api/strategies/analyze');
+        const data = await response.json();
+
+        if (data.status !== 'success') {
+          msg.textContent = '✗ ' + (data.message || 'Analysis failed');
+          msg.style.color = '#f87171';
+          return;
+        }
+
+        // Update market conditions display
+        const conditions = data.market_conditions || {};
+        document.getElementById('strat-spot').textContent = '₹' + (conditions.spot || '-');
+        document.getElementById('strat-vix').textContent = (conditions.vix || '-').toFixed(1);
+        document.getElementById('strat-pcr').textContent = (conditions.pcr || '-').toFixed(2);
+        document.getElementById('strat-trend').textContent = (conditions.trend || '-').toUpperCase();
+
+        // Color code the trend
+        const trendEl = document.getElementById('strat-trend');
+        if (conditions.trend === 'bullish') {
+          trendEl.style.color = '#4ade80';
+        } else if (conditions.trend === 'bearish') {
+          trendEl.style.color = '#f87171';
+        } else {
+          trendEl.style.color = '#facc15';
+        }
+
+        // Display top 3 strategies
+        if (data.top_3 && data.top_3.length > 0) {
+          const topHtml = data.top_3.map((strat, idx) => `
+            <div style="background: #0f172a; padding: 15px; border-radius: 6px; border-top: 3px solid ${getScoreColor(strat.score)};">
+              <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 10px;">
+                <div>
+                  <div style="font-size: 11px; color: #94a3b8; margin-bottom: 4px;">TOP ${idx + 1}</div>
+                  <div style="font-size: 14px; font-weight: 600; color: #e2e8f0;">${strat.name}</div>
+                </div>
+                <div style="font-size: 20px; font-weight: 700; color: ${getScoreColor(strat.score)};">${strat.score}</div>
+              </div>
+              <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 8px;">${strat.description}</div>
+              <div style="font-size: 11px; color: #94a3b8; margin-bottom: 8px;"><strong>Reason:</strong> ${strat.reasoning}</div>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <span style="font-size: 11px; color: #94a3b8;">Action:</span>
+                <span style="padding: 4px 8px; background: ${getActionBg(strat.action)}; color: ${getActionColor(strat.action)}; border-radius: 4px; font-size: 11px; font-weight: 600;">${strat.action}</span>
+              </div>
+            </div>
+          `).join('');
+          document.getElementById('top-strategies').innerHTML = topHtml;
+        }
+
+        // Display all strategies in table
+        if (data.strategies && data.strategies.length > 0) {
+          const tableHtml = data.strategies.map((strat, idx) => `
+            <tr style="border-bottom: 1px solid #334155; ${idx % 2 === 0 ? 'background: rgba(30, 41, 59, 0.5);' : ''}">
+              <td style="padding: 10px; color: #cbd5e1; text-align: center;">${idx + 1}</td>
+              <td style="padding: 10px; color: #60a5fa; font-weight: 600;">${strat.name}</td>
+              <td style="padding: 10px; text-align: center;">
+                <span style="font-size: 14px; font-weight: 700; color: ${getScoreColor(strat.score)};">${strat.score}</span>
+                <div style="font-size: 10px; color: #94a3b8; width: 100%; height: 4px; background: #1e293b; border-radius: 2px; margin-top: 4px;">
+                  <div style="width: ${strat.score}%; height: 100%; background: ${getScoreColor(strat.score)}; border-radius: 2px;"></div>
+                </div>
+              </td>
+              <td style="padding: 10px; font-size: 11px; color: #cbd5e1;">${strat.description}</td>
+              <td style="padding: 10px; font-size: 11px; color: #94a3b8; font-style: italic;">${strat.reasoning}</td>
+              <td style="padding: 10px; text-align: center;">
+                <span style="padding: 4px 8px; background: ${getActionBg(strat.action)}; color: ${getActionColor(strat.action)}; border-radius: 4px; font-size: 10px; font-weight: 600; white-space: nowrap;">${strat.action}</span>
+              </td>
+              <td style="padding: 10px; text-align: center;">
+                <button class="button" style="padding: 4px 8px; font-size: 10px; background: #3b82f6;" onclick="enableStrategy('${strat.name}')">Enable</button>
+              </td>
+            </tr>
+          `).join('');
+          document.getElementById('strategies-tbody').innerHTML = tableHtml;
+        }
+
+        msg.textContent = '✅ Analysis complete - ' + (data.strategies ? data.strategies.length : 0) + ' strategies scored';
+        msg.style.color = '#4ade80';
+
+      } catch (error) {
+        console.error('Strategy analysis error:', error);
+        document.getElementById('strategies-msg').textContent = '✗ Error: ' + error.message;
+        document.getElementById('strategies-msg').style.color = '#f87171';
+      }
+    }
+
+    function getScoreColor(score) {
+      if (score >= 80) return '#4ade80';  // Green - Strong Buy
+      if (score >= 60) return '#60a5fa';  // Blue - Buy
+      if (score >= 40) return '#facc15';  // Yellow - Neutral
+      return '#f87171';  // Red - Avoid
+    }
+
+    function getActionBg(action) {
+      if (action.includes('STRONG')) return 'rgba(74, 222, 128, 0.2)';
+      if (action.includes('BUY') && !action.includes('STRONG')) return 'rgba(96, 165, 250, 0.2)';
+      if (action.includes('NEUTRAL')) return 'rgba(250, 204, 21, 0.2)';
+      return 'rgba(239, 68, 68, 0.2)';
+    }
+
+    function getActionColor(action) {
+      if (action.includes('STRONG')) return '#4ade80';
+      if (action.includes('BUY') && !action.includes('STRONG')) return '#60a5fa';
+      if (action.includes('NEUTRAL')) return '#facc15';
+      return '#f87171';
+    }
+
+    function enableStrategy(strategyName) {
+      alert('Strategy "' + strategyName + '" would be enabled.\n\nImplement strategy activation logic in your trading engine.');
+      // TODO: Implement actual strategy activation
     }
 
     // Paper Trading functions
