@@ -5028,6 +5028,28 @@ def test_simple():
         ]
     }
 
+@app.get("/api/intraday/analyze-hardcoded")
+def analyze_hardcoded():
+    """Returns hardcoded strategy scores instantly (no LLM, no hanging)"""
+    print("\n⚡ HARDCODED ANALYSIS (Instant - No LLM)")
+    return {
+        "status": "success",
+        "phase": "HARDCODED",
+        "strategies": [
+            {"name": "ORB BUY Call", "code": "orb_call", "score": 92, "entry": "₹95", "target": "₹150", "stop_loss": "₹76"},
+            {"name": "VWAP BUY Call", "code": "vwap_call", "score": 85, "entry": "₹90", "target": "₹140", "stop_loss": "₹80"},
+            {"name": "Support/Resistance", "code": "support_res", "score": 78, "entry": "₹95", "target": "₹145", "stop_loss": "₹85"},
+            {"name": "RSI Short Call", "code": "rsi_short", "score": 65, "entry": "₹95", "target": "₹75", "stop_loss": "₹120"},
+            {"name": "MACD BUY Call", "code": "macd_call", "score": 72, "entry": "₹95", "target": "₹135", "stop_loss": "₹80"},
+            {"name": "Sell ATM Call", "code": "sell_call", "score": 55, "entry": "₹95", "target": "₹50", "stop_loss": "₹150"},
+            {"name": "Sell ATM Put", "code": "sell_put", "score": 50, "entry": "₹80", "target": "₹40", "stop_loss": "₹120"},
+            {"name": "Swing Breakout Call", "code": "swing_breakout", "score": 88, "entry": "₹95", "target": "₹145", "stop_loss": "₹75"},
+            {"name": "Swing Breakdown Put", "code": "swing_breakdown", "score": 58, "entry": "₹80", "target": "₹50", "stop_loss": "₹110"},
+            {"name": "Iron Butterfly", "code": "iron_butterfly", "score": 45, "entry": "₹95", "target": "₹50", "stop_loss": "₹200"}
+        ],
+        "top_strategy": {"name": "ORB BUY Call", "score": 92}
+    }
+
 @app.post("/api/intraday/test-fire-mock")
 def test_fire_mock():
     """Test auto-fire with mock data (no LLM, no analysis)"""
