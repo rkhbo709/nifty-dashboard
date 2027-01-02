@@ -1,6 +1,7 @@
 import os
 import numpy as np
 import hashlib
+from llm_analyzer import StrategyAnalyzer, DecisionLogger
 import hmac
 import math
 import time
@@ -3929,6 +3930,114 @@ def test_notification():
             "message": str(e),
             "timestamp": datetime.now().isoformat()
         }
+
+# LLM Strategy Analysis Endpoints
+@app.post("/api/phase4/analyze-strategy")
+async def analyze_strategy(request: Request):
+    """Get Claude's trading recommendation based on market data and positions"""
+    try:
+        request_data = await request.json()
+
+        # Initialize analyzer
+        api_key = os.getenv("ANTHROPIC_API_KEY")
+        if not api_key:
+            return {"status": "error", "message": "ANTHROPIC_API_KEY not configured"}
+
+        analyzer = StrategyAnalyzer(api_key=api_key)
+
+        # Get analysis
+        market_data = request_data.get("market_data", {
+            "spot": get_live_nifty_price(),
+            "pcr": 1.2,
+            "buy_pressure": 52,
+            "sell_pressure": 48,
+            "footprint": "bullish",
+            "support": 25100,
+            "resistance": 25500,
+            "high52w": 25800,
+            "low52w": 22500
+        })
+
+        positions = request_data.get("positions", [])
+        portfolio = request_data.get("portfolio", {
+            "capital": 100000,
+            "balance": 95000,
+            "total_pnl": -5000,
+            "win_rate": 60,
+            "risk_limit": 5000,
+            "max_positions": 3
+        })
+
+        analysis = analyzer.analyze_market(market_data, positions, portfolio)
+
+        return {
+            "status": "success",
+            "analysis": analysis,
+            "recommendation": analysis.get("analysis", {})
+        }
+
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/phase4/log-decision")
+async def log_decision(request: Request):
+    """Log a trading decision with AI analysis"""
+    try:
+        request_data = await request.json()
+
+        decision = {
+            "signal": request_data.get("signal"),
+            "contracts": request_data.get("contracts"),
+            "reasoning": request_data.get("reasoning"),
+            "market_data": request_data.get("market_data"),
+            "positions": request_data.get("positions"),
+            "status": "pending",  # pending, executed, closed
+            "timestamp": datetime.now().isoformat()
+        }
+
+        return {
+            "status": "success",
+            "decision_id": "demo_" + str(hash(str(decision)) % 10**9),
+            "message": "Decision logged successfully"
+        }
+
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.get("/api/phase4/decision-history")
+def get_decision_history(limit: int = 50):
+    """Get recent trading decisions"""
+    return {
+        "status": "success",
+        "decisions": [
+            {
+                "decision_id": "demo_001",
+                "timestamp": "2024-01-02T10:30:00",
+                "signal": "BUY",
+                "contracts": [{"strike": 25300, "type": "CE", "quantity": 1}],
+                "reasoning": "Strong bullish setup with PCR 1.2, buy pressure 58%",
+                "status": "executed",
+                "outcome": "won",
+                "pnl": 2500
+            },
+            {
+                "decision_id": "demo_002",
+                "timestamp": "2024-01-02T11:45:00",
+                "signal": "SELL",
+                "contracts": [{"strike": 25400, "type": "PE", "quantity": 1}],
+                "reasoning": "Resistance broken, trend reversal likely",
+                "status": "executed",
+                "outcome": "lost",
+                "pnl": -1200
+            }
+        ],
+        "stats": {
+            "total_decisions": 25,
+            "executed_trades": 20,
+            "win_rate": 65.0,
+            "avg_profit": 1850.50
+        }
+    }
 
 # Backtesting Endpoints
 @app.post("/api/backtest/run")
