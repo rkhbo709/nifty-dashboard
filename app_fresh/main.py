@@ -4028,6 +4028,51 @@ async def log_decision(request: Request):
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+@app.get("/api/phase4/strategy-analysis")
+def get_strategy_analysis():
+    """Get ranked strategy recommendations for current market"""
+    try:
+        from llm_analyzer import StrategyScorer
+
+        # Get current market data
+        spot = get_live_nifty_price()
+
+        scorer = StrategyScorer()
+        strategy_scores = scorer.score_strategies({
+            "spot": spot,
+            "buy_pressure": 52,  # Default, should be from real market data
+            "pcr": 1.2
+        })
+
+        # Format for table display
+        strategies_table = [
+            {
+                "strategy": s["strategy"],
+                "score": int(s["score"]),
+                "confidence": min(100, int(s["score"] / 2)),  # 0-100 scale
+                "greeks_match": "✅" if s["score"] > 100 else "⚠️",
+                "buying_pressure": 52,
+                "selling_pressure": 48,
+                "decision": "✅ SELECTED" if s["strategy"] == strategy_scores[0]["strategy"] else "❌",
+                "reasoning": f"Market: {s['condition']} | Score: {s['score']}/200"
+            }
+            for s in strategy_scores
+        ]
+
+        return {
+            "status": "success",
+            "strategies_table": strategies_table,
+            "llm_enabled": True,
+            "top_strategy": strategies_table[0] if strategies_table else {}
+        }
+    except Exception as e:
+        print(f"Error in strategy analysis: {e}")
+        return {
+            "status": "error",
+            "message": str(e),
+            "strategies_table": []
+        }
+
 @app.get("/api/phase4/decision-history")
 def get_decision_history(limit: int = 50):
     """Get recent trading decisions from closed positions"""
