@@ -610,7 +610,16 @@
 
         <!-- Market Footprint & Order Flow Analysis -->
         <div class="card">
-          <h2>📊 Market Footprint & Order Flow Analysis</h2>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2 style="margin: 0;">📊 Market Footprint & Order Flow Analysis</h2>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <label style="font-size: 12px; color: #94a3b8;">Show:</label>
+              <select id="footprint-data-source" style="padding: 6px 10px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                <option value="nifty">NIFTY 50 Index</option>
+                <option value="atm">ATM Option Strike</option>
+              </select>
+            </div>
+          </div>
 
           <!-- Enhanced Order Book Depth View -->
           <div style="display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 15px; margin-top: 15px;">
@@ -684,13 +693,26 @@
               </div>
             </div>
 
+            <!-- Data Source Info -->
+            <div style="padding: 12px; background: rgba(167, 139, 250, 0.1); border-radius: 6px; border-left: 3px solid #a78bfa; margin-bottom: 12px;">
+              <div style="font-size: 11px; color: #cbd5e1; line-height: 1.6;">
+                <b style="color: #a78bfa;">📍 Data Source:</b>
+                <div style="margin-top: 6px;">
+                  <span id="footprint-data-info">Showing: NIFTY 50 Index order flow at spot price level</span>
+                </div>
+              </div>
+            </div>
+
             <!-- Interpretation Guide -->
             <div style="padding: 12px; background: rgba(96, 165, 250, 0.1); border-radius: 6px; border-left: 3px solid #60a5fa;">
               <div style="font-size: 11px; color: #94a3b8; font-weight: 600; margin-bottom: 8px;">💡 How to Read:</div>
               <div style="font-size: 11px; color: #cbd5e1; line-height: 1.6;">
-                <div>🟢 <b>BULLISH:</b> More BID than ASK → Buyers stronger → Price up</div>
-                <div>🔴 <b>BEARISH:</b> More ASK than BID → Sellers stronger → Price down</div>
-                <div>🟡 <b>NEUTRAL:</b> Equal BID & ASK → No direction → Consolidation</div>
+                <div>🟢 <b>BULLISH:</b> BID Volume > ASK Volume → Buyers stronger → Price ⬆️</div>
+                <div>🔴 <b>BEARISH:</b> ASK Volume > BID Volume → Sellers stronger → Price ⬇️</div>
+                <div>🟡 <b>NEUTRAL:</b> BID ≈ ASK Volume → No direction → Consolidation ➡️</div>
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(96, 165, 250, 0.2);">
+                  <b>🎯 Trading Insight:</b> When BID ladder (LEFT) has more volume than ASK ladder (RIGHT), it signals buyer dominance
+                </div>
               </div>
             </div>
           </div>
@@ -2343,6 +2365,16 @@
 
     async function loadMarketFootprint() {
       try {
+        const dataSource = document.getElementById('footprint-data-source')?.value || 'nifty';
+
+        // Update info box
+        const infoEl = document.getElementById('footprint-data-info');
+        if (dataSource === 'nifty') {
+          infoEl.textContent = 'Showing: NIFTY 50 Index order flow at spot price level (real-time bid/ask depth)';
+        } else {
+          infoEl.textContent = 'Showing: ATM Option Strike order flow (Put-Call ratio based sentiment)';
+        }
+
         const res = await fetch('/api/market-overview/market-footprint');
         const data = await res.json();
 

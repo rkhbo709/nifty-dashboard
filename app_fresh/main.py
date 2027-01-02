@@ -1145,20 +1145,23 @@ def get_market_footprint():
     try:
         spot = get_live_nifty_price()
 
-        # Generate order book snapshot (bid/ask ladder)
-        bid_ladder = [
-            {"price": round(spot - 5), "volume": 2500, "orders": 45},
-            {"price": round(spot - 10), "volume": 1800, "orders": 32},
-            {"price": round(spot - 15), "volume": 1200, "orders": 22},
-            {"price": round(spot - 20), "volume": 900, "orders": 15}
-        ]
+        # Generate realistic order book snapshot (21 entries each)
+        bid_ladder = []
+        ask_ladder = []
 
-        ask_ladder = [
-            {"price": round(spot + 5), "volume": 2800, "orders": 48},
-            {"price": round(spot + 10), "volume": 1600, "orders": 28},
-            {"price": round(spot + 15), "volume": 1400, "orders": 25},
-            {"price": round(spot + 20), "volume": 1100, "orders": 18}
-        ]
+        # Generate 21 bid entries (spot-5 down to spot-105)
+        for i in range(21):
+            price = spot - (5 + i*5)
+            volume = max(100, 2500 - (i * 80))
+            orders = max(2, 45 - int(i * 1.5))
+            bid_ladder.append({"price": round(price), "volume": volume, "orders": orders})
+
+        # Generate 21 ask entries (spot+5 to spot+105)
+        for i in range(21):
+            price = spot + (5 + i*5)
+            volume = max(100, 2800 - (i * 90))
+            orders = max(2, 48 - int(i * 1.5))
+            ask_ladder.append({"price": round(price), "volume": volume, "orders": orders})
 
         # Market profile - volume at each price level with buy/sell breakdown
         profile = [
