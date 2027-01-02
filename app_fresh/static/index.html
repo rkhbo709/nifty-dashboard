@@ -5489,14 +5489,16 @@
             const gamma = 0.02;
             const theta = isCall ? -0.5 : 0.5;
             const vega = 0.15;
-            const margin = Math.round(entry * 75 * 0.10); // ~10% of premium * lot
-            const maxProfit = Math.round((entry - target) * 150); // 2 lots * 75
+            const margin = Math.round(entry * 75 * 0.10);
+            const maxProfit = Math.round((entry - target) * 150);
             const maxLoss = Math.round((sl - entry) * 150);
+            const riskReward = ((entry - target) / (sl - entry)).toFixed(2);
 
             return `
-            <tr style="border-bottom: 1px solid #334155; ${idx === 0 ? 'background: rgba(74, 222, 128, 0.2); font-weight: 600;' : idx % 2 === 0 ? 'background: rgba(30, 41, 59, 0.5);' : ''}">
+            <tr style="border-bottom: 1px solid #334155; ${idx === 0 ? 'background: rgba(74, 222, 128, 0.2); font-weight: 600;' : idx % 2 === 0 ? 'background: rgba(30, 41, 59, 0.5);' : ''} cursor: pointer;" onclick="toggleStrategyDetails('intraday-detail-${idx}')">
               <td style="padding: 10px; color: #cbd5e1; text-align: center; font-weight: 600;">${idx + 1}</td>
               <td style="padding: 10px; color: #60a5fa; font-weight: 600;">
+                <span style="font-size: 11px; margin-right: 4px;">▼</span>
                 <span style="font-size: 9px; background: ${isCall ? '#60a5fa' : '#ec4899'}; padding: 3px 8px; border-radius: 3px; margin-right: 4px; font-weight: 700;">${optionType} ${atm}</span>
                 <span>${setup.name}</span>
               </td>
@@ -5508,8 +5510,44 @@
               <td style="padding: 10px; text-align: center; color: #ef4444; font-weight: 600;">₹${sl.toFixed(2)}</td>
               <td style="padding: 10px; font-size: 10px; color: #cbd5e1; line-height: 1.4;">${setup.reasoning || setup.description}</td>
               <td style="padding: 10px; text-align: center; display: flex; gap: 4px; justify-content: center;">
-                <button class="button" style="padding: 4px 6px; font-size: 9px; background: #ef4444; cursor: pointer;" onclick="event.stopPropagation(); alert('📌 FIRE SETUP\\n\\n${optionType} ${atm} ${isCall ? 'CALL' : 'PUT'}\\n\\nSTRIKE: ₹${atm}\\nPREMIUM: ₹${entry.toFixed(2)}\\nEXPIRY: Weekly\\n\\nENTRY: ₹${entry.toFixed(2)}\\nTARGET: ₹${target.toFixed(2)}\\nSL: ₹${sl.toFixed(2)}\\n\\nGREEKS:\\n  Δ: ${delta.toFixed(2)} | Γ: ${gamma.toFixed(3)} | Θ: ${theta.toFixed(2)} | Ν: ${vega.toFixed(2)}\\n\\nMARGIN: ₹${margin}\\nMAX PROFIT: ₹${maxProfit}\\nMAX LOSS: ₹${maxLoss}')">📌 Fire</button>
-                <button class="button" style="padding: 4px 6px; font-size: 9px; background: #3b82f6; cursor: pointer;" onclick="event.stopPropagation(); alert('🤖 GTT SETUP\\n\\n${optionType} ${atm} ${isCall ? 'CALL' : 'PUT'}\\n\\nSTRIKE: ₹${atm}\\nPREMIUM: ₹${entry.toFixed(2)}\\nEXPIRY: Weekly\\n\\nENTRY TRIGGER: ₹${entry.toFixed(2)}\\nPROFIT TARGET: ₹${target.toFixed(2)}\\nSTOP LOSS: ₹${sl.toFixed(2)}\\n\\nMARGIN REQUIRED: ₹${margin}\\nRISK/REWARD: 1:${((entry - target) / (sl - entry)).toFixed(2)}')">🤖 GTT</button>
+                <button class="button" style="padding: 4px 6px; font-size: 9px; background: #ef4444; cursor: pointer;" onclick="event.stopPropagation(); alert('📌 FIRE SETUP\\n\\n${optionType} ${atm} ${isCall ? 'CALL' : 'PUT'}\\n\\nENTRY: ₹${entry.toFixed(2)}\\nTARGET: ₹${target.toFixed(2)}\\nSL: ₹${sl.toFixed(2)}\\n\\nMAX PROFIT: ₹${maxProfit}\\nMAX LOSS: ₹${maxLoss}\\n\\nMARGIN: ₹${margin}')">📌 Fire</button>
+                <button class="button" style="padding: 4px 6px; font-size: 9px; background: #3b82f6; cursor: pointer;" onclick="event.stopPropagation(); alert('🤖 GTT SETUP\\n\\nENTRY: ₹${entry.toFixed(2)}\\nTARGET: ₹${target.toFixed(2)}\\nSL: ₹${sl.toFixed(2)}\\n\\nRISK/REWARD: 1:${riskReward}\\nMARGIN: ₹${margin}')">🤖 GTT</button>
+              </td>
+            </tr>
+            <tr id="intraday-detail-${idx}" style="display: none; background: rgba(15, 23, 42, 0.8); border-bottom: 2px solid #334155;">
+              <td colspan="8" style="padding: 15px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px;">
+                  <div style="background: #0f172a; padding: 10px; border-radius: 6px; border-left: 3px solid #60a5fa;">
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 6px;"><strong>📍 ENTRY</strong></div>
+                    <div style="font-size: 11px; color: #cbd5e1;">Entry: <span style="color: #60a5fa; font-weight: 600;">₹${entry.toFixed(2)}</span></div>
+                    <div style="font-size: 11px; color: #cbd5e1;">Strike: <span style="color: #fbbf24; font-weight: 600;">₹${atm}</span></div>
+                  </div>
+                  <div style="background: #0f172a; padding: 10px; border-radius: 6px; border-left: 3px solid #22c55e;">
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 6px;"><strong>🎯 TARGET & P&L</strong></div>
+                    <div style="font-size: 11px; color: #cbd5e1;">Target: <span style="color: #22c55e; font-weight: 600;">₹${target.toFixed(2)}</span></div>
+                    <div style="font-size: 11px; color: #cbd5e1;">Max Profit: <span style="color: #4ade80; font-weight: 600;">₹${maxProfit}</span></div>
+                  </div>
+                  <div style="background: #0f172a; padding: 10px; border-radius: 6px; border-left: 3px solid #ef4444;">
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 6px;"><strong>⛔ STOP LOSS</strong></div>
+                    <div style="font-size: 11px; color: #cbd5e1;">SL: <span style="color: #ef4444; font-weight: 600;">₹${sl.toFixed(2)}</span></div>
+                    <div style="font-size: 11px; color: #cbd5e1;">Max Loss: <span style="color: #f87171; font-weight: 600;">₹${maxLoss}</span></div>
+                  </div>
+                  <div style="background: #0f172a; padding: 10px; border-radius: 6px; border-left: 3px solid #fbbf24;">
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 6px;"><strong>⚖️ RISK/REWARD</strong></div>
+                    <div style="font-size: 11px; color: #cbd5e1;">Ratio: <span style="color: #fbbf24; font-weight: 600;">1:${riskReward}</span></div>
+                    <div style="font-size: 11px; color: #cbd5e1;">Margin: <span style="color: #a78bfa; font-weight: 600;">₹${margin}</span></div>
+                  </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px;">
+                  <div style="background: #0f172a; padding: 10px; border-radius: 6px; border-left: 3px solid #06b6d4;">
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 6px;"><strong>📊 GREEKS</strong></div>
+                    <div style="font-size: 10px; color: #cbd5e1; line-height: 1.6;">Δ: ${delta.toFixed(2)} | Γ: ${gamma.toFixed(3)} | Θ: ${theta.toFixed(2)} | Ν: ${vega.toFixed(2)}</div>
+                  </div>
+                  <div style="background: #0f172a; padding: 10px; border-radius: 6px; border-left: 3px solid #ec4899;">
+                    <div style="font-size: 10px; color: #94a3b8; margin-bottom: 6px;"><strong>💰 DETAILS</strong></div>
+                    <div style="font-size: 10px; color: #cbd5e1; line-height: 1.6;">Type: ${optionType} | Qty: 2 Lots (150) | Exp: Weekly | Score: ${setup.score}/100</div>
+                  </div>
+                </div>
               </td>
             </tr>
             `;
