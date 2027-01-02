@@ -1228,6 +1228,52 @@
           <div class="status-msg" id="strategy-analysis-msg">Analyzing with LLM...</div>
         </div>
 
+        <!-- Decision Log -->
+        <div class="card">
+          <h2>📋 Trading Decision Log (AI Analyzed)</h2>
+          <div style="margin-bottom: 15px; display: flex; gap: 10px;">
+            <button class="button" onclick="loadDecisionHistory()" style="background: #3b82f6;">🔄 Refresh</button>
+            <button class="button" onclick="analyzeMarketWithLLM()" style="background: #22c55e;">🤖 Get AI Analysis</button>
+          </div>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 11px; border-collapse: collapse;">
+              <thead>
+                <tr style="background: #0f172a; border-bottom: 2px solid #334155;">
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">Date/Time</th>
+                  <th style="padding: 10px; text-align: center; color: #60a5fa;">Signal</th>
+                  <th style="padding: 10px; text-align: center; color: #cbd5e1;">Contracts</th>
+                  <th style="padding: 10px; text-align: left; color: #94a3b8;">AI Reasoning</th>
+                  <th style="padding: 10px; text-align: center; color: #a78bfa;">Status</th>
+                  <th style="padding: 10px; text-align: center; color: #cbd5e1;">Outcome</th>
+                  <th style="padding: 10px; text-align: right; color: #cbd5e1;">P&L</th>
+                </tr>
+              </thead>
+              <tbody id="decision-log-table">
+                <tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">Loading decision history...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-top: 15px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px;">
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Total Decisions</div>
+              <div id="decision-total" style="font-size: 18px; font-weight: 600; color: #60a5fa;">0</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Executed Trades</div>
+              <div id="decision-executed" style="font-size: 18px; font-weight: 600; color: #3b82f6;">0</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Win Rate</div>
+              <div id="decision-winrate" style="font-size: 18px; font-weight: 600; color: #22c55e;">0%</div>
+            </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 6px;">
+              <div style="font-size: 11px; color: #94a3b8;">Avg Profit/Trade</div>
+              <div id="decision-avgpnl" style="font-size: 18px; font-weight: 600; color: #60a5fa;">₹0</div>
+            </div>
+          </div>
+          <div class="status-msg" id="decision-log-msg">Ready</div>
+        </div>
+
         <!-- Backtesting Engine -->
         <div class="card">
           <h2>🧪 Backtesting Engine</h2>
@@ -4171,6 +4217,118 @@
 
     async function compareStrategies() {
       alert('Strategy comparison coming soon! Will show win rates, ROI, and Sharpe ratio side-by-side.');
+    }
+
+    async function analyzeMarketWithLLM() {
+      try {
+        document.getElementById('strategy-analysis-msg').textContent = '🤖 Analyzing with Claude...';
+        document.getElementById('strategy-analysis-msg').className = 'status-msg';
+
+        const marketData = {
+          spot: 25300,
+          pcr: 1.2,
+          buy_pressure: 52,
+          sell_pressure: 48,
+          footprint: 'bullish',
+          support: 25100,
+          resistance: 25500,
+          high52w: 25800,
+          low52w: 22500
+        };
+
+        const res = await fetch('/api/phase4/analyze-strategy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ market_data: marketData, positions: [], portfolio: {} })
+        });
+
+        const data = await res.json();
+
+        if (data.status === 'success') {
+          const analysis = data.analysis.analysis || {};
+
+          document.getElementById('strategy-analysis-msg').textContent = '✓ LLM Analysis Complete';
+          document.getElementById('strategy-analysis-msg').className = 'status-msg success';
+
+          // Log decision
+          await logDecision({
+            signal: analysis.signal || 'HOLD',
+            contracts: analysis.contracts || [],
+            reasoning: analysis.reasoning || 'Analysis pending',
+            market_data: marketData
+          });
+        } else {
+          document.getElementById('strategy-analysis-msg').textContent = '✗ Analysis failed';
+          document.getElementById('strategy-analysis-msg').className = 'status-msg error';
+        }
+      } catch (e) {
+        document.getElementById('strategy-analysis-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('strategy-analysis-msg').className = 'status-msg error';
+      }
+    }
+
+    async function logDecision(decision) {
+      try {
+        const res = await fetch('/api/phase4/log-decision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(decision)
+        });
+
+        const data = await res.json();
+        if (data.status === 'success') {
+          loadDecisionHistory();
+        }
+      } catch (e) {
+        console.error('Error logging decision:', e);
+      }
+    }
+
+    async function loadDecisionHistory() {
+      try {
+        document.getElementById('decision-log-msg').textContent = '📊 Loading...';
+
+        const res = await fetch('/api/phase4/decision-history?limit=50');
+        const data = await res.json();
+
+        if (data.status === 'success') {
+          displayDecisionHistory(data.decisions, data.stats);
+          document.getElementById('decision-log-msg').textContent = '✓ Updated';
+          document.getElementById('decision-log-msg').className = 'status-msg success';
+        }
+      } catch (e) {
+        document.getElementById('decision-log-msg').textContent = '✗ Error: ' + e.message;
+        document.getElementById('decision-log-msg').className = 'status-msg error';
+      }
+    }
+
+    function displayDecisionHistory(decisions, stats) {
+      let html = '';
+      decisions.forEach(d => {
+        const contractsStr = (d.contracts || []).map(c => `${c.strike}${c.type}`).join(', ');
+        const pnlColor = (d.pnl || 0) >= 0 ? '#4ade80' : '#f87171';
+        const outcomeColor = d.outcome === 'won' ? '#4ade80' : (d.outcome === 'lost' ? '#f87171' : '#94a3b8');
+
+        html += `
+          <tr style="border-bottom: 1px solid #334155;">
+            <td style="padding: 10px; color: #94a3b8;">${new Date(d.timestamp).toLocaleDateString()} ${new Date(d.timestamp).toLocaleTimeString()}</td>
+            <td style="padding: 10px; text-align: center; font-weight: 600; color: ${d.signal === 'BUY' ? '#22c55e' : d.signal === 'SELL' ? '#f87171' : '#f59e0b'};">${d.signal}</td>
+            <td style="padding: 10px; text-align: center; color: #cbd5e1;">${contractsStr || '-'}</td>
+            <td style="padding: 10px; color: #cbd5e1; font-size: 10px;">${d.reasoning}</td>
+            <td style="padding: 10px; text-align: center; color: #a78bfa;">${d.status}</td>
+            <td style="padding: 10px; text-align: center; color: ${outcomeColor};">${d.outcome || '-'}</td>
+            <td style="padding: 10px; text-align: right; font-weight: 600; color: ${pnlColor};">₹${(d.pnl || 0).toLocaleString()}</td>
+          </tr>
+        `;
+      });
+
+      document.getElementById('decision-log-table').innerHTML = html || '<tr><td colspan="7" style="text-align: center; padding: 20px; color: #94a3b8;">No decisions yet</td></tr>';
+
+      // Update stats
+      document.getElementById('decision-total').textContent = stats.total_decisions || 0;
+      document.getElementById('decision-executed').textContent = stats.executed_trades || 0;
+      document.getElementById('decision-winrate').textContent = (stats.win_rate || 0).toFixed(1) + '%';
+      document.getElementById('decision-avgpnl').textContent = '₹' + (stats.avg_profit || 0).toLocaleString();
     }
 
     async function loadRiskLimits() {
