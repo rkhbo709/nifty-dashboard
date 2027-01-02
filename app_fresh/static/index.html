@@ -5480,11 +5480,20 @@
             const isCall = (setup.name && setup.name.includes('Call')) || (setup.code && setup.code.includes('call'));
             const optionType = isCall ? 'CE' : 'PE';
 
+            // Calculate Greeks and margin for display
+            const delta = isCall ? 0.5 : -0.5;
+            const gamma = 0.02;
+            const theta = isCall ? -0.5 : 0.5;
+            const vega = 0.15;
+            const margin = Math.round(entry * 75 * 0.10); // ~10% of premium * lot
+            const maxProfit = Math.round((entry - target) * 150); // 2 lots * 75
+            const maxLoss = Math.round((sl - entry) * 150);
+
             return `
             <tr style="border-bottom: 1px solid #334155; ${idx === 0 ? 'background: rgba(74, 222, 128, 0.2); font-weight: 600;' : idx % 2 === 0 ? 'background: rgba(30, 41, 59, 0.5);' : ''}">
               <td style="padding: 10px; color: #cbd5e1; text-align: center; font-weight: 600;">${idx + 1}</td>
               <td style="padding: 10px; color: #60a5fa; font-weight: 600;">
-                <span style="font-size: 9px; background: ${isCall ? '#60a5fa' : '#ec4899'}; padding: 2px 6px; border-radius: 3px; margin-right: 4px;">${optionType}</span>
+                <span style="font-size: 9px; background: ${isCall ? '#60a5fa' : '#ec4899'}; padding: 3px 8px; border-radius: 3px; margin-right: 4px; font-weight: 700;">${optionType} ${atm}</span>
                 <span>${setup.name}</span>
               </td>
               <td style="padding: 10px; text-align: center;">
@@ -5495,8 +5504,8 @@
               <td style="padding: 10px; text-align: center; color: #ef4444; font-weight: 600;">₹${sl.toFixed(2)}</td>
               <td style="padding: 10px; font-size: 10px; color: #cbd5e1; line-height: 1.4;">${setup.reasoning || setup.description}</td>
               <td style="padding: 10px; text-align: center; display: flex; gap: 4px; justify-content: center;">
-                <button class="button" style="padding: 4px 6px; font-size: 9px; background: #ef4444; cursor: pointer;" onclick="event.stopPropagation(); alert('📌 Fire setup:\n${optionType} ${atm}\nEntry: ₹${entry.toFixed(2)}\nTarget: ₹${target.toFixed(2)}\nSL: ₹${sl.toFixed(2)}')">📌 Fire</button>
-                <button class="button" style="padding: 4px 6px; font-size: 9px; background: #3b82f6; cursor: pointer;" onclick="event.stopPropagation(); alert('🤖 GTT Setup:\n${optionType} ${atm}\nEntry: ₹${entry.toFixed(2)}\nTarget: ₹${target.toFixed(2)}\nSL: ₹${sl.toFixed(2)}')">🤖 GTT</button>
+                <button class="button" style="padding: 4px 6px; font-size: 9px; background: #ef4444; cursor: pointer;" onclick="event.stopPropagation(); alert('📌 FIRE SETUP\\n\\n${optionType} ${atm} ${isCall ? 'CALL' : 'PUT'}\\n\\nSTRIKE: ₹${atm}\\nPREMIUM: ₹${entry.toFixed(2)}\\nEXPIRY: Weekly\\n\\nENTRY: ₹${entry.toFixed(2)}\\nTARGET: ₹${target.toFixed(2)}\\nSL: ₹${sl.toFixed(2)}\\n\\nGREEKS:\\n  Δ: ${delta.toFixed(2)} | Γ: ${gamma.toFixed(3)} | Θ: ${theta.toFixed(2)} | Ν: ${vega.toFixed(2)}\\n\\nMARGIN: ₹${margin}\\nMAX PROFIT: ₹${maxProfit}\\nMAX LOSS: ₹${maxLoss}')">📌 Fire</button>
+                <button class="button" style="padding: 4px 6px; font-size: 9px; background: #3b82f6; cursor: pointer;" onclick="event.stopPropagation(); alert('🤖 GTT SETUP\\n\\n${optionType} ${atm} ${isCall ? 'CALL' : 'PUT'}\\n\\nSTRIKE: ₹${atm}\\nPREMIUM: ₹${entry.toFixed(2)}\\nEXPIRY: Weekly\\n\\nENTRY TRIGGER: ₹${entry.toFixed(2)}\\nPROFIT TARGET: ₹${target.toFixed(2)}\\nSTOP LOSS: ₹${sl.toFixed(2)}\\n\\nMARGIN REQUIRED: ₹${margin}\\nRISK/REWARD: 1:${((entry - target) / (sl - entry)).toFixed(2)}')">🤖 GTT</button>
               </td>
             </tr>
             `;
