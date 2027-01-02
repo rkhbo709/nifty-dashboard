@@ -4,6 +4,62 @@ from datetime import datetime
 from typing import Dict, List, Optional
 import json
 
+
+class StrategyScorer:
+    """Score trading strategies based on market conditions"""
+
+    def __init__(self):
+        self.strategies = {
+            "BUY_CALL": {"bullish": 1.8, "bearish": 0.3, "neutral_high_vol": 0.6, "neutral_low_vol": 0.2},
+            "BUY_PUT": {"bullish": 0.3, "bearish": 1.8, "neutral_high_vol": 0.6, "neutral_low_vol": 0.2},
+            "SELL_PUT_SPREAD": {"bullish": 1.5, "bearish": 0.5, "neutral_high_vol": 0.8, "neutral_low_vol": 0.4},
+            "SELL_CALL_SPREAD": {"bullish": 0.5, "bearish": 1.5, "neutral_high_vol": 0.8, "neutral_low_vol": 0.4},
+            "BULL_CALL_SPREAD": {"bullish": 2.0, "bearish": 0.2, "neutral_high_vol": 0.5, "neutral_low_vol": 0.3},
+            "BEAR_CALL_SPREAD": {"bullish": 0.2, "bearish": 2.0, "neutral_high_vol": 0.5, "neutral_low_vol": 0.3},
+            "BULL_PUT_SPREAD": {"bullish": 1.6, "bearish": 0.4, "neutral_high_vol": 0.7, "neutral_low_vol": 0.5},
+            "BEAR_PUT_SPREAD": {"bullish": 0.4, "bearish": 1.6, "neutral_high_vol": 0.7, "neutral_low_vol": 0.5},
+            "IRON_CONDOR": {"bullish": 0.5, "bearish": 0.5, "neutral_high_vol": 1.8, "neutral_low_vol": 0.6},
+            "IRON_BUTTERFLY": {"bullish": 0.3, "bearish": 0.3, "neutral_high_vol": 1.0, "neutral_low_vol": 2.0},
+            "LONG_STRADDLE": {"bullish": 1.2, "bearish": 1.2, "neutral_high_vol": 2.2, "neutral_low_vol": 0.1},
+            "SHORT_STRANGLE": {"bullish": 0.4, "bearish": 0.4, "neutral_high_vol": 0.5, "neutral_low_vol": 2.0},
+        }
+
+    def detect_market_condition(self, market_data: Dict) -> str:
+        """Detect market condition from data"""
+        buy_pressure = market_data.get("buy_pressure", 50)
+        pcr = market_data.get("pcr", 1.0)
+
+        # Detect volatility
+        is_high_vol = pcr > 1.3  # High PCR indicates high volatility
+
+        # Detect direction
+        if buy_pressure > 58:
+            return "bullish"
+        elif buy_pressure < 42:
+            return "bearish"
+        elif is_high_vol:
+            return "neutral_high_vol"
+        else:
+            return "neutral_low_vol"
+
+    def score_strategies(self, market_data: Dict) -> List[Dict]:
+        """Score all strategies and return ranked list"""
+        condition = self.detect_market_condition(market_data)
+
+        scores = []
+        for strategy_name, condition_scores in self.strategies.items():
+            score = condition_scores.get(condition, 0.5) * 100  # 0-200 scale
+            scores.append({
+                "strategy": strategy_name,
+                "score": round(score, 1),
+                "condition": condition,
+                "reason": f"Score for {condition} market"
+            })
+
+        # Sort by score descending
+        scores.sort(key=lambda x: x["score"], reverse=True)
+        return scores
+
 class StrategyAnalyzer:
     """Analyze trading opportunities using Claude AI"""
 
@@ -11,9 +67,14 @@ class StrategyAnalyzer:
         self.client = Anthropic(api_key=api_key)
         self.model = "claude-opus-5-5"
         self.conversation_history = []
+        self.scorer = StrategyScorer()
 
     def analyze_market(self, market_data: Dict, positions: List[Dict], portfolio: Dict) -> Dict:
         """Get Claude's analysis of current market + positions"""
+
+        # Score strategies for current market
+        strategy_scores = self.scorer.score_strategies(market_data)
+        top_strategies = strategy_scores[:5]  # Top 5 strategies
 
         # Format market context
         market_context = f"""
@@ -48,14 +109,23 @@ Portfolio Summary:
 - Max Position Size: {portfolio.get('max_positions', 3)} contracts
 """
 
+        # Format strategy scores
+        strategies_context = "Top Recommended Strategies for Current Market:\n"
+        for i, strat in enumerate(top_strategies, 1):
+            strategies_context += f"{i}. {strat['strategy']}: Score {strat['score']}/200 ({strat['condition']})\n"
+
         # Create analysis prompt
         system_prompt = """You are an expert options trader analyzing NIFTY options strategies.
-Provide clear, actionable trading advice based on market conditions and risk management rules.
-Consider: market direction, volatility (PCR ratio), support/resistance levels, and position management.
+Given the market conditions, pick the BEST strategy from the recommendations and provide specific trade setup.
+Consider: market direction, volatility (PCR ratio), support/resistance levels, position management, Greeks, and time decay.
 Always prioritize capital preservation and risk management.
 
-Format your response as JSON with keys: signal (BUY/SELL/HOLD), contracts (list of recommended trades),
-reasoning (explanation), risk_assessment (risk level: LOW/MEDIUM/HIGH), entry_price, exit_price, stop_loss."""
+Format your response as JSON with keys:
+- strategy (selected strategy name)
+- signal (BUY/SELL/HOLD)
+- contracts (list with strike, type, quantity, entry_price, exit_price, stop_loss)
+- reasoning (why this strategy)
+- risk_assessment (risk level: LOW/MEDIUM/HIGH)"""
 
         user_message = f"""{market_context}
 
@@ -63,8 +133,10 @@ reasoning (explanation), risk_assessment (risk level: LOW/MEDIUM/HIGH), entry_pr
 
 {portfolio_context}
 
-Based on the above market data and positions, provide your trading recommendation for the next move.
-Consider Greeks, time decay, and current market structure."""
+{strategies_context}
+
+Pick the BEST strategy from the above list and provide a specific trading setup with entry/exit prices and risk management levels.
+Format as JSON with structured trade details."""
 
         # Call Claude
         self.conversation_history.append({
@@ -101,6 +173,8 @@ Consider Greeks, time decay, and current market structure."""
             "timestamp": datetime.now().isoformat(),
             "market_data": market_data,
             "analysis": analysis,
+            "top_strategies": top_strategies,  # All scored strategies
+            "selected_strategy": analysis.get("strategy", "HOLD"),
             "conversation_id": hash(str(market_data)) % 10**9
         }
 
