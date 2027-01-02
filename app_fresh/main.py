@@ -4354,8 +4354,8 @@ def analyze_intraday_strategies():
     try:
         print("\n⚡ INTRADAY STRATEGY ANALYSIS (Quick Entry/Exit)")
 
-        # Fetch REAL premiums
-        option_data = fetch_live_option_chain()
+        # Use MOCK data for now (skip hanging fetch_live_option_chain)
+        option_data = None
         premium_source = "LIVE" if option_data else "MOCK"
 
         # Market conditions
